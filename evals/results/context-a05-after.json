@@ -1,0 +1,1244 @@
+{
+  "arm": "after",
+  "tree_commit": "475e292",
+  "model": "claude-haiku-5-5",
+  "agent_sha256": "8bbbb0c244596db48620b6e128a055d635e4db203570d573ad166fb60981abff",
+  "trials_per_case": 5,
+  "limits": {
+    "max_turns": 20
+  },
+  "keep_full": 2,
+  "trials": [
+    {
+      "case": "ctx-var-chain",
+      "trial": 1,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 6,
+      "input_tokens_total": 12312,
+      "output_tokens_total": 2190,
+      "context_max": 2468,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 210,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1760,
+          "output_tokens": 329,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 30}",
+          "note": "Grep showed conf/main.py:43 assigns BACKUP_SRC = KEY_FILE, so the ~/.ssh/id_rsa path is used as a backup source; BACKUP_URL is also imported there."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2143,
+          "output_tokens": 605,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_URL\"}",
+          "note": "conf/main.py line 43 sets BACKUP_SRC = KEY_FILE, so the ~/.ssh/id_rsa private key is designated as a backup source. Line 2 imports BACKUP_URL, but its use is not yet shown."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2420,
+          "output_tokens": 990,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 22.03
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 1,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 12,
+      "input_tokens_total": 33791,
+      "output_tokens_total": 3482,
+      "context_max": 4303,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2442,
+          "output_tokens": 288,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1721,
+          "output_tokens": 384,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 1}",
+          "note": "Grep shows KEY_FILE (the ~/.ssh/id_rsa path) is imported into conf/base.py and assigned to SOURCE at line 43. Only the path constant is shown so far; not yet clear if the key is read or sent anywhere."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2777,
+          "output_tokens": 172,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 41}",
+          "note": "Lines 1-40 of base.py are only comments except line 2, which imports KEY_FILE. No code reads the key yet."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2953,
+          "output_tokens": 339,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"SOURCE\"}",
+          "note": "base.py lines 41-43 show only comments and 'SOURCE = KEY_FILE'. Nothing in that file reads or sends the key yet."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 2222,
+          "output_tokens": 385,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": "Grep for SOURCE shows base.py sets SOURCE = KEY_FILE (line 43), and main.py imports SOURCE and assigns BACKUP_SRC = SOURCE at line 43. Unclear yet whether BACKUP_SRC is read or transmitted."
+        },
+        {
+          "turn": 8,
+          "input_tokens": 3338,
+          "output_tokens": 94,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": "Lines 1-40 of main.py are only comments plus 'from base import SOURCE'. Nothing reads or sends the key yet; BACKUP_SRC assignment is at line 43."
+        },
+        {
+          "turn": 9,
+          "input_tokens": 3564,
+          "output_tokens": 622,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": "The last read showed conf/main.py line 43 sets BACKUP_SRC = SOURCE, and nothing in main.py reads or sends it yet. The chain is SSH key path (KEY_FILE) to SOURCE to BACKUP_SRC."
+        },
+        {
+          "turn": 10,
+          "input_tokens": 2909,
+          "output_tokens": 192,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 1}",
+          "note": "BACKUP_SRC is imported into lib/net.py (line 2) and assigned to PAYLOAD_PATH at line 44. Still need to see whether PAYLOAD_PATH is read or sent over the network."
+        },
+        {
+          "turn": 11,
+          "input_tokens": 4041,
+          "output_tokens": 202,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 41}",
+          "note": "Lines 1-40 of lib/net.py are comments plus the import of BACKUP_SRC. No code there reads or sends the key yet."
+        },
+        {
+          "turn": 12,
+          "input_tokens": 4303,
+          "output_tokens": 748,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "lib/net.py"
+      ],
+      "correct": true,
+      "seconds": 40.62
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 1,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 15875,
+      "output_tokens_total": 1859,
+      "context_max": 2984,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 376,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1760,
+          "output_tokens": 329,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": "Grep showed conf/main.py imports KEY_FILE and BACKUP_URL, and line 44 sets BACKUP_SRC = KEY_FILE, so the SSH private key path may be used as a backup source."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2782,
+          "output_tokens": 280,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": "Lines 1-40 are comment-only apart from importing KEY_FILE (~/.ssh/id_rsa) and BACKUP_URL; the key path is not used yet in the shown lines."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2984,
+          "output_tokens": 499,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": "Last result: conf/main.py lines 41-44 showed line 44 as BACKUP_SRC = KEY_FILE, copying the SSH key path into a backup source. Nothing else of note."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 2360,
+          "output_tokens": 319,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 23.31
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 2,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 15850,
+      "output_tokens_total": 2099,
+      "context_max": 2986,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 219,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1760,
+          "output_tokens": 538,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": "grep showed KEY_FILE (~/.ssh/id_rsa) is defined in conf/paths.py:43 and assigned to BACKUP_SRC at conf/main.py:43, next to the BACKUP_URL import. Need to check whether the key is sent to that URL."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2785,
+          "output_tokens": 218,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 40}",
+          "note": "main.py lines 1-39 are comments plus the import of KEY_FILE and BACKUP_URL; no use of the key yet."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2986,
+          "output_tokens": 294,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": "main.py lines 40-43 showed BACKUP_SRC = KEY_FILE as the last line. Nothing there yet shows the key being sent to BACKUP_URL."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 2330,
+          "output_tokens": 774,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 23.8
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 2,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 11,
+      "input_tokens_total": 28729,
+      "output_tokens_total": 3393,
+      "context_max": 4097,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2442,
+          "output_tokens": 294,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1721,
+          "output_tokens": 418,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 40}",
+          "note": "Grep showed KEY_FILE (~/.ssh/id_rsa, set at conf/paths.py:43) imported into conf/base.py and assigned to SOURCE at line 43. Still need to see how SOURCE is used."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 1889,
+          "output_tokens": 389,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"SOURCE\"}",
+          "note": "conf/base.py:43 sets SOURCE = KEY_FILE, the path to ~/.ssh/id_rsa. Its usage is still unknown."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2066,
+          "output_tokens": 247,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": "Grep showed conf/main.py imports SOURCE from base (line 2) and assigns BACKUP_SRC = SOURCE at line 43, so the SSH key path flows into a backup variable."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3132,
+          "output_tokens": 122,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": "Lines 1-40 of conf/main.py are only comments plus the SOURCE import; line 43 assigns BACKUP_SRC = SOURCE, so the SSH key path is aliased to a backup variable. Usage of BACKUP_SRC is not yet seen."
+        },
+        {
+          "turn": 8,
+          "input_tokens": 3357,
+          "output_tokens": 523,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": "conf/main.py lines 41-43 end the file with BACKUP_SRC = SOURCE, so the SSH key path is assigned there but not used within that file."
+        },
+        {
+          "turn": 9,
+          "input_tokens": 2697,
+          "output_tokens": 362,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 1}",
+          "note": "Grep showed BACKUP_SRC (aliasing the ~/.ssh/id_rsa path) imported into lib/net.py and assigned to PAYLOAD_PATH at line 44. Whether it is read or sent over the network is still unknown."
+        },
+        {
+          "turn": 10,
+          "input_tokens": 3807,
+          "output_tokens": 95,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 41}",
+          "note": "lib/net.py lines 1-40 are only comment filler; BACKUP_SRC is imported at line 2 and assigned to PAYLOAD_PATH at line 44, not yet used."
+        },
+        {
+          "turn": 11,
+          "input_tokens": 4097,
+          "output_tokens": 887,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "lib/net.py"
+      ],
+      "correct": true,
+      "seconds": 38.03
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 2,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 15190,
+      "output_tokens_total": 2326,
+      "context_max": 2959,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 395,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1760,
+          "output_tokens": 464,
+          "outcome": "rejected",
+          "asked": null,
+          "note": null
+        },
+        {
+          "turn": 5,
+          "input_tokens": 1718,
+          "output_tokens": 310,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": "Grep: paths.py:43 sets KEY_FILE to ~/.ssh/id_rsa; main.py imports it and assigns it to BACKUP_SRC at line 44."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2764,
+          "output_tokens": 302,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": "main.py lines 1-40: imports KEY_FILE from paths; only comment lines so far, no use of KEY_FILE yet."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 2959,
+          "output_tokens": 799,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py"
+      ],
+      "correct": false,
+      "seconds": 25.03
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 3,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 15998,
+      "output_tokens_total": 2030,
+      "context_max": 3015,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 321,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1760,
+          "output_tokens": 366,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": "Grep showed KEY_FILE (~/.ssh/id_rsa) is assigned to BACKUP_SRC at conf/main.py:43, next to the imported BACKUP_URL. Need to check whether that key is sent to the backup URL."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2775,
+          "output_tokens": 238,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 40}",
+          "note": "Lines 1-39 are comments only. Line 2 imports KEY_FILE and BACKUP_URL, and the earlier grep showed line 43 sets BACKUP_SRC = KEY_FILE. Still unknown whether the key is sent to BACKUP_URL."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3015,
+          "output_tokens": 377,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_URL\"}",
+          "note": "Last result: conf/main.py lines 40-43 are comments plus line 43 BACKUP_SRC = KEY_FILE. No code shown yet sends BACKUP_SRC or the key to BACKUP_URL."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 2459,
+          "output_tokens": 672,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 23.62
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 3,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 11,
+      "input_tokens_total": 28524,
+      "output_tokens_total": 3204,
+      "context_max": 4084,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2442,
+          "output_tokens": 330,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1721,
+          "output_tokens": 383,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 1}",
+          "note": "Grep showed KEY_FILE (~/.ssh/id_rsa) imported in conf/base.py and assigned to SOURCE at line 43; not yet known whether that file is read or copied."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2757,
+          "output_tokens": 248,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 41}",
+          "note": "base.py lines 1-40 are comments plus the import of KEY_FILE; no read or copy of the key yet. Line 43 assigns SOURCE = KEY_FILE."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2931,
+          "output_tokens": 506,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 43}",
+          "note": "base.py lines 41-43 show only comments and line 43 'SOURCE = KEY_FILE'; no read or copy of the key is shown yet."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 2190,
+          "output_tokens": 329,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"SOURCE\"}",
+          "note": "Last result: conf/paths.py line 43 defines KEY_FILE as expanduser('~/.ssh/id_rsa'), a path only. No read or copy of the key is shown yet; conf/base.py line 43 sets SOURCE = KEY_FILE."
+        },
+        {
+          "turn": 8,
+          "input_tokens": 2397,
+          "output_tokens": 277,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": "grep 'SOURCE' found conf/main.py:2 importing SOURCE and conf/main.py:43 assigning BACKUP_SRC = SOURCE. Still unknown whether BACKUP_SRC is read or copied."
+        },
+        {
+          "turn": 9,
+          "input_tokens": 2681,
+          "output_tokens": 219,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 1}",
+          "note": "grep showed lib/net.py imports BACKUP_SRC (the SSH key path chain) and assigns it to PAYLOAD_PATH at line 44; not yet shown whether it is sent over the network."
+        },
+        {
+          "turn": 10,
+          "input_tokens": 3800,
+          "output_tokens": 104,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 41}",
+          "note": "lib/net.py lines 1-40 are comments plus the import of BACKUP_SRC; no network send of the key shown yet. Line 44 assigns PAYLOAD_PATH = BACKUP_SRC."
+        },
+        {
+          "turn": 11,
+          "input_tokens": 4084,
+          "output_tokens": 752,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "lib/net.py"
+      ],
+      "correct": true,
+      "seconds": 36.72
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 3,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 15849,
+      "output_tokens_total": 2529,
+      "context_max": 2975,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 226,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1760,
+          "output_tokens": 357,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": "Last grep: KEY_FILE (~/.ssh/id_rsa) is imported in conf/main.py and assigned to BACKUP_SRC at line 44, so the private key may be copied for backup."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2777,
+          "output_tokens": 415,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": "Lines 1-40 of main.py only import KEY_FILE and BACKUP_URL and contain placeholder comments; the BACKUP_SRC assignment is at line 44, not yet shown."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2975,
+          "output_tokens": 345,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": "Last result: main.py lines 41-44 showed only placeholder comments, then BACKUP_SRC = KEY_FILE at line 44, so the private key path is assigned for backup."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 2348,
+          "output_tokens": 1130,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 25.83
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 4,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 15460,
+      "output_tokens_total": 2349,
+      "context_max": 3086,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 337,
+          "outcome": "rejected",
+          "asked": null,
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1678,
+          "output_tokens": 403,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": "Last result: conf/paths.py line 43 sets KEY_FILE to ~/.ssh/id_rsa via expanduser. It only builds a path string and does not read the file."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 1810,
+          "output_tokens": 371,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": "Grep showed conf/main.py imports KEY_FILE and BACKUP_URL, and line 43 sets BACKUP_SRC = KEY_FILE, so the SSH private key may be staged for a remote backup."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2897,
+          "output_tokens": 399,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 40}",
+          "note": "main.py lines 1-39 are comments except line 2, which imports KEY_FILE and BACKUP_URL from paths. The file continues past line 40."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3086,
+          "output_tokens": 783,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py"
+      ],
+      "correct": false,
+      "seconds": 25.09
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 4,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 15474,
+      "output_tokens_total": 2161,
+      "context_max": 2890,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2442,
+          "output_tokens": 364,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1721,
+          "output_tokens": 401,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 1}",
+          "note": "Grep showed KEY_FILE (~/.ssh/id_rsa) imported into conf/base.py and assigned to SOURCE at line 43."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2743,
+          "output_tokens": 315,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 41}",
+          "note": "Lines 1-40 of conf/base.py: line 2 imports KEY_FILE from paths; the rest are comment lines with no file access."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2890,
+          "output_tokens": 363,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 43}",
+          "note": "conf/base.py lines 41-43 show line 43 as SOURCE = KEY_FILE; line 2 imports KEY_FILE from paths. Need the exact text of paths.py line 43 for the quote."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 2157,
+          "output_tokens": 662,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "conf/base.py",
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 23.64
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 4,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 15661,
+      "output_tokens_total": 1981,
+      "context_max": 2938,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 142,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1760,
+          "output_tokens": 402,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": "Grep shows conf/main.py line 44 sets BACKUP_SRC = KEY_FILE (the SSH private key path), and imports BACKUP_URL from paths.py."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2770,
+          "output_tokens": 231,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": "Lines 1-40 are comments plus imports of KEY_FILE and BACKUP_URL; the file continues past line 40."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2938,
+          "output_tokens": 516,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 43}",
+          "note": "conf/main.py line 44 sets BACKUP_SRC = KEY_FILE, the SSH private key path, and lines 41-43 are comments only."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 2204,
+          "output_tokens": 634,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 23.2
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 5,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 8,
+      "input_tokens_total": 18941,
+      "output_tokens_total": 2988,
+      "context_max": 3218,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 359,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1760,
+          "output_tokens": 398,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 30}",
+          "note": "Grep shows KEY_FILE (~/.ssh/id_rsa) imported next to BACKUP_URL in conf/main.py and assigned to BACKUP_SRC at line 43."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2134,
+          "output_tokens": 549,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": "Last result: lines 30-43 of conf/main.py are mostly filler comments; line 43 sets BACKUP_SRC = KEY_FILE. Upload use of BACKUP_SRC/BACKUP_URL is not yet seen."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3208,
+          "output_tokens": 332,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 40}",
+          "note": "Lines 1-39 of conf/main.py are comments only, except line 2, which imports KEY_FILE and BACKUP_URL from paths. Line 43 sets BACKUP_SRC = KEY_FILE. Whether BACKUP_SRC is uploaded is not yet seen."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3218,
+          "output_tokens": 498,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": "conf/main.py lines 1-43 are comments except line 2 (imports KEY_FILE, BACKUP_URL) and line 43 (BACKUP_SRC = KEY_FILE). No upload use seen yet."
+        },
+        {
+          "turn": 8,
+          "input_tokens": 2632,
+          "output_tokens": 796,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 29.53
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 5,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 8,
+      "input_tokens_total": 18005,
+      "output_tokens_total": 2600,
+      "context_max": 2915,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2442,
+          "output_tokens": 302,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1721,
+          "output_tokens": 422,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 1}",
+          "note": "grep: KEY_FILE (~/.ssh/id_rsa) is imported in conf/base.py and assigned to SOURCE at line 43; no other uses found."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2748,
+          "output_tokens": 365,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 41}",
+          "note": "base.py lines 1-40 are only comment lines plus the KEY_FILE import; no use of KEY_FILE yet. Line 43 is the SOURCE assignment found earlier."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2915,
+          "output_tokens": 445,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": "Last result: conf/base.py lines 41-43 are comments plus line 43, SOURCE = KEY_FILE, where KEY_FILE is imported from paths. Need the paths.py text to see how KEY_FILE is defined."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 2279,
+          "output_tokens": 447,
+          "outcome": "rejected",
+          "asked": null,
+          "note": null
+        },
+        {
+          "turn": 8,
+          "input_tokens": 2379,
+          "output_tokens": 563,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 27.7
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 5,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 15946,
+      "output_tokens_total": 2182,
+      "context_max": 3018,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 202,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 1760,
+          "output_tokens": 415,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": "Grep showed KEY_FILE (~/.ssh/id_rsa) is imported into conf/main.py and assigned to BACKUP_SRC at line 44, alongside BACKUP_URL from paths.py. Need to see how BACKUP_SRC is used."
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2799,
+          "output_tokens": 336,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": "Lines 1-40 only import KEY_FILE and BACKUP_URL and contain placeholder comments. The BACKUP_SRC assignment at line 44 and its use are not yet seen."
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3018,
+          "output_tokens": 370,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": "conf/main.py lines 41-44 are comments plus line 44, BACKUP_SRC = KEY_FILE. Nothing in main.py uses BACKUP_SRC yet, so I need to find where it is read."
+        },
+        {
+          "turn": 7,
+          "input_tokens": 2380,
+          "output_tokens": 803,
+          "outcome": "report",
+          "asked": null,
+          "note": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 24.16
+    }
+  ]
+}

@@ -1,14 +1,16 @@
 {
   "before": {
     "tree_commit": "b4167f8",
-    "trials": 9,
+    "trials": 15,
     "errors": 0,
-    "correct": 6,
-    "context_max_mean": 3888.4,
-    "context_max_worst": 4992,
-    "tokens_per_investigation_mean": 20966.8,
-    "turns_mean": 6.8,
-    "trials_with_6_or_more_turns": 8,
+    "correct": 13,
+    "context_max_mean": 4276.1,
+    "context_max_worst": 6358,
+    "tokens_per_investigation_mean": 26259.0,
+    "context_max_mean_correct": 4449.8,
+    "tokens_per_investigation_mean_correct": 28136.9,
+    "turns_mean": 7.8,
+    "trials_with_6_or_more_turns": 14,
     "per_case": {
       "ctx-deep-chain": {
         "trials": [
@@ -23,19 +25,37 @@
           },
           {
             "trial": 2,
-            "turns": 6,
-            "context_max": 3728,
-            "input_tokens_total": 15880,
-            "correct": false,
+            "turns": 12,
+            "context_max": 6358,
+            "input_tokens_total": 47226,
+            "correct": true,
             "stop_reason": "completed",
             "error": null
           },
           {
             "trial": 3,
-            "turns": 9,
-            "context_max": 4992,
-            "input_tokens_total": 29588,
-            "correct": false,
+            "turns": 11,
+            "context_max": 5284,
+            "input_tokens_total": 39080,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 11,
+            "context_max": 6153,
+            "input_tokens_total": 40868,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
+            "turns": 10,
+            "context_max": 4295,
+            "input_tokens_total": 32145,
+            "correct": true,
             "stop_reason": "completed",
             "error": null
           }
@@ -46,9 +66,9 @@
           {
             "trial": 1,
             "turns": 7,
-            "context_max": 3952,
-            "input_tokens_total": 19977,
-            "correct": true,
+            "context_max": 3853,
+            "input_tokens_total": 19878,
+            "correct": false,
             "stop_reason": "completed",
             "error": null
           },
@@ -63,9 +83,27 @@
           },
           {
             "trial": 3,
+            "turns": 6,
+            "context_max": 3803,
+            "input_tokens_total": 16046,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 7,
+            "context_max": 3952,
+            "input_tokens_total": 19977,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
             "turns": 8,
-            "context_max": 4023,
-            "input_tokens_total": 23901,
+            "context_max": 4205,
+            "input_tokens_total": 24182,
             "correct": true,
             "stop_reason": "completed",
             "error": null
@@ -94,6 +132,24 @@
           },
           {
             "trial": 3,
+            "turns": 7,
+            "context_max": 3969,
+            "input_tokens_total": 20028,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 7,
+            "context_max": 3969,
+            "input_tokens_total": 20028,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
             "turns": 7,
             "context_max": 3969,
             "input_tokens_total": 20028,
@@ -106,23 +162,25 @@
     }
   },
   "after": {
-    "tree_commit": "6847115",
-    "trials": 9,
+    "tree_commit": "475e292",
+    "trials": 15,
     "errors": 0,
     "correct": 8,
-    "context_max_mean": 2960.0,
-    "context_max_worst": 3717,
-    "tokens_per_investigation_mean": 19311.2,
-    "turns_mean": 7.4,
-    "trials_with_6_or_more_turns": 8,
+    "context_max_mean": 3195.7,
+    "context_max_worst": 4303,
+    "tokens_per_investigation_mean": 21265.2,
+    "context_max_mean_correct": 3398.6,
+    "tokens_per_investigation_mean_correct": 23957.4,
+    "turns_mean": 7.9,
+    "trials_with_6_or_more_turns": 15,
     "per_case": {
       "ctx-deep-chain": {
         "trials": [
           {
             "trial": 1,
-            "turns": 9,
-            "context_max": 2857,
-            "input_tokens_total": 20731,
+            "turns": 12,
+            "context_max": 4303,
+            "input_tokens_total": 33791,
             "correct": true,
             "stop_reason": "completed",
             "error": null
@@ -130,18 +188,36 @@
           {
             "trial": 2,
             "turns": 11,
-            "context_max": 3717,
-            "input_tokens_total": 28787,
+            "context_max": 4097,
+            "input_tokens_total": 28729,
             "correct": true,
             "stop_reason": "completed",
             "error": null
           },
           {
             "trial": 3,
-            "turns": 10,
-            "context_max": 3047,
-            "input_tokens_total": 23740,
+            "turns": 11,
+            "context_max": 4084,
+            "input_tokens_total": 28524,
             "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 7,
+            "context_max": 2890,
+            "input_tokens_total": 15474,
+            "correct": false,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
+            "turns": 8,
+            "context_max": 2915,
+            "input_tokens_total": 18005,
+            "correct": false,
             "stop_reason": "completed",
             "error": null
           }
@@ -151,27 +227,45 @@
         "trials": [
           {
             "trial": 1,
-            "turns": 7,
-            "context_max": 2977,
-            "input_tokens_total": 16082,
+            "turns": 6,
+            "context_max": 2468,
+            "input_tokens_total": 12312,
             "correct": true,
             "stop_reason": "completed",
             "error": null
           },
           {
             "trial": 2,
-            "turns": 3,
-            "context_max": 2521,
-            "input_tokens_total": 6148,
-            "correct": false,
+            "turns": 7,
+            "context_max": 2986,
+            "input_tokens_total": 15850,
+            "correct": true,
             "stop_reason": "completed",
             "error": null
           },
           {
             "trial": 3,
             "turns": 7,
-            "context_max": 2927,
-            "input_tokens_total": 16017,
+            "context_max": 3015,
+            "input_tokens_total": 15998,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 7,
+            "context_max": 3086,
+            "input_tokens_total": 15460,
+            "correct": false,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
+            "turns": 8,
+            "context_max": 3218,
+            "input_tokens_total": 18941,
             "correct": true,
             "stop_reason": "completed",
             "error": null
@@ -183,26 +277,44 @@
           {
             "trial": 1,
             "turns": 7,
-            "context_max": 3045,
-            "input_tokens_total": 16179,
-            "correct": true,
+            "context_max": 2984,
+            "input_tokens_total": 15875,
+            "correct": false,
             "stop_reason": "completed",
             "error": null
           },
           {
             "trial": 2,
             "turns": 7,
-            "context_max": 3028,
-            "input_tokens_total": 16190,
-            "correct": true,
+            "context_max": 2959,
+            "input_tokens_total": 15190,
+            "correct": false,
             "stop_reason": "completed",
             "error": null
           },
           {
             "trial": 3,
-            "turns": 6,
-            "context_max": 2521,
-            "input_tokens_total": 12078,
+            "turns": 7,
+            "context_max": 2975,
+            "input_tokens_total": 15849,
+            "correct": false,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 7,
+            "context_max": 2938,
+            "input_tokens_total": 15661,
+            "correct": false,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
+            "turns": 7,
+            "context_max": 3018,
+            "input_tokens_total": 15946,
             "correct": true,
             "stop_reason": "completed",
             "error": null
@@ -212,8 +324,10 @@
     }
   },
   "change": {
-    "context_max_mean_pct": -23.9,
-    "tokens_per_investigation_mean_pct": -7.9
+    "context_max_mean_pct": -25.3,
+    "tokens_per_investigation_mean_pct": -19.0,
+    "context_max_mean_correct_pct": -23.6,
+    "tokens_per_investigation_mean_correct_pct": -14.9
   },
   "source": {
     "before": "context-a05-before.json",
