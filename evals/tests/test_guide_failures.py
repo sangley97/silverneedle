@@ -1,8 +1,9 @@
 """Eval cases for the guide failure classes seen in real runs (docs/checkpoints/A08.md).
 
-One class, one case. The input is a reply the model actually wrote, copied from a trace under
-docs/checkpoints/logs/. Each case runs the same parser the guide runs, offline, with no model call,
-so it runs in `python -m pytest` and does not need the claude CLI.
+One class, one case. Classes 1 and 2 read replies the model actually wrote, taken from traces under
+docs/checkpoints/logs/. Classes 3 and 4 use a citation built by hand on the c04 fixture; they are not
+model replies. Each case runs the same parser or gate the guide runs, offline, with no model call, so it
+runs in `python -m pytest` and does not need the claude CLI.
 """
 
 import json

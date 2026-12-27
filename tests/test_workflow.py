@@ -770,3 +770,56 @@ def test_repo_with_130_skills_lists_100_and_counts_all(store, tmp_path):
     assert len(fetched["skills"]) == 100
     assert fetched["skills_total"] == 130
     assert events[-1].data["status"] == "done"
+
+
+class _ScriptedModel:
+    """A model that answers from a list. Used only where a test needs a whole agent run, with no claude CLI."""
+
+    model = "claude-test"
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+
+    def provenance(self):
+        return {"model_requested": "claude-test"}
+
+    def ask(self, prompt, system, timeout):
+        text = self.replies.pop(0)
+        return ModelReply(text=text, stop_reason="end_turn", input_tokens=5, output_tokens=5, cost_usd=0.0,
+                          seconds=0.01, models_used=["claude-test"])
+
+
+def test_one_run_has_one_trace_id_in_events_investigator_and_guide_traces(store, tmp_path):
+    """A run with a warning: the investigator and the guide both run, and everything carries the run's trace_id."""
+    import json
+
+    from core.guide.run import write_guide
+    from core.workflow.check import run_investigation
+
+    src = _skill(tmp_path / "src")  # line 3 of SKILL.md is "Tóm tắt văn bản."
+    investigation = json.dumps({"action": "report", "findings": [], "summary": "không thấy thêm"})
+    draft = json.dumps({"action": "report", "summary": "Skill tóm tắt văn bản.", "unknown": [],
+                        "points": [{"section": "what", "text": "Skill tóm tắt văn bản.",
+                                    "citations": [{"file": "SKILL.md", "line": 3, "quote": "Tóm tắt văn bản."}]}]})
+    review = json.dumps({"action": "report", "summary": "ok",
+                         "verdicts": [{"index": 1, "supported": True, "reason": "đúng dòng"}]})
+    ref = _new_run(store)
+    run_check(
+        store, ref, runs_dir=tmp_path / "runs", fetch=_fetch_from(src),
+        scanners=[InstallCheckScanner(), ScannerWithFinding(_env_finding())],
+        investigator=lambda warning, source, trace, observer: run_investigation(
+            warning, source, trace, observer, _ScriptedModel(investigation)),
+        guide=lambda inp, guide_dir, observer: write_guide(
+            inp, guide_dir, _ScriptedModel(draft, review), hooks=observer, sleep=lambda s: None),
+    )
+    events = store.run_events("run_w")
+    assert _data(events, "verdict.decided")  # the run finished its verdict
+    assert {e.trace_id for e in events} == {TRACE}
+    assert any(e.actor == "agent:investigator" for e in events)
+
+    run_dir = tmp_path / "runs" / "run_w"
+    agent_rows = [json.loads(line) for line in (run_dir / "agent" / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
+    guide_rows = [json.loads(line) for line in (run_dir / "guide" / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["agent"]["name"] for r in guide_rows] == ["guide-writer", "reviewer"]
+    assert {r["provenance"]["trace_id"] for r in agent_rows} == {TRACE}
+    assert {r["provenance"]["trace_id"] for r in guide_rows} == {TRACE}

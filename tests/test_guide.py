@@ -582,3 +582,14 @@ def test_citation_error_says_where_the_point_keys_belong():
     bad = {"file": "SKILL.md", "line": 6, "quote": "x" * 12, "section": "features"}
     with pytest.raises(FormatError, match=r"unexpected keys: \['section'\]; a citation has only file, line and quote"):
         parse_draft_reply(_j({**DRAFT, "points": [{**POINT, "citations": [bad]}]}))
+
+
+def test_guide_uses_the_trace_id_it_is_given_and_refuses_a_bad_one(source, tmp_path):
+    given = "f" * 32
+    model = Scripted(_j(DRAFT), _j(REVIEW_OK))
+    write_guide(GuideInput(source=source, kind="skill", commit=COMMIT, scope=".", trace_id=given),
+                tmp_path / "guide", model, sleep=lambda s: None)
+    rows = [json.loads(line) for line in (tmp_path / "guide" / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert {r["provenance"]["trace_id"] for r in rows} == {given}
+    with pytest.raises(ValueError, match="trace_id must be 32 lowercase hex chars"):
+        GuideInput(source=source, kind="skill", commit=COMMIT, scope=".", trace_id="ABC")

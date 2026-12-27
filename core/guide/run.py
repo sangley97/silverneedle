@@ -245,8 +245,10 @@ def write_guide(
     reviewer = load_agent_prompt(AGENT_DIR / REVIEWER_FILE)
     run_dir.mkdir(parents=True, exist_ok=True)
     checked = ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS)
-    # One trace_id per guide run, the same 32 hex characters the event store uses. Writer and reviewer rows share it.
-    provenance = {"model_requested": DEFAULT_MODEL, "rules_version": RULES_VERSION, "trace_id": secrets.token_hex(16)}
+    # One trace_id per guide run: the run's own when the check workflow passed it, otherwise a new one.
+    # Writer and reviewer rows share it.
+    trace_id = inp.trace_id or secrets.token_hex(16)
+    provenance = {"model_requested": DEFAULT_MODEL, "rules_version": RULES_VERSION, "trace_id": trace_id}
 
     writer_brief = Brief(
         agent=writer.name, goal=WRITER_GOAL.format(kind=inp.kind), kind=inp.kind, commit=inp.commit,

@@ -12,9 +12,12 @@ the read-only tools, and everything it reads is untrusted data.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+_TRACE_ID = re.compile(r"[0-9a-f]{32}")
 
 
 @dataclass(frozen=True)
@@ -23,6 +26,12 @@ class GuideInput:
     kind: str  # skill, plugin or repo
     commit: str | None
     scope: str  # "." for the whole repository, otherwise a relative folder
+    # The run's trace_id (32 lowercase hex), passed in by the check workflow. None: the guide makes its own.
+    trace_id: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.trace_id is not None and not _TRACE_ID.fullmatch(self.trace_id):
+            raise ValueError("trace_id must be 32 lowercase hex chars")
 
 
 @dataclass(frozen=True)

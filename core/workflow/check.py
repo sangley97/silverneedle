@@ -85,17 +85,21 @@ def real_investigator(warning: Warning, source: Path, trace_path: Path, observer
     """Run the investigation with the local claude CLI. Returns None when the CLI is not installed."""
     if shutil.which("claude") is None:
         return None
+    return run_investigation(warning, source, trace_path, observer, ClaudeCli(model=DEFAULT_MODEL))
+
+
+def run_investigation(warning: Warning, source: Path, trace_path: Path, observer: "Observer", model: Any) -> Investigation:
+    """The investigation with a given model. The trace carries the run's trace_id in its provenance."""
     agent = load_agent_prompt()  # AgentPromptError propagates; the caller records it
-    model = observer.wrap_model(ClaudeCli(model=DEFAULT_MODEL))
     trace_path.parent.mkdir(parents=True, exist_ok=True)
     return investigate(
         warning,
         observer.wrap_tools(ReadOnlyTools(source)),
-        model,
+        observer.wrap_model(model),
         INVESTIGATION_LIMITS,
         mode=Mode.EXECUTE,
         trace_path=trace_path,
-        provenance=model.provenance(),
+        provenance={**model.provenance(), "trace_id": observer.trace_id},
         agent=agent,
     )
 
@@ -271,7 +275,7 @@ def _check(
 
     # 5. guide, after the label is decided. Its result is shown next to the label and never feeds it.
     _run_guide(em, guide, GuideInput(source=scan_root, kind=ref.kind, commit=info.commit,
-                                     scope=info.subdir or "."), run_dir / "guide")
+                                     scope=info.subdir or ".", trace_id=ref.trace_id), run_dir / "guide")
     em.finish("done", "hoàn tất")
 
 
@@ -336,6 +340,11 @@ class Observer:
 
     def __init__(self, em: "_Emitter") -> None:
         self.em = em
+
+    @property
+    def trace_id(self) -> str:
+        """The run's trace_id. The agent traces carry it in their provenance."""
+        return self.em.ref.trace_id
 
     def wrap_model(self, model: Any, actor: str = "agent:investigator") -> "_RecordedModel":
         return _RecordedModel(model, self.em, actor)
