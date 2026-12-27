@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -41,8 +42,26 @@ CREATE INDEX IF NOT EXISTS events_run_seq ON events (run_id, seq);
 """
 
 
+MAX_SEQ = 2**63 - 1  # SQLite INTEGER limit; larger cursors are rejected by the API.
+
+
 class EventError(ValueError):
     """Raised when an event is malformed. Nothing is written."""
+
+
+class ConflictError(EventError):
+    """The write is valid but the run's state forbids it (finished run, decided approval)."""
+
+
+class NotFoundError(LookupError):
+    """No run or approval with this id."""
+
+
+@dataclass(frozen=True)
+class StopResult:
+    changed: bool
+    status: str
+    seq: int | None
 
 
 @dataclass(frozen=True)
@@ -70,6 +89,23 @@ class EventStore:
         with self._connect() as conn:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(_SCHEMA)
+
+    @contextmanager
+    def _write(self) -> Iterator[sqlite3.Connection]:
+        """One write transaction. BEGIN IMMEDIATE takes the write lock before any check,
+        so a check and the write that follows it cannot interleave with another writer."""
+        conn = sqlite3.connect(self.path, timeout=10, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                yield conn
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+            conn.execute("COMMIT")
+        finally:
+            conn.close()
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -120,23 +156,93 @@ class EventStore:
         except ValidationError as exc:
             raise EventError(f"invalid data for {type}: {exc}") from exc
 
-        with self._connect() as conn:
-            cur = conn.execute(
-                "INSERT INTO events (run_id, trace_id, span_id, parent_span_id, ts, type, "
-                "actor, schema_version, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    run_id,
-                    trace_id,
-                    span_id,
-                    parent_span_id,
-                    ts or _utc_now(),
-                    type,
-                    actor,
-                    SCHEMA_VERSION,
-                    json.dumps(payload, ensure_ascii=False, sort_keys=True),
-                ),
+        with self._write() as conn:
+            return _insert(
+                conn,
+                run_id=run_id,
+                type=type,
+                actor=actor,
+                payload=payload,
+                trace_id=trace_id,
+                span_id=span_id,
+                parent_span_id=parent_span_id,
+                ts=ts,
             )
-            return int(cur.lastrowid)
+
+    def stop_run(self, run_id: str, reason: str) -> StopResult:
+        """Write run.finished(stopped) only if the run is still running. Check and write
+        share one transaction, so concurrent stops write at most one event."""
+        with self._write() as conn:
+            created = conn.execute(
+                "SELECT trace_id FROM events WHERE run_id = ? AND type = 'run.created' LIMIT 1",
+                (run_id,),
+            ).fetchone()
+            if created is None:
+                raise NotFoundError(run_id)
+            status = _run_status(conn, run_id)
+            if status != "running":
+                return StopResult(changed=False, status=status, seq=None)
+            seq = _insert(
+                conn,
+                run_id=run_id,
+                type="run.finished",
+                actor="user",
+                payload={"status": "stopped", "reason": reason},
+                trace_id=created["trace_id"],
+                span_id=_new_span_id(),
+            )
+            return StopResult(changed=True, status="stopped", seq=seq)
+
+    def resolve_approval(self, approval_id: str, decision: str) -> int:
+        """Record approve/deny once. Refused if already decided or the run is finished."""
+        if decision not in ("approve", "deny"):
+            raise EventError(f"invalid decision: {decision!r}")
+        with self._write() as conn:
+            row = conn.execute(
+                "SELECT * FROM events WHERE type = 'approval.requested' "
+                "AND json_extract(data, '$.approval_id') = ? ORDER BY seq LIMIT 1",
+                (approval_id,),
+            ).fetchone()
+            if row is None:
+                raise NotFoundError(approval_id)
+            requested = _row_to_event(row)
+            decided = conn.execute(
+                "SELECT 1 FROM events WHERE type = 'approval.resolved' "
+                "AND json_extract(data, '$.approval_id') = ? LIMIT 1",
+                (approval_id,),
+            ).fetchone()
+            if decided is not None:
+                raise ConflictError("approval already resolved")
+            if _run_status(conn, requested.run_id) != "running":
+                raise ConflictError("run already finished")
+            return _insert(
+                conn,
+                run_id=requested.run_id,
+                type="approval.resolved",
+                actor="user",
+                payload={
+                    "approval_id": approval_id,
+                    "action": requested.data["action"],
+                    "reason": requested.data["reason"],
+                    "decision": decision,
+                },
+                trace_id=requested.trace_id,
+                span_id=_new_span_id(),
+                parent_span_id=requested.span_id,
+            )
+
+    def run_status(self, run_id: str) -> str | None:
+        """running, done, failed, stopped, or None if the run has no events."""
+        with self._connect() as conn:
+            if self.last_seq_in(conn, run_id) == 0:
+                return None
+            return _run_status(conn, run_id)
+
+    def last_seq_in(self, conn: sqlite3.Connection, run_id: str) -> int:
+        row = conn.execute(
+            "SELECT COALESCE(MAX(seq), 0) AS s FROM events WHERE run_id = ?", (run_id,)
+        ).fetchone()
+        return int(row["s"])
 
     def read_after(self, run_id: str, after_seq: int = 0, limit: int = 500) -> list[Event]:
         with self._connect() as conn:
@@ -182,6 +288,76 @@ class EventStore:
                 (approval_id,),
             ).fetchone()
         return row is not None
+
+
+def _new_span_id() -> str:
+    return secrets.token_hex(8)
+
+
+def _run_status(conn: sqlite3.Connection, run_id: str) -> str:
+    """The state after the last lifecycle event. run.resumed reopens the run."""
+    row = conn.execute(
+        "SELECT type, data FROM events WHERE run_id = ? AND type IN ('run.finished', 'run.resumed') "
+        "ORDER BY seq DESC LIMIT 1",
+        (run_id,),
+    ).fetchone()
+    if row is None or row["type"] == "run.resumed":
+        return "running"
+    return json.loads(row["data"])["status"]
+
+
+def _insert(
+    conn: sqlite3.Connection,
+    *,
+    run_id: str,
+    type: str,
+    actor: str,
+    payload: BaseModel | dict[str, Any],
+    trace_id: str,
+    span_id: str,
+    parent_span_id: str | None = None,
+    ts: str | None = None,
+) -> int:
+    """Insert one already-validated event. Must run inside EventStore._write()."""
+    model = EVENT_MODELS[type]
+    if isinstance(payload, BaseModel):
+        data = payload.model_dump(mode="json")
+    else:
+        data = model.model_validate(payload).model_dump(mode="json")
+
+    seen = conn.execute("SELECT COUNT(*) AS n FROM events WHERE run_id = ?", (run_id,)).fetchone()["n"]
+    last = conn.execute(
+        "SELECT type FROM events WHERE run_id = ? AND type IN ('run.finished', 'run.resumed') "
+        "ORDER BY seq DESC LIMIT 1",
+        (run_id,),
+    ).fetchone()
+    finished = last is not None and last["type"] == "run.finished"
+    if type == "run.created":
+        if seen:
+            raise ConflictError("run already exists")
+    elif type == "run.resumed":
+        if not finished or _run_status(conn, run_id) not in ("failed", "stopped"):
+            raise ConflictError("run.resumed only reopens a failed or stopped run")
+    elif finished:
+        # After run.finished nothing may be written except run.resumed.
+        raise ConflictError("run already finished; only run.resumed may follow")
+
+    cur = conn.execute(
+        "INSERT INTO events (run_id, trace_id, span_id, parent_span_id, ts, type, "
+        "actor, schema_version, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            run_id,
+            trace_id,
+            span_id,
+            parent_span_id,
+            ts or _utc_now(),
+            type,
+            actor,
+            SCHEMA_VERSION,
+            json.dumps(data, ensure_ascii=False, sort_keys=True),
+        ),
+    )
+    return int(cur.lastrowid)
 
 
 def _row_to_event(row: sqlite3.Row) -> Event:

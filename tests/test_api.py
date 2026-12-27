@@ -1,8 +1,12 @@
 import json
+import socket
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
+import httpx
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 
 from apps.api.main import create_app
@@ -186,7 +190,7 @@ def test_stop_marks_run_stopped_once(client, store):
     assert r1.json()["changed"] is True
     assert client.get(f"/api/runs/{rid}").json()["status"] == "stopped"
     r2 = client.post(f"/api/runs/{rid}/stop")
-    assert r2.json() == {"run_id": rid, "status": "stopped", "changed": False}
+    assert r2.json() == {"run_id": rid, "status": "stopped", "changed": False, "seq": None}
     finished = [e for e in store.run_events(rid) if e.type == "run.finished"]
     assert len(finished) == 1 and finished[0].data["status"] == "stopped"
 
@@ -237,3 +241,99 @@ def test_post_from_foreign_origin_is_refused(client):
 def test_get_is_not_origin_checked(client):
     run = _new_run(client)
     assert client.get(f"/api/runs/{run['run_id']}", headers={"Origin": "https://evil.example"}).status_code == 200
+
+
+@pytest.fixture
+def live(tmp_path):
+    """A real uvicorn server on a free port, so concurrent requests really overlap."""
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    store = EventStore(tmp_path / "live.sqlite3")
+    server = uvicorn.Server(uvicorn.Config(create_app(store), host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    while not server.started:
+        time.sleep(0.01)
+    yield f"http://127.0.0.1:{port}", store
+    server.should_exit = True
+    thread.join(timeout=10)
+
+
+def test_concurrent_approvals_and_stops_write_exactly_once(live):
+    base, store = live
+    with httpx.Client(base_url=base) as setup:
+        # 20 trials of 6 simultaneous approve/deny calls on one approval.
+        for trial in range(20):
+            rid = setup.post("/api/runs", json=REPO).json()["run_id"]
+            store.append(run_id=rid, type="approval.requested", actor="agent:investigator",
+                         data={"approval_id": f"ap{trial}", "action": "write", "reason": "x"},
+                         trace_id=TRACE, span_id=SPAN)
+            barrier = threading.Barrier(6)
+
+            def decide(decision, trial=trial, barrier=barrier):
+                with httpx.Client(base_url=base) as c:
+                    barrier.wait()
+                    return c.post(f"/api/approvals/ap{trial}", json={"decision": decision}).status_code
+
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                codes = list(pool.map(decide, ["approve", "deny"] * 3))
+            assert sorted(codes) == [200] + [409] * 5, codes
+            resolved = [e for e in store.run_events(rid) if e.type == "approval.resolved"]
+            assert len(resolved) == 1
+
+        # 20 trials of 2 simultaneous stops on one running run.
+        for _ in range(20):
+            rid = setup.post("/api/runs", json=REPO).json()["run_id"]
+            barrier = threading.Barrier(2)
+
+            def stop(_, barrier=barrier, rid=rid):
+                with httpx.Client(base_url=base) as c:
+                    barrier.wait()
+                    return c.post(f"/api/runs/{rid}/stop").json()["changed"]
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                changed = list(pool.map(stop, [0, 1]))
+            assert sorted(changed) == [False, True], changed
+            finished = [e for e in store.run_events(rid) if e.type == "run.finished"]
+            assert len(finished) == 1
+
+
+def test_stream_of_reopened_run_closes_only_at_the_new_finish(client, store):
+    run = _new_run(client)
+    rid = run["run_id"]
+    _add_steps(store, rid, 1)
+    store.append(run_id=rid, type="run.finished", actor="workflow",
+                 data={"status": "failed", "reason": "boom"}, trace_id=TRACE, span_id=SPAN)
+    store.append(run_id=rid, type="run.resumed", actor="workflow",
+                 data={"from_step": "s0", "from_turn": None}, trace_id=TRACE, span_id=SPAN)
+    _add_steps(store, rid, 1, start=1)
+    store.append(run_id=rid, type="run.finished", actor="workflow",
+                 data={"status": "done", "reason": "ok"}, trace_id=TRACE, span_id=SPAN)
+    with client.stream("GET", f"/api/runs/{rid}/events") as r:
+        events = _read_sse(r)
+    # Replay passes the old run.finished (seq 3) and keeps going; closes at seq 6.
+    assert [e["id"] for e in events] == [1, 2, 3, 4, 5, 6]
+    assert client.get(f"/api/runs/{rid}").json()["status"] == "done"
+
+
+def test_after_last_seq_on_finished_run_closes_at_once(client, store):
+    run = _new_run(client)
+    rid = run["run_id"]
+    store.append(run_id=rid, type="run.finished", actor="workflow",
+                 data={"status": "done", "reason": "ok"}, trace_id=TRACE, span_id=SPAN)
+    with client.stream("GET", f"/api/runs/{rid}/events?after=2") as r:
+        assert _read_sse(r) == []
+
+
+@pytest.mark.parametrize("query, headers", [
+    ("after=9223372036854775808", {}),
+    ("", {"Last-Event-ID": "99999999999999999999"}),
+    ("", {"Last-Event-ID": "1_000"}),
+    ("", {"Last-Event-ID": "-3"}),
+])
+def test_oversized_or_malformed_cursors_are_400(client, query, headers):
+    rid = _new_run(client)["run_id"]
+    r = client.get(f"/api/runs/{rid}/events?{query}", headers=headers)
+    assert r.status_code in (400, 422)

@@ -5,6 +5,26 @@ description = "Explains a skill or repository and checks it for security risks b
 requires-python = ">=3.12"
 dependencies = []
 
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+# Listed explicitly: without this, setuptools finds several top-level folders
+# (apps, core, docs, evals, tests) and refuses to build.
+[tool.setuptools]
+packages = [
+    "core",
+    "core.events",
+    "core.harness",
+    "core.scanners",
+    "core.verdict",
+    "apps",
+    "apps.api",
+]
+
+[tool.setuptools.package-data]
+"core.scanners" = ["rules/*.yml"]
+
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 # Local API (apps/api). Pinned exactly; install into a venv outside the repo.

@@ -18,19 +18,24 @@ Nguồn chung cho UI, trace và chạy tiếp. Một bảng SQLite `events`, ch�
 
 Ghi sai kiểu, thiếu trường, thừa trường, tóm tắt quá 200 ký tự, id sai định dạng hoặc `type` lạ đều bị từ chối (`EventError`), không ghi gì.
 
+Quy tắc trạng thái, kiểm tra và ghi nằm trong cùng một giao dịch `BEGIN IMMEDIATE` ở store, nên hai yêu cầu đồng thời không thể cùng thắng:
+- Sau `run.finished`, chỉ `run.resumed` được ghi tiếp. Mọi loại khác bị từ chối (`ConflictError`).
+- `run.created` chỉ ghi được một lần cho mỗi lượt.
+- Duyệt (approval) chỉ được trả lời một lần; lượt đã kết thúc thì không duyệt được nữa.
+
 ## Các loại sự kiện
 
 | type | data |
 |---|---|
 | run.created | source_url, commit (có thể trống khi tạo), kind (skill, plugin, repo) |
-| run.resumed | from_step, from_turn |
+| run.resumed | from_step, from_turn. Chỉ hợp lệ khi lượt đang `failed` hoặc `stopped`; mở lại lượt về `running` |
 | run.finished | status (done, failed, stopped), reason |
 | step.started | step |
 | step.finished | step, status (done, failed, skipped), duration_ms |
-| scanner.finished | scanner, version, status (ok, error, timeout), duration_ms, scanned_count, gaps |
+| scanner.finished | scanner, version, status (ok, error, timeout), duration_ms, scanned_count, gaps (mỗi dòng tối đa 200 ký tự) |
 | finding.added | scanner, rule_id, severity, kind, tier (block, review, note), file, line |
 | model.called | model, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, duration_ms, attempt |
-| agent.finished | agent, stop_reason, turns |
+| agent.finished | agent, stop_reason (12 giá trị của `StopReason` trong `core/harness/loop.py`), turns |
 | tool.finished | tool, args_summary, status, duration_ms |
 | tool.blocked | tool, args_summary, rule |
 | approval.requested | approval_id, action, reason |
@@ -46,20 +51,38 @@ Không ghi nội dung file, prompt đầy đủ hay bí mật. Chỉ ghi đườ
 |---|---|
 | `POST /api/runs` `{source_url, kind, commit?}` | Tạo lượt, trả `run_id`, `trace_id`, `last_seq`. Chỉ nhận URL `https://github.com/...` |
 | `GET /api/runs/{id}` | Ảnh chụp: `status` (running, done, failed, stopped), `last_seq`, thông tin repo, `pending_approvals` |
-| `GET /api/runs/{id}/events?after=N` | SSE. `Last-Event-ID` (nếu có) ưu tiên hơn `after`. Tự đóng sau `run.finished` |
-| `POST /api/runs/{id}/stop` | Ghi `run.finished` với `status=stopped`. Đã kết thúc thì không ghi thêm |
-| `POST /api/approvals/{approval_id}` `{decision}` | Ghi `approval.resolved`. Đã trả lời thì 409 |
+| `GET /api/runs/{id}/events?after=N` | SSE. Mặc định `after=0`: phát lại toàn bộ lượt. Xem mục "Đóng luồng" |
+| `POST /api/runs/{id}/stop` | Ghi `run.finished` với `status=stopped` nếu lượt đang chạy. Trả `changed=false` nếu đã kết thúc (kể cả khi hai yêu cầu đồng thời, chỉ một cái được `changed=true`) |
+| `POST /api/approvals/{approval_id}` `{decision}` | Ghi `approval.resolved`. Trả 409 nếu đã được trả lời hoặc lượt đã kết thúc; 404 nếu không có yêu cầu duyệt |
+
+Mã lỗi: 400 khi `after` hoặc `Last-Event-ID` ngoài khoảng `0` đến `2^63-1` hoặc không phải số; 404 khi không có lượt; 409 khi xung đột trạng thái; 422 khi dữ liệu sai; 403 khi `Origin` không phải localhost.
 
 Các lệnh POST kiểm tra header `Origin`: nếu có, phải là `http://localhost` hoặc `http://127.0.0.1`, nếu không trả 403.
 
 Dạng khung SSE: `id: <seq>` và `data: <JSON của một sự kiện>`, không dùng trường `event`, nên một `onmessage` nhận hết.
 
-## Nối lại ở UI
+### Đóng luồng
 
-1. Lấy ảnh chụp, rồi mở `EventSource` với `?after=<last_seq>`.
-2. Khi rớt mạng, trình duyệt tự gửi `Last-Event-ID`; server đọc lại từ SQLite.
-3. UI bỏ qua `seq` đã có.
-4. Khi thấy `run.finished`, UI tự gọi `close()`.
+Luồng đóng khi lượt đã kết thúc và đã gửi hết sự kiện. Một `run.finished` ở giữa log không đóng luồng, vì lượt có thể được mở lại bằng `run.resumed`. Vì vậy `after=<last_seq>` trên lượt đã xong trả về ngay luồng rỗng và đóng.
+
+## Dựng UI và nối lại
+
+Quy tắc cho UI:
+1. Khi mở trang lượt, luôn mở `EventSource` với `?after=0` để dựng lại từ đầu. Không dùng `last_seq` làm điểm bắt đầu.
+2. `Last-Event-ID` chỉ dùng khi rớt mạng: trình duyệt tự gửi giá trị `id` cuối cùng nhận được, và server đọc lại từ SQLite. Header này ưu tiên hơn `after`.
+3. UI bỏ qua `seq` đã có để không hiển thị trùng.
+4. Khi `run.finished` xuất hiện và trang đã bắt kịp, luồng sẽ tự đóng. UI không cần gọi `close()`, nhưng nếu muốn nối lại khi lượt được mở lại, hãy đọc `status` từ ảnh chụp.
+
+Lưu ý: nếu gọi `after=<last_seq>` thì UI sẽ không thấy các sự kiện trước đó; đó là cách dùng sai cho lần mở trang đầu.
+
+## Cài đặt API
+
+```
+python -m venv <thư mục ngoài repo>
+<thư mục ngoài repo>/Scripts/python -m pip install ".[api,api-test]"
+```
+
+Các phiên bản được ghim trong `pyproject.toml`. Chạy: `python -m apps.api.main`.
 
 ## Ranh giới với phần khác
 

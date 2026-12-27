@@ -134,3 +134,50 @@ def test_db_is_wal_and_append_only_by_design(store, tmp_path):
 def test_every_registered_type_has_a_model():
     assert len(EVENT_MODELS) == 15
     assert all(issubclass(m, BaseModel) for m in EVENT_MODELS.values())
+
+
+def test_stop_reason_list_matches_harness_loop():
+    from typing import get_args
+
+    from core.events.models import AgentFinished
+    from core.harness.loop import StopReason
+
+    allowed = set(get_args(AgentFinished.model_fields["stop_reason"].annotation))
+    assert allowed == {r.value for r in StopReason}
+    assert len(allowed) == 12
+
+
+def test_no_write_after_run_finished_except_resumed(store):
+    from core.events.store import ConflictError
+
+    _append(store)  # run.created
+    _append(store, type="run.finished", data={"status": "failed", "reason": "boom"})
+    with pytest.raises(ConflictError, match="already finished"):
+        _append(store, type="step.started", data={"step": "late"}, actor="workflow")
+    with pytest.raises(ConflictError):
+        _append(store, type="run.finished", data={"status": "done", "reason": "again"})
+    assert store.run_status("r1") == "failed"
+
+    _append(store, type="run.resumed", data={"from_step": "s1", "from_turn": 3}, actor="workflow")
+    assert store.run_status("r1") == "running"
+    _append(store, type="step.started", data={"step": "s1"}, actor="workflow")  # allowed again
+    _append(store, type="run.finished", data={"status": "done", "reason": "ok"})
+    with pytest.raises(ConflictError, match="failed or stopped"):
+        _append(store, type="run.resumed", data={"from_step": "s1", "from_turn": 4}, actor="workflow")
+
+
+def test_resume_needs_a_failed_or_stopped_run(store):
+    from core.events.store import ConflictError
+
+    _append(store)
+    with pytest.raises(ConflictError, match="only reopens a failed or stopped run"):
+        _append(store, type="run.resumed", data={"from_step": "s1", "from_turn": None}, actor="workflow")
+
+
+def test_gaps_lines_are_capped_at_200_chars(store):
+    from core.events.models import ScannerFinished
+
+    base = dict(scanner="osv", version="1", status="ok", duration_ms=1, scanned_count=1)
+    ScannerFinished(**base, gaps=["x" * 200])
+    with pytest.raises(ValueError):
+        ScannerFinished(**base, gaps=["x" * 201])

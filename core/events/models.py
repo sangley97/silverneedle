@@ -9,7 +9,7 @@ capped at SUMMARY_MAX chars and carry paths and counts, not bodies.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -55,7 +55,9 @@ class ScannerFinished(_Data):
     status: Literal["ok", "error", "timeout"]
     duration_ms: int = Field(ge=0)
     scanned_count: int = Field(ge=0)
-    gaps: list[str] = Field(default_factory=list, max_length=200)
+    gaps: list[Annotated[str, Field(max_length=SUMMARY_MAX)]] = Field(
+        default_factory=list, max_length=200
+    )
 
 
 class FindingAdded(_Data):
@@ -80,8 +82,20 @@ class ModelCalled(_Data):
 
 class AgentFinished(_Data):
     agent: str = Field(max_length=64)
+    # Must match core/harness/loop.py StopReason. tests/test_events.py compares them.
     stop_reason: Literal[
-        "done", "max_turns", "max_tokens", "max_time", "repeated_call", "error"
+        "completed",
+        "max_turns",
+        "repeated_action",
+        "time_limit",
+        "token_limit",
+        "no_progress",
+        "model_failed",
+        "format_failed",
+        "output_truncated",
+        "tool_errors",
+        "paused_too_long",
+        "refused",
     ]
     turns: int = Field(ge=0)
 
