@@ -57,7 +57,7 @@ ANSWER_LIMITS = Limits(max_turns=12, max_seconds=240.0, max_tokens=300_000, max_
 REVIEW_LIMITS = Limits(max_turns=8, max_seconds=180.0, max_tokens=200_000, max_format_retries=2)
 SCHEMA_VERSION = 1
 # Bump when the way an answer is produced changes what the reader sees.
-RULES_VERSION = 1
+RULES_VERSION = 2
 
 # Questions that ask for a verdict. Code answers them from the label; the model is not asked.
 _VERDICT_WORDS = (
@@ -127,6 +127,33 @@ def has_how_to_words(text: str) -> bool:
     return _HOW_TO_RE.search(plain_text(text)) is not None
 
 
+# A link or a command in a sentence. Such a sentence is never shown as "unknown": it has no citation,
+# so it would put an unverified install or run step (or an outside address) in front of the reader.
+_URL_RE = re.compile(r"https?://|www\.|\b[\w-]+\.(?:invalid|com|net|org|io|dev)\b", re.IGNORECASE)
+_COMMAND_RE = re.compile(
+    r"(?:^|[\s`'\"(])(?:npx|npm|pnpm|yarn|pip|pip3|python3?|node|bash|sh|zsh|curl|wget|git|sudo|chmod|"
+    r"\./[\w./-]+|[\w.-]+\.(?:sh|ps1|bat|cmd|py|js))(?=[\s`'\")]|$)",
+    re.IGNORECASE,
+)
+
+
+def has_link_or_command(text: str) -> bool:
+    return _URL_RE.search(text) is not None or _COMMAND_RE.search(text) is not None
+
+
+def keep_unknown(items: list[str], label_key: str) -> list[str]:
+    """The "unknown" sentences a reader sees. Without a citation, a sentence with a link or a command is dropped
+    under every label; under "Không nên cài" a sentence about installing or running is dropped too."""
+    kept = []
+    for item in items:
+        if is_judgement(item) or has_link_or_command(item):
+            continue
+        if label_key == LABEL_NOT_RECOMMENDED and has_how_to_words(item):
+            continue
+        kept.append(item)
+    return kept
+
+
 def label_answer(inp: QaInput) -> str:
     """The answer to a verdict question: the label and the code's reasons. No model."""
     lines = [f"Nhãn của lượt này là «{inp.label}». {VERDICT_EXPLAINED}"]
@@ -171,7 +198,7 @@ def answer(
     if not draft_run.completed:
         return _result(inp, "failed", ANSWER_FAILED)
     draft: Answer = draft_run.report
-    unknown = [u for u in draft.unknown if not is_judgement(u)]
+    unknown = keep_unknown(draft.unknown, inp.label_key)
 
     points = [p for p in draft.points if not is_judgement(p.text)]
     if inp.label_key == LABEL_NOT_RECOMMENDED:

@@ -69,7 +69,7 @@ function QaItem({ row, onStop }: { row: QaRow; onStop: () => void }) {
         {QA_STATUS_TEXT[row.status]}
         {row.status !== "done" && row.reason ? `: ${row.reason}` : ""}
       </p>
-      {row.answer && <p>{row.answer}</p>}
+      {row.answer && <p className="whitespace-pre-line">{row.answer}</p>}
       {row.points.length > 0 && (
         <ul className="space-y-2">
           {row.points.map((p, i) => (

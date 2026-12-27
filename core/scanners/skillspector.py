@@ -323,6 +323,9 @@ class _ReferenceChecker:
         for entry in self.references:
             if entry.get("source_path") != source or entry.get("line") != line:
                 continue
+            # Only a reference SkillSpector did not read is pulled. A resolved one was read and is not a gap.
+            if entry.get("status") != "uninspected":
+                continue
             target = entry.get("target_path")
             if isinstance(target, str) and target and target not in targets:
                 targets.append(target)

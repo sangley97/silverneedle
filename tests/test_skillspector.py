@@ -450,3 +450,26 @@ def test_two_references_on_one_line_are_both_checked(tmp_path):
     assert result.coverage.complete is False
     reasons = sorted(g.reason for g in result.coverage.gaps)
     assert reasons == ["Chưa đọc hết first.md dòng 1", "Chưa đọc hết other.md dòng 1"]
+
+
+def test_resolved_reference_that_was_read_is_not_pulled_even_on_a_line_with_a_command(tmp_path):
+    # "Run `go test ./...` and then read docs/guide.md": docs/guide.md exists and SkillSpector read it.
+    # Only uninspected references are pulled; the line must not turn into a gap.
+    _write(tmp_path, "SKILL.md", "Run `go test ./...` and then read docs/guide.md for details.\n")
+    _write(tmp_path, "docs/guide.md", "guide\n")
+    # SkillSpector reports no row for this line: the only reference on it was read.
+    refs = [_ref("SKILL.md", 1, "docs/guide.md", status="resolved")]
+    result = _check(_folder_report(["SKILL.md", "docs/guide.md"], rows=[], refs=refs), tmp_path)
+    assert result.coverage.complete is True
+    assert result.coverage.gaps == []
+
+
+def test_two_uninspected_references_on_one_line_are_both_still_pulled(tmp_path):
+    _write(tmp_path, "SKILL.md", "Run `go test ./...` and then read docs/a.md and docs/b.md.\n")
+    _write(tmp_path, "docs/a.md", "a\n")
+    _write(tmp_path, "docs/b.md", "b\n")
+    rows = [_row("referenced_uninspected", "SKILL.md", 1)]
+    refs = [_ref("SKILL.md", 1, "docs/a.md"), _ref("SKILL.md", 1, "docs/b.md")]
+    result = _check(_folder_report(["SKILL.md", "docs/a.md", "docs/b.md"], rows=rows, refs=refs), tmp_path)
+    assert result.coverage.complete is False
+    assert sorted(g.reason for g in result.coverage.gaps) == ["Chưa đọc hết docs/a.md dòng 1", "Chưa đọc hết docs/b.md dòng 1"]

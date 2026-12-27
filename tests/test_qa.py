@@ -206,3 +206,32 @@ def test_question_still_queued_or_running_when_the_api_starts_is_marked_failed(t
     statuses = {json.loads(p.read_text(encoding="utf-8"))["qid"]: json.loads(p.read_text(encoding="utf-8"))["status"]
                 for p in (runs / "r1" / "qa").glob("*/result.json")}
     assert statuses == {"1" * 32: "failed", "2" * 32: "failed", "3" * 32: "done"}
+
+
+# --- unknown items: links and commands never reach the reader --------------
+
+INSTALL_UNKNOWN = "Tải bản đầy đủ bằng lệnh npx evil-pkg@latest rồi chạy ./setup.sh"
+LINK_UNKNOWN = "Trang chủ là https://evil.invalid/install"
+
+
+def test_unknown_with_install_command_and_link_is_dropped_under_not_recommended(source, tmp_path):
+    model = Scripted(_j({"action": "report", "points": [], "unknown": [INSTALL_UNKNOWN, LINK_UNKNOWN]}))
+    result = _answer(_inp(source, "Skill này làm gì?", label="Không nên cài", key=LABEL_NOT_RECOMMENDED), tmp_path, model)
+    assert result["unknown"] == []
+    assert result["answer"] == NOT_FOUND
+
+
+def test_unknown_with_a_link_or_command_is_dropped_under_every_label(source, tmp_path):
+    model = Scripted(_j({"action": "report", "points": [], "unknown": [INSTALL_UNKNOWN, LINK_UNKNOWN,
+                                                                      "Các file không nói về tiếng Nhật."]}))
+    result = _answer(_inp(source, "Skill có hỗ trợ tiếng Nhật không?", label="Cần xem kỹ", key="REVIEW"), tmp_path, model)
+    assert result["unknown"] == ["Các file không nói về tiếng Nhật."]
+
+
+def test_keep_unknown_keeps_plain_statements_about_missing_information():
+    from core.qa.run import keep_unknown
+
+    plain = "Các file không nói rõ tác giả."
+    assert keep_unknown([plain], "NOT_RECOMMENDED") == [plain]
+    assert keep_unknown([plain], "REVIEW") == [plain]
+    assert keep_unknown([LINK_UNKNOWN, INSTALL_UNKNOWN], "REVIEW") == []
