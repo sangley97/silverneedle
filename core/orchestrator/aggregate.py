@@ -199,7 +199,10 @@ def aggregate(
     failures: list[str] | None = None
     claims: list[Claim] = []
     for round_no in range(MAX_REVIEW_ROUNDS + 1):
-        if round_no and budget is not None and budget.exhausted():
+        spent = budget.exhausted() if budget is not None else None
+        if spent:  # no call at all, not even for the first draft; the deterministic sentences publish
+            if log is not None:
+                log({"event": "review.stopped", "round": round_no, "reason": spent})
             break
         prompt = _prompt(items, workers, failures, claims if failures else None)
         reply = _ask(model, prompt, limits, clock, sleep, rng, budget)

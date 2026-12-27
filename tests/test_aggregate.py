@@ -166,6 +166,15 @@ def test_budget_is_charged_for_each_draft_and_stops_revisions_when_spent():
     assert len(agg.rounds) == 1  # the spent budget stops the revisions; the deterministic text publishes
 
 
+def test_a_budget_spent_by_the_workers_means_no_draft_call_at_all():
+    events = []
+    model = Scripted([reply(GOOD)])
+    agg = run(model, budget=Budget(max_turns=0), log=events.append)
+    assert model.prompts == [] and agg.rounds == []
+    assert agg.published_from == {"model": 0, "deterministic": len(agg.items)}
+    assert events == [{"event": "review.stopped", "round": 0, "reason": "turn budget of 0 spent"}]
+
+
 def test_worker_text_is_inside_data_tags_and_not_an_instruction():
     outcome = outcome_with([F("a.py", 3, "HIGH")],
                            {1: [{"file": "a.py", "line": 3, "quote": "q", "severity": "HIGH", "message": "x"}]})
