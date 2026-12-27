@@ -29,7 +29,9 @@ export function Coverage({
 }) {
   const reasons = findings.filter((f) => f.tier === "block" || f.tier === "review");
   const notes = findings.filter((f) => f.tier === "note");
-  const gaps = groupCounts([...notScanned, ...scanners.flatMap((s) => s.gaps)]);
+  // The verdict's list already holds every scanner gap (prefixed with the scanner name). Use it alone
+  // when it exists; the per-scanner gaps are only a fallback for a run that stopped before its verdict.
+  const gaps = groupCounts(notScanned.length > 0 ? notScanned : scanners.flatMap((s) => s.gaps));
   return (
     <div className="space-y-5 text-sm">
       <section aria-labelledby="cov-reasons">
