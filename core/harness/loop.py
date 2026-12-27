@@ -18,6 +18,10 @@ stop_reason has its own branch below:
 
 Stop reasons of the loop itself are listed in StopReason. A stopped run returns what
 it saw as partial results and changes no label.
+
+Checkpoints: pass checkpoint= to receive a JSON-safe snapshot after each completed turn, and
+pass the same snapshot back as resume= to continue from it. Counters, history, the trace, and
+elapsed time are all in the snapshot, so a restart cannot reset a limit.
 """
 
 from __future__ import annotations
@@ -171,25 +175,59 @@ def investigate(
     rng: random.Random | None = None,
     provenance: dict[str, Any] | None = None,
     agent: AgentPrompt | None = None,
+    resume: dict[str, Any] | None = None,
+    checkpoint: Callable[[dict[str, Any]], None] | None = None,
 ) -> Investigation:
     # The system prompt and the granted tools come only from the agent definition file.
     # A missing or invalid definition raises AgentPromptError before any model call.
     if agent is None:
         agent = load_agent_prompt()
     granted = frozenset(agent.tools)
-    started = clock()
     rng = rng or random.Random()
-    retries = 0
-    models_seen: list[str] = []
-    history: list[tuple[str, str]] = []
-    observations: list[str] = []
-    plan: list[str] = []
-    seen_calls: Counter[str] = Counter()
-    seen_lines: set[str] = set()
-    trace: list[dict[str, Any]] = []
-    turns = in_tokens = out_tokens = 0
-    cost_total: float | None = 0.0
-    tool_errors = format_errors = pauses = no_progress = 0
+
+    # resume is a snapshot taken by an earlier run (see snapshot() below). Every counter, the
+    # history, and the elapsed time come from it, so limits are not reset by a restart.
+    saved = resume or {}
+    started = clock() - float(saved.get("elapsed_s", 0.0))
+    retries = int(saved.get("retries", 0))
+    models_seen: list[str] = list(saved.get("models_seen", []))
+    history: list[tuple[str, str]] = [(asked, text) for asked, text in saved.get("history", [])]
+    observations: list[str] = list(saved.get("observations", []))
+    plan: list[str] = list(saved.get("plan", []))
+    seen_calls: Counter[str] = Counter(saved.get("seen_calls", {}))
+    seen_lines: set[str] = set(saved.get("seen_lines", []))
+    trace: list[dict[str, Any]] = list(saved.get("trace", []))
+    turns = int(saved.get("turns", 0))
+    in_tokens = int(saved.get("input_tokens", 0))
+    out_tokens = int(saved.get("output_tokens", 0))
+    cost_total: float | None = saved.get("cost_usd", 0.0)
+    tool_errors = int(saved.get("tool_errors", 0))
+    format_errors = int(saved.get("format_errors", 0))
+    pauses = int(saved.get("pauses", 0))
+    no_progress = int(saved.get("no_progress", 0))
+    last_checkpoint_turn = turns
+
+    def snapshot() -> dict[str, Any]:
+        """Everything needed to continue the loop from the start of the next turn. JSON-safe."""
+        return {
+            "turns": turns,
+            "input_tokens": in_tokens,
+            "output_tokens": out_tokens,
+            "cost_usd": cost_total,
+            "elapsed_s": round(clock() - started, 3),
+            "retries": retries,
+            "models_seen": list(models_seen),
+            "history": [[asked, text] for asked, text in history],
+            "observations": list(observations),
+            "plan": list(plan),
+            "seen_calls": dict(seen_calls),
+            "seen_lines": sorted(seen_lines),
+            "trace": list(trace),
+            "tool_errors": tool_errors,
+            "format_errors": format_errors,
+            "pauses": pauses,
+            "no_progress": no_progress,
+        }
 
     def finish(reason: StopReason, detail: str = "", findings=(), summary: str = "") -> Investigation:
         result = Investigation(
@@ -215,6 +253,11 @@ def investigate(
         return result
 
     while True:
+        # One checkpoint per completed turn, taken before the next model call. A run that
+        # stops at a terminal reply is not checkpointed; its caller records the step as done.
+        if checkpoint is not None and turns != last_checkpoint_turn:
+            checkpoint(snapshot())
+            last_checkpoint_turn = turns
         elapsed = clock() - started
         if turns >= limits.max_turns:
             return finish(StopReason.MAX_TURNS, f"{limits.max_turns} turns used without a finished report")

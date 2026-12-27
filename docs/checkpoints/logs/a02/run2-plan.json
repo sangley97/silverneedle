@@ -1,0 +1,17 @@
+{
+  "agent_file": ".claude/agents/investigator.md",
+  "agent_name": "investigator",
+  "agent_sha256": "8bbbb0c244596db48620b6e128a055d635e4db203570d573ad166fb60981abff",
+  "created_utc": "2026-12-27T16:17:40Z",
+  "model": "claude-haiku-5-5",
+  "run_id": "c0632686aca1192b",
+  "scanner": "skillspector",
+  "schema_version": 1,
+  "steps": [
+    "scan",
+    "investigate",
+    "verdict"
+  ],
+  "target_digest": "597ea6c61fc01f77662600afd1dd6dd721d1a2d4e2b1cec2f983bfc8c3308697",
+  "trace_id": "4e20f82fa4a523e050eba5d4acaf00b4"
+}
