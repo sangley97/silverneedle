@@ -1,0 +1,31 @@
+{
+  "agent": "reviewer",
+  "goal": "Mark each drafted point supported or not by its cited lines.",
+  "kind": "skill",
+  "commit": null,
+  "scope": ".",
+  "input": "numbered draft points with their cited file, line and quote, sent inside draft tags; the target folder through read_file, grep and list_files",
+  "tools": [
+    "read_file",
+    "grep",
+    "list_files"
+  ],
+  "output": "guide-review-v1",
+  "output_format": "one JSON object: action \"report\" with summary and verdicts (index, supported, reason); or one tool action (list_files, read_file, grep)",
+  "stop": {
+    "done_when": "one verdict for every point number, or a limit is reached",
+    "max_turns": 8,
+    "max_identical": 3,
+    "max_seconds": 240.0,
+    "max_tokens": 200000,
+    "per_call_timeout": 180.0,
+    "max_model_retries": 3,
+    "max_format_retries": 2,
+    "max_tool_errors": 2,
+    "max_pauses": 3,
+    "max_no_progress": 4,
+    "backoff_base": 2.0,
+    "backoff_jitter": 0.25
+  },
+  "untrusted_input": true
+}

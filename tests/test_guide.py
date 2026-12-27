@@ -187,6 +187,30 @@ def test_happy_path_keeps_the_point_and_writes_brief_trace_and_result(source, tm
     assert "<brief>" in model.prompts[0][0] and "Dùng để tóm tắt" not in model.prompts[0][0]
 
 
+def test_brief_gives_goal_scope_input_tools_output_and_stop_rule(source, tmp_path):
+    from core.guide.run import REVIEWER_LIMITS
+
+    model = Scripted(_j(DRAFT), _j(REVIEW_OK))
+    _run(source, tmp_path, model, max_turns=7)
+    guide = tmp_path / "guide"
+    writer = json.loads((guide / "brief-writer.json").read_text(encoding="utf-8"))
+    reviewer = json.loads((guide / "brief-reviewer.json").read_text(encoding="utf-8"))
+
+    for brief in (writer, reviewer):
+        for key in ("goal", "kind", "scope", "input", "tools", "output", "output_format", "stop"):
+            assert brief[key], f"brief has no {key}"
+    assert writer["goal"].startswith("Write a beginner guide") and writer["scope"] == "."
+    assert writer["tools"] == ["read_file", "grep", "list_files"]
+    assert "never file content" in writer["input"]
+    assert writer["output_format"].startswith('one JSON object: action "report"')
+    # The stop rule holds the limits the loop was given, not the defaults.
+    assert writer["stop"]["max_turns"] == 7 and writer["stop"]["done_when"]
+    assert reviewer["stop"]["max_turns"] == REVIEWER_LIMITS.max_turns
+    assert reviewer["stop"]["max_format_retries"] == REVIEWER_LIMITS.max_format_retries
+    # The whole-folder scope is named in the prompt too, not "the whole repository".
+    assert "Scope: the whole target folder" in model.prompts[0][0]
+
+
 def test_reviewer_removes_a_point_it_does_not_support(source, tmp_path):
     two = {**DRAFT, "points": [POINT, {**POINT, "section": "when", "text": "Dùng khi cần tóm tắt."}]}
     review = {"action": "report", "summary": "x", "verdicts": [

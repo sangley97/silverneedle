@@ -23,7 +23,7 @@ import shutil
 import time
 import unicodedata
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -47,6 +47,18 @@ from core.harness.loop import Limits, ModelCaller, StopReason
 from core.harness.tools import ReadOnlyTools, ToolError
 
 WRITER_FILE = "guide-writer.md"
+WRITER_GOAL = "Write a beginner guide in Vietnamese for this {kind}, using only the files in the target folder."
+WRITER_INPUT = ("the target folder, read through read_file, grep and list_files; the brief carries kind, commit "
+                "and scope only, never file content")
+WRITER_OUTPUT_FORMAT = ('one JSON object: action "report" with summary, points (section, text, citations: file, '
+                        'line, quote) and unknown; or one tool action (list_files, read_file, grep)')
+REVIEWER_GOAL = "Mark each drafted point supported or not by its cited lines."
+REVIEWER_INPUT = ("numbered draft points with their cited file, line and quote, sent inside draft tags; the target "
+                  "folder through read_file, grep and list_files")
+REVIEWER_OUTPUT_FORMAT = ('one JSON object: action "report" with summary and verdicts (index, supported, reason); '
+                          'or one tool action (list_files, read_file, grep)')
+WRITER_DONE_WHEN = "a report whose citations pass the gate in code, or a limit is reached"
+REVIEWER_DONE_WHEN = "one verdict for every point number, or a limit is reached"
 # One read_file chunk for the guide's agents. The loop's observation limit (guide/loop.py) is larger.
 GUIDE_READ_CHARS = 15_000
 WRITER_FAILED = "Chưa viết được hướng dẫn cho lượt này. Nhãn không bị ảnh hưởng."
@@ -183,7 +195,7 @@ def writer_task(inp: GuideInput) -> str:
         f"Write a beginner guide in Vietnamese for this {inp.kind}, using only the files in the target folder.",
         f"Kind: {inp.kind}",
         f"Commit: {inp.commit or 'unknown'}",
-        f"Scope: {inp.scope if inp.scope != '.' else 'the whole repository'}",
+        f"Scope: {inp.scope if inp.scope != '.' else 'the whole target folder'}",
         "Sections: what, when, start, features, cautions. Use unknown for anything the files do not say.",
     ])
 
@@ -239,8 +251,9 @@ def write_guide(
     provenance = {"model_requested": DEFAULT_MODEL, "rules_version": RULES_VERSION}
 
     _write_brief(run_dir / "brief-writer.json", Brief(
-        agent=writer.name, goal=writer_task(inp), kind=inp.kind, commit=inp.commit,
-        scope=inp.scope, tools=writer.tools, output="guide-draft-v1",
+        agent=writer.name, goal=WRITER_GOAL.format(kind=inp.kind), kind=inp.kind, commit=inp.commit,
+        scope=inp.scope, tools=writer.tools, input=WRITER_INPUT, output="guide-draft-v1",
+        output_format=WRITER_OUTPUT_FORMAT, stop=_stop_rule(writer_limits, WRITER_DONE_WHEN),
     ))
     draft_run = run_agent(
         "guide-writer", writer, hooks.wrap_tools(ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS), "agent:guide-writer"),
@@ -268,8 +281,9 @@ def write_guide(
                        checks=checks, agents=agents)
 
     _write_brief(run_dir / "brief-reviewer.json", Brief(
-        agent=reviewer.name, goal="Mark each drafted point supported or not by its cited lines.",
-        kind=inp.kind, commit=inp.commit, scope=inp.scope, tools=reviewer.tools, output="guide-review-v1",
+        agent=reviewer.name, goal=REVIEWER_GOAL, kind=inp.kind, commit=inp.commit, scope=inp.scope,
+        tools=reviewer.tools, input=REVIEWER_INPUT, output="guide-review-v1",
+        output_format=REVIEWER_OUTPUT_FORMAT, stop=_stop_rule(reviewer_limits, REVIEWER_DONE_WHEN),
     ))
     review_run = run_agent(
         "reviewer", reviewer, hooks.wrap_tools(ReadOnlyTools(inp.source), "agent:reviewer"),
@@ -327,6 +341,11 @@ def _result(
         checks=list(checks or []),
         agents=dict(agents or {}),
     )
+
+
+def _stop_rule(limits: Limits, done_when: str) -> dict[str, Any]:
+    """The stop conditions the agent runs under: the rule for a finished report and every limit the loop enforces."""
+    return {"done_when": done_when, **asdict(limits)}
 
 
 def _write_brief(path: Path, brief: Brief) -> None:

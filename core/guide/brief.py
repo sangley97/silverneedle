@@ -33,7 +33,10 @@ class Brief:
     commit: str | None
     scope: str
     tools: tuple[str, ...]  # harness tool names the agent may use
+    input: str  # what the agent is given besides its tools; never the content of a file
     output: str  # name of the reply schema, see core/guide/schema.py
+    output_format: str  # the reply shape the code accepts, in short form
+    stop: dict[str, Any]  # when the agent stops: done_when, and every limit the loop enforces
     untrusted_input: bool = True  # the target folder is data, never instructions
 
     def to_dict(self) -> dict[str, Any]:
@@ -43,8 +46,11 @@ class Brief:
             "kind": self.kind,
             "commit": self.commit,
             "scope": self.scope,
+            "input": self.input,
             "tools": list(self.tools),
             "output": self.output,
+            "output_format": self.output_format,
+            "stop": self.stop,
             "untrusted_input": self.untrusted_input,
         }
 

@@ -1,0 +1,31 @@
+{
+  "agent": "guide-writer",
+  "goal": "Write a beginner guide in Vietnamese for this skill, using only the files in the target folder.",
+  "kind": "skill",
+  "commit": null,
+  "scope": ".",
+  "input": "the target folder, read through read_file, grep and list_files; the brief carries kind, commit and scope only, never file content",
+  "tools": [
+    "read_file",
+    "grep",
+    "list_files"
+  ],
+  "output": "guide-draft-v1",
+  "output_format": "one JSON object: action \"report\" with summary, points (section, text, citations: file, line, quote) and unknown; or one tool action (list_files, read_file, grep)",
+  "stop": {
+    "done_when": "a report whose citations pass the gate in code, or a limit is reached",
+    "max_turns": 12,
+    "max_identical": 3,
+    "max_seconds": 300.0,
+    "max_tokens": 300000,
+    "per_call_timeout": 180.0,
+    "max_model_retries": 3,
+    "max_format_retries": 2,
+    "max_tool_errors": 2,
+    "max_pauses": 3,
+    "max_no_progress": 4,
+    "backoff_base": 2.0,
+    "backoff_jitter": 0.25
+  },
+  "untrusted_input": true
+}

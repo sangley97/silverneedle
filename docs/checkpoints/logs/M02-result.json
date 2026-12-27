@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "rules_version": 3,
+  "status": "done",
+  "reason": "hoàn tất",
+  "commit": null,
+  "kind": "skill",
+  "scope": ".",
+  "sections": {
+    "what": [],
+    "when": [
+      {
+        "text": "Dùng khi người dùng muốn xem nhanh số dòng và tên cột của một file CSV cục bộ mà họ chỉ định.",
+        "citations": [
+          {
+            "file": "SKILL.md",
+            "line": 6,
+            "quote": "on a CSV file the user names."
+          }
+        ]
+      }
+    ],
+    "start": [
+      {
+        "text": "Chạy scripts/summarize.py với đường dẫn tới file CSV cần xem.",
+        "citations": [
+          {
+            "file": "SKILL.md",
+            "line": 6,
+            "quote": "Run `scripts/summarize.py <path>` on a CSV file the user names."
+          }
+        ]
+      }
+    ],
+    "features": [],
+    "cautions": [
+      {
+        "text": "Skill chỉ đọc đúng file người dùng nêu và chỉ in tóm tắt.",
+        "citations": [
+          {
+            "file": "SKILL.md",
+            "line": 6,
+            "quote": "It only reads that file and prints a summary."
+          }
+        ]
+      }
+    ]
+  },
+  "unknown": [
+    "Không rõ cách cài đặt skill.",
+    "Không rõ script xử lý thế nào nếu file không tồn tại hoặc không đúng định dạng CSV.",
+    "Không rõ có ví dụ lệnh chạy cụ thể nào khác không."
+  ],
+  "checks": [
+    {
+      "name": "citations_checked",
+      "passed": true,
+      "detail": "mọi trích dẫn khớp file, dòng và có đủ độ dài"
+    },
+    {
+      "name": "points_dropped",
+      "passed": false,
+      "count": 1,
+      "detail": "points[3].citations[1]: unexpected keys: ['section']"
+    },
+    {
+      "name": "judgement_wording_removed",
+      "passed": true,
+      "count": 0
+    },
+    {
+      "name": "reviewer_checked",
+      "passed": true,
+      "count": 1,
+      "detail": "số ý bị soát lại loại bỏ"
+    }
+  ],
+  "agents": {
+    "writer": {
+      "agent": "guide-writer",
+      "stop_reason": "completed",
+      "turns": 6,
+      "detail": ""
+    },
+    "reviewer": {
+      "agent": "reviewer",
+      "stop_reason": "completed",
+      "turns": 2,
+      "detail": ""
+    }
+  }
+}
