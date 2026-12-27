@@ -10,6 +10,7 @@ export function StepsList({ steps }: { steps: RunState["steps"] }) {
         const done = st === "done" || st === "skipped";
         const running = st === "started";
         const failed = st === "failed";
+        const stopped = st === "stopped";
         return (
           <li
             key={id}
@@ -19,11 +20,19 @@ export function StepsList({ steps }: { steps: RunState["steps"] }) {
             )}
           >
             <span aria-hidden="true" className={cn(failed && "text-[var(--bad)]", done && "text-[var(--ok)]")}>
-              {failed ? "✕" : done ? "✓" : running ? "▶" : i + 1}
+              {failed ? "✕" : done ? "✓" : stopped ? "■" : running ? "▶" : i + 1}
             </span>
             <span>{STEP_TEXT[id]}</span>
             <span className="text-xs">
-              {failed ? "Lỗi" : done ? (st === "skipped" ? "Bỏ qua" : "Xong") : running ? "Đang chạy" : "Chờ"}
+              {failed
+                ? "Lỗi"
+                : stopped
+                  ? "Đã dừng"
+                  : done
+                    ? st === "skipped" ? "Bỏ qua" : "Xong"
+                    : running
+                      ? "Đang chạy"
+                      : "Chờ"}
             </span>
           </li>
         );

@@ -161,7 +161,7 @@ def test_unexpected_error_records_type_only(store, tmp_path):
 def test_stop_before_the_check_writes_nothing_more(store, tmp_path):
     src = _skill(tmp_path / "src")
     ref = _new_run(store)
-    store.stop_run("run_w", "stopped by user")
+    store.stop_run("run_w", "bạn đã dừng lượt này")
     before = store.last_seq("run_w")
     run_check(store, ref, runs_dir=tmp_path / "runs", fetch=_fetch_from(src),
               scanners=[InstallCheckScanner()], investigator=lambda *a: None, guide=_skip_guide)
@@ -504,7 +504,7 @@ def test_stop_before_a_model_call_makes_no_call(store, tmp_path):
             raise AssertionError("model must not be called after stop")
 
     def investigator(warning, source, trace_path, observer):
-        store.stop_run("run_w", "stopped by user")
+        store.stop_run("run_w", "bạn đã dừng lượt này")
         observer.wrap_model(Model()).ask("p", "s", 1.0)
         return None
 
@@ -585,7 +585,7 @@ def test_queued_run_stopped_while_waiting_writes_nothing_more(tmp_path):
     store.append(run_id="run_w", type="run.created", actor="user",
                  data={"source_url": "https://github.com/vi--du/tom-tat", "commit": None, "kind": "skill"},
                  trace_id=TRACE, span_id="0123456789abcdef")
-    store.stop_run("run_w", "stopped by user")
+    store.stop_run("run_w", "bạn đã dừng lượt này")
     before = store.last_seq("run_w")
     ref = RunRef(run_id="run_w", trace_id=TRACE, source_url="https://github.com/vi--du/tom-tat", kind="skill")
     run_check(store, ref, runs_dir=tmp_path / "runs", fetch=_fetch_from(src),

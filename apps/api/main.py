@@ -289,7 +289,7 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
     @app.post("/api/runs/{run_id}/stop", dependencies=[Depends(check_origin)])
     async def stop_run(run_id: str, store: EventStore = Depends(get_store)) -> dict[str, Any]:
         try:
-            result = await run_in_threadpool(store.stop_run, run_id, "stopped by user")
+            result = await run_in_threadpool(store.stop_run, run_id, "bạn đã dừng lượt này")
         except NotFoundError as exc:
             raise HTTPException(status_code=404, detail="run not found") from exc
         return {"run_id": run_id, "status": result.status, "changed": result.changed, "seq": result.seq}

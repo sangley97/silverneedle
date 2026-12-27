@@ -4,11 +4,14 @@ import { LabelBadge } from "@/components/label-badge";
 import { Coverage } from "@/components/coverage";
 import { SkillList } from "@/components/skill-list";
 import { useRun } from "@/state/use-run";
+import { useGuide } from "@/state/use-guide";
+import { GuideView } from "@/components/guide-view";
 import { labelKeyFromText, PARTIAL_STOP_REASONS, STOP_REASON_TEXT } from "@/domain/labels";
 
 export function ResultPage() {
   const { runId } = useParams();
   const { state, link, actionError } = useRun(runId);
+  const guide = useGuide(runId, state.status);
 
   if (link === "missing" || link === "unreachable") {
     return (
@@ -54,7 +57,7 @@ export function ResultPage() {
           <h1 className="text-3xl font-extrabold">Kết quả kiểm tra</h1>
           <p className="mono text-[var(--soft)]">{state.sourceUrl}</p>
           {state.commit && <SkillList sourceUrl={state.sourceUrl} commit={state.commit} skills={state.skills} total={state.skillsTotal} />}
-          <p className="text-sm text-[var(--soft)]">Hướng dẫn cách dùng chưa có trong bản này. Trang này chỉ có nhãn và phạm vi đã quét.</p>
+          <GuideView guide={guide.guide} error={guide.error} />
           <div>
             <label htmlFor="qa" className="mb-1 block font-bold">Hỏi thêm về skill này</label>
             <input

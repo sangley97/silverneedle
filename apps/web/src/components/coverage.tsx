@@ -17,6 +17,23 @@ function FindingList({ items }: { items: FindingInfo[] }) {
   );
 }
 
+// Mỗi lưu ý có một câu tiếng Việt: phát hiện là gì và vì sao không đổi nhãn.
+function NoteList({ items }: { items: FindingInfo[] }) {
+  return (
+    <ul className="mt-1 space-y-2">
+      {items.map((f) => {
+        const where = formatLocation(f.file, f.line);
+        return (
+          <li key={f.seq}>
+            <p>{f.note ?? `${f.ruleId} · ${f.severity}`}</p>
+            {where && <p className="mono text-xs text-[var(--muted)]">{where}</p>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 // Danh sách phủ luôn mở, không giấu sau nút bấm. Ba phần: vì sao ra nhãn (block, review), chưa quét, lưu ý (note).
 export function Coverage({
   scanners,
@@ -77,7 +94,7 @@ export function Coverage({
       <section aria-labelledby="cov-notes">
         <h3 id="cov-notes" className="font-bold">Lưu ý</h3>
         <p className="text-xs text-[var(--muted)]">Các mục này không đổi nhãn.</p>
-        {notes.length === 0 ? <p className="text-[var(--muted)]">Không có lưu ý.</p> : <FindingList items={notes} />}
+        {notes.length === 0 ? <p className="text-[var(--muted)]">Không có lưu ý.</p> : <NoteList items={notes} />}
       </section>
     </div>
   );

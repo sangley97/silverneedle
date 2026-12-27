@@ -80,6 +80,8 @@ class FindingAdded(_Data):
     tier: Literal["block", "review", "note"]
     file: str | None = Field(default=None, max_length=SUMMARY_MAX)
     line: int | None = Field(default=None, ge=1)
+    # Only for a note: one Vietnamese sentence saying what it is and why it does not change the label.
+    note: str | None = Field(default=None, max_length=SUMMARY_MAX)
 
 
 class FindingRaised(_Data):

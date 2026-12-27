@@ -70,6 +70,8 @@ export interface EventData {
     // Có thể trống theo API (ví dụ phát hiện không gắn với file).
     file: string | null;
     line: number | null;
+    // Chỉ có khi tier là note: một câu tiếng Việt, nêu phát hiện là gì và vì sao không đổi nhãn.
+    note: string | null;
   };
   "model.called": {
     model: string;

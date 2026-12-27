@@ -35,7 +35,7 @@ from core.scanners.base import SEVERITIES, STATUS_OK, Finding, ScanResult
 from core.scanners.install_check import InstallCheckScanner
 from core.scanners.skillspector import SkillSpectorScanner
 from core.verdict import decide
-from core.verdict.verdict import tier_of
+from core.verdict.verdict import explain_note, tier_of
 from core.workflow.fetch import FetchError, SourceInfo, fetch_source, remove_tree
 
 SUMMARY_MAX = 200
@@ -428,6 +428,13 @@ def _short(text: str) -> str:
     return text if len(text) <= SUMMARY_MAX else text[: SUMMARY_MAX - 1] + "…"
 
 
+def _note_text(finding: Finding, findings: list[Finding]) -> str | None:
+    """Only a note (a finding that does not change the label) carries its sentence."""
+    if tier_of(finding, findings) != "note":
+        return None
+    return _short(explain_note(finding))
+
+
 def _ms(started: float) -> int:
     return int((time.monotonic() - started) * 1000)
 
@@ -490,6 +497,7 @@ class _Emitter:
                 "tier": tier_of(finding, findings),
                 "file": _short(finding.file) if finding.file else None,
                 "line": finding.line if finding.line and finding.line >= 1 else None,
+                "note": _note_text(finding, findings),
             },
             actor=f"scanner:{finding.scanner}" if finding.scanner != "agent" else "agent:investigator",
         )

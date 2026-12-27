@@ -85,7 +85,7 @@ Kết quả gắn với một commit. Nếu repo có commit mới hơn, trang k�
 
 Đây là phần quan trọng nhất để không hiểu sai kết quả:
 
-- **Hướng dẫn cách dùng chưa được tạo.** Trang kết quả ghi rõ điều này: "Hướng dẫn cách dùng chưa có trong bản này" (nguồn: [apps/web/src/pages/result-page.tsx](../apps/web/src/pages/result-page.tsx)). Với skill, bạn phải tự đọc README và SKILL.md của nó.
+- **Hướng dẫn do agent viết là bản nháp có căn cứ.** Nó chỉ có khi lượt chạy tới bước viết hướng dẫn và agent soát lại giữ ý đó. Mỗi ý có file và dòng trích dẫn; ý không có trích dẫn hợp lệ bị bỏ. Phần không rõ được ghi ở mục "Chưa biết". Nếu trang không có hướng dẫn, lý do được ghi ngay trên trang (nguồn: [core/guide/run.py](../core/guide/run.py), [apps/web/src/components/guide-view.tsx](../apps/web/src/components/guide-view.tsx)).
 - **Hỏi đáp về skill chưa nối với mô hình.** Ô hỏi đáp hiện chỉ báo chưa nối (cùng nguồn trên).
 - **Thư viện là dữ liệu mẫu.** Trang thư viện đang dùng dữ liệu giả (nguồn: [apps/web/src/pages/library-page.tsx](../apps/web/src/pages/library-page.tsx)).
 - **Quét repo thường còn hạn chế.** Máy quét đang có là install_check và SkillSpector. Chưa có máy quét lỗ hổng thư viện hay quét mã bằng luật riêng (nguồn: `default_scanners` trong [core/workflow/check.py](../core/workflow/check.py)). Ngôn ngữ mục tiêu của bản đầu là Python và JavaScript/TypeScript (nguồn: [docs/brief.md](brief.md)).

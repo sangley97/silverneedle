@@ -36,7 +36,9 @@ from core.scanners.base import (
     KIND_DOWNLOAD_AND_RUN,
     KIND_INSTALL_SCRIPT,
     KIND_MALICIOUS_PACKAGE,
+    KIND_OTHER,
     KIND_PROMPT_INJECTION,
+    KIND_VULNERABLE_DEPENDENCY,
     STATUS_OK,
     Finding,
     ScanResult,
@@ -195,6 +197,30 @@ def _needs_review(finding: Finding) -> bool:
 def _counts_for_label(finding: Finding, findings: list[Finding]) -> bool:
     """True when the finding is one that set the label (blocking or review)."""
     return _is_blocking(finding, findings) or _needs_review(finding)
+
+
+KIND_TEXT = {
+    KIND_MALICIOUS_PACKAGE: "gói đã được báo là độc hại",
+    KIND_DOWNLOAD_AND_RUN: "tải code về rồi chạy",
+    KIND_DATA_EXFILTRATION: "có thể gửi dữ liệu ra ngoài",
+    KIND_CREDENTIAL_ACCESS: "có thể đọc khoá hoặc file thông tin đăng nhập",
+    KIND_INSTALL_SCRIPT: "có thể tự chạy code khi cài",
+    KIND_VULNERABLE_DEPENDENCY: "thư viện có lỗ hổng đã biết",
+    KIND_PROMPT_INJECTION: "có chỗ cố ghi đè chỉ dẫn của agent",
+    KIND_OTHER: "một mẫu khác",
+}
+
+
+def explain_note(finding: Finding) -> str:
+    """One Vietnamese sentence for a note: what the finding is, and why it does not change the label."""
+    severity = finding.severity if finding.severity in _SEVERITY_RANK else "UNKNOWN"
+    what = KIND_TEXT.get(finding.kind, KIND_TEXT[KIND_OTHER])
+    if _rank(finding) >= _SEVERITY_RANK["HIGH"] and finding.confidence is not None and not _confident(finding):
+        confidence = f"{finding.confidence:.2f}".replace(".", ",")
+        why = f"độ tin cậy {confidence} thấp hơn ngưỡng {str(CONFIDENCE_MIN).replace('.', ',')}"
+    else:
+        why = f"mức {severity} của loại này không đủ để đổi nhãn"
+    return f"{finding.rule_id} ({severity}) {what}; không đổi nhãn vì {why}."
 
 
 def _scanned_line(result: ScanResult) -> str:

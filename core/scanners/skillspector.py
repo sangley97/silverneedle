@@ -208,6 +208,7 @@ def _coverage_from_report(report: dict[str, Any], components: list[str]) -> Cove
         reason = item.get("message") or item.get("reason_code") or "not fully inspected"
         gaps.append(Gap(path, str(reason)))
 
+    off: list[str] = []
     for analyzer in completeness.get("analyzer_statuses", []) or []:
         state = str(analyzer.get("status", ""))
         name = str(analyzer.get("analyzer_id", "analyzer"))
@@ -215,7 +216,10 @@ def _coverage_from_report(report: dict[str, Any], components: list[str]) -> Cove
             complete = False
             gaps.append(Gap(f"analyzer {name}", f"status {state}"))
         elif state in _EXPECTED_OFF_STATES:
-            gaps.append(Gap(f"analyzer {name}", "not run (LLM analysis off)"))
+            off.append(name)
+    if off:
+        # One sentence for all of them: the analyzers are off by configuration, not failures.
+        gaps.append(Gap("các phân tích bằng LLM", f"đang tắt nên không chạy: {', '.join(off)}"))
 
     for limitation in completeness.get("limitations", []) or []:
         gaps.append(Gap("scan", str(limitation)))

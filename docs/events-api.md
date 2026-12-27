@@ -34,7 +34,7 @@ Quy tắc trạng thái, kiểm tra và ghi nằm trong cùng một giao dịch 
 | step.started | step |
 | step.finished | step, status (done, failed, skipped), duration_ms |
 | scanner.finished | scanner, version, status (ok, error, timeout), duration_ms, scanned_count, gaps (mỗi dòng tối đa 200 ký tự) |
-| finding.added | scanner, rule_id, severity, kind, tier (block, review, note), file, line |
+| finding.added | scanner, rule_id, severity, kind, tier (block, review, note), file, line; khi là note thêm note (một câu tiếng Việt: phát hiện là gì và vì sao không đổi nhãn) |
 | finding.raised | scanner, rule_id, file, line, from_severity, to_severity, from_tier, to_tier, reason (tóm tắt ngắn). Agent nâng một phát hiện đã có; UI đổi dòng cũ theo đây |
 | model.called | model, input_tokens (không tính cache), cache_read_tokens, cache_write_tokens, output_tokens, duration_ms, attempt. Ghi sau mỗi lần gọi thành công; attempt là số lần thử trước đó cộng một |
 | agent.finished | agent, stop_reason (12 giá trị của `StopReason` trong `core/harness/loop.py`), turns |
@@ -53,6 +53,7 @@ Không ghi nội dung file, prompt đầy đủ hay bí mật. Chỉ ghi đườ
 |---|---|
 | `POST /api/runs` `{source_url, kind, commit?}` | Tạo lượt, trả `run_id`, `trace_id`, `last_seq`. Chỉ nhận `https://github.com/<chủ>/<repo>` hoặc `https://github.com/<chủ>/<repo>/tree/<nhánh>/<thư mục>` (quy tắc chung với lúc tải, `core/workflow/fetch.py`); link khác, `..` hoặc đường dẫn tuyệt đối bị 422 ngay |
 | `GET /api/runs/{id}` | Ảnh chụp: `status` (running, done, failed, stopped), `last_seq`, thông tin repo, `pending_approvals` |
+| `GET /api/runs/{id}/guide` | Hướng dẫn cho người mới, đọc từ `runs/<id>/guide/result.json`. Trả `pending` khi lượt đang chạy và chưa có, `missing` khi lượt không có bước này. Không ảnh hưởng nhãn |
 | `GET /api/runs/{id}/events?after=N` | SSE. Mặc định `after=0`: phát lại toàn bộ lượt. Xem mục "Đóng luồng" |
 | `POST /api/runs/{id}/stop` | Ghi `run.finished` với `status=stopped` nếu lượt đang chạy. Trả `changed=false` nếu đã kết thúc (kể cả khi hai yêu cầu đồng thời, chỉ một cái được `changed=true`) |
 | `POST /api/approvals/{approval_id}` `{decision}` | Ghi `approval.resolved`. Trả 409 nếu đã được trả lời hoặc lượt đã kết thúc; 404 nếu không có yêu cầu duyệt |

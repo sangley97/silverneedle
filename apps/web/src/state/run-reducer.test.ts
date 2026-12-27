@@ -146,4 +146,23 @@ describe("skills list and scan start", () => {
     expect(state.skillsTotal).toBe(130);
     expect(state.scanStartedAt).toBe(Date.parse("2026-01-01T00:00:00+00:00"));
   });
+
+  it("khi lượt dừng, bước đang chạy không còn hiện là đang chạy", () => {
+    const events = [
+      ev(1, "step.started", { step: "scan" }),
+      ev(2, "run.finished", { status: "stopped", reason: "bạn đã dừng lượt này" }),
+    ];
+    const state = apply(events);
+    expect(state.steps.scan).toBe("stopped");
+    expect(state.status).toBe("stopped");
+  });
+
+  it("giữ câu tiếng Việt của lưu ý", () => {
+    const note = "PE3 (HIGH) có thể đọc khoá; không đổi nhãn vì độ tin cậy 0,45 thấp hơn ngưỡng 0,7.";
+    const state = apply([
+      ev(1, "finding.added", { scanner: "skillspector", rule_id: "PE3", severity: "HIGH", kind: "credential_access",
+        tier: "note", file: "scripts/a.sh", line: 4, note }, "scanner:skillspector"),
+    ]);
+    expect(state.findings[0].note).toBe(note);
+  });
 });

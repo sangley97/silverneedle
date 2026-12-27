@@ -1,6 +1,7 @@
 // Gọi API cục bộ (apps/api, 127.0.0.1:8765). Vite chuyển tiếp /api tới đó khi chạy dev hoặc preview.
 // Mọi lệnh ghi đều đi qua POST; trình duyệt tự gửi header Origin của trang.
 import type { SilverNeedleEvent } from "@/domain/types";
+import { parseGuide, type GuideResponse } from "@/domain/guide";
 
 export interface Snapshot {
   run_id: string;
@@ -105,4 +106,20 @@ export async function resolveApproval(approvalId: string, decision: "approve" | 
   if (res.status === 409) return "already-answered";
   if (!res.ok) return "error";
   return "ok";
+}
+
+// Hướng dẫn của lượt: đang viết, không có, hoặc đã có. Lỗi mạng hoặc dữ liệu sai được báo, không đoán.
+export async function getGuide(
+  runId: string,
+): Promise<{ kind: "ok"; guide: GuideResponse } | { kind: "error"; message: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/runs/${encodeURIComponent(runId)}/guide`);
+  } catch {
+    return { kind: "error", message: NOT_CONNECTED };
+  }
+  if (!res.ok) return { kind: "error", message: await readError(res) };
+  const guide = parseGuide(await res.json());
+  if (!guide) return { kind: "error", message: "Hướng dẫn trả về không đúng dạng." };
+  return { kind: "ok", guide };
 }

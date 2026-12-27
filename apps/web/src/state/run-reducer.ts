@@ -28,6 +28,8 @@ export interface FindingInfo {
   tier: "block" | "review" | "note";
   file: string | null;
   line: number | null;
+  // Only for a note: one Vietnamese sentence saying what it is and why it does not change the label.
+  note: string | null;
 }
 
 export interface ApprovalInfo {
@@ -58,7 +60,7 @@ export interface RunState {
   status: RunStatus;
   finishReason: string | null;
   lastSeq: number;
-  steps: Record<string, "started" | "done" | "failed" | "skipped">;
+  steps: Record<string, "started" | "done" | "failed" | "skipped" | "stopped">;
   log: LogLine[];
   scanners: ScannerInfo[];
   findings: FindingInfo[];
@@ -179,7 +181,12 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
           : status === "stopped"
             ? "Đã dừng theo yêu cầu"
             : "Thất bại";
-      return { ...line(text, status === "done" ? "ok" : "warn"), status, finishReason: e.data.reason };
+      // A step still marked as started when the run ends did not finish: it is stopped or failed now.
+      const ended = status === "stopped" ? "stopped" : status === "failed" ? "failed" : null;
+      const steps = ended
+        ? Object.fromEntries(Object.entries(base.steps).map(([k, v]) => [k, v === "started" ? ended : v]))
+        : base.steps;
+      return { ...line(text, status === "done" ? "ok" : "warn"), status, finishReason: e.data.reason, steps };
     }
     case "step.started":
       return {
@@ -231,6 +238,7 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
         tier: e.data.tier,
         file: e.data.file,
         line: e.data.line,
+        note: e.data.note,
       };
       const where = formatLocation(e.data.file, e.data.line);
       return {

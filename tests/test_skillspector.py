@@ -48,7 +48,7 @@ def test_clean_report_is_complete_with_no_findings():
     assert result.coverage.complete is True
     assert result.coverage.scanned == ["SKILL.md", "scripts/helper.sh"]
     # Disabled analyzers are listed as not run, but they do not make the scan incomplete.
-    assert any("LLM analysis off" in g.reason for g in result.coverage.gaps)
+    assert any("đang tắt nên không chạy: semantic_x" in g.reason for g in result.coverage.gaps)
 
 
 def test_findings_map_to_kinds_and_keep_location():

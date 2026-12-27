@@ -10,11 +10,25 @@ export function EventLog({ lines, waiting = false }: { lines: LogLine[]; waiting
   const reduce = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const following = useRef(true);
+  const inner = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = box.current;
     if (el && following.current) el.scrollTop = el.scrollHeight;
   }, [lines.length]);
+
+  // Khi nội dung cao thêm (dòng mới đang trượt vào, hoặc dòng "đang chờ"), giữ đáy nếu đang theo dõi.
+  // Chỉ cuộn theo lần đổi số dòng là chưa đủ: dòng cuối có thể vẫn nằm ngoài khung lúc hiệu ứng chạy.
+  useEffect(() => {
+    const el = box.current;
+    const content = inner.current;
+    if (!el || !content || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (following.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
 
   function onScroll() {
     const el = box.current;
@@ -29,27 +43,29 @@ export function EventLog({ lines, waiting = false }: { lines: LogLine[]; waiting
       aria-live="polite"
       aria-label="Diễn biến"
     >
-      {waiting && <p className="text-[var(--muted)]">Đang chờ tới lượt…</p>}
-      {lines.length === 0 && !waiting && <p className="text-[var(--muted)]">Chưa có sự kiện nào.</p>}
-      <AnimatePresence initial={false}>
-        {lines.map((l) => (
-          <motion.div
-            key={l.seq}
-            initial={reduce ? false : { opacity: 0, x: -6 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.2 }}
-            className={cn(
-              "border-b border-slate-100 py-1",
-              l.tone === "warn" && "text-[var(--warn)]",
-              l.tone === "bad" && "text-[var(--bad)]",
-              l.tone === "ok" && "text-[var(--ok)]",
-            )}
-          >
-            <span className="text-[var(--muted)]">#{l.seq} </span>
-            {l.text}
-          </motion.div>
-        ))}
-      </AnimatePresence>
+      <div ref={inner}>
+        {waiting && <p className="text-[var(--muted)]">Đang chờ tới lượt…</p>}
+        {lines.length === 0 && !waiting && <p className="text-[var(--muted)]">Chưa có sự kiện nào.</p>}
+        <AnimatePresence initial={false}>
+          {lines.map((l) => (
+            <motion.div
+              key={l.seq}
+              initial={reduce ? false : { opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.2 }}
+              className={cn(
+                "border-b border-slate-100 py-1",
+                l.tone === "warn" && "text-[var(--warn)]",
+                l.tone === "bad" && "text-[var(--bad)]",
+                l.tone === "ok" && "text-[var(--ok)]",
+              )}
+            >
+              <span className="text-[var(--muted)]">#{l.seq} </span>
+              {l.text}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }
