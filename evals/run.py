@@ -176,12 +176,13 @@ def _with_findings(result: ScanResult, findings) -> ScanResult:
 
 def agent_once(
     target: Path, results: list[ScanResult], limits: Limits, model: str, max_budget_usd: float | None
-) -> tuple[list[ScanResult], dict[str, Any]]:
-    """Follow the strongest warning once with the harness, then merge what it raised."""
+) -> tuple[list[ScanResult], dict[str, Any], list[str]]:
+    """Follow the strongest warning once with the harness, then merge what it raised.
+    The third value lists why the investigation did not complete; decide() keeps the label at least INSUFFICIENT."""
     all_findings = [f for r in results for f in r.findings]
     warning = pick_warning(all_findings)
     if warning is None:
-        return results, {"investigation": None}
+        return results, {"investigation": None}, []
     tools = ReadOnlyTools(target)
     cli = ClaudeCli(model=model, max_budget_usd=max_budget_usd)
     inv = investigate(warning, tools, cli, limits, mode=Mode.EXECUTE, provenance=cli.provenance())
@@ -189,7 +190,7 @@ def agent_once(
         return results, {
             "investigation": {"status": inv.status, "stop_reason": inv.stop_reason.value, "turns": inv.turns,
                               "cost_usd": inv.cost_usd, "seconds": round(inv.seconds, 2)}
-        }
+        }, [f"agent điều tra dừng sớm ({inv.stop_reason.value})"]
 
     def exists(rel: str) -> bool:
         try:
@@ -206,7 +207,7 @@ def agent_once(
         "investigation": {"status": inv.status, "stop_reason": inv.stop_reason.value, "turns": inv.turns,
                           "cost_usd": inv.cost_usd, "seconds": round(inv.seconds, 2),
                           "applied": merged.applied, "dropped": merged.dropped}
-    }
+    }, []
 
 
 def run_case(item: dict[str, Any], opts: argparse.Namespace, skillspector: SkillSpectorScanner):
@@ -217,9 +218,10 @@ def run_case(item: dict[str, Any], opts: argparse.Namespace, skillspector: Skill
     for trial in range(1, opts.trials + 1):
         results = scan_once(target, skillspector, opts.timeout)
         extra: dict[str, Any] = {}
+        incomplete: list[str] = []
         if opts.mode == "agent":
-            results, extra = agent_once(target, results, limits, opts.model, opts.max_budget_usd)
-        verdict = decide(results)
+            results, extra, incomplete = agent_once(target, results, limits, opts.model, opts.max_budget_usd)
+        verdict = decide(results, incomplete=incomplete)
         labels.append(verdict.label.name)
         details.append(
             {

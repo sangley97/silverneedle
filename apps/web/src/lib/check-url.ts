@@ -1,10 +1,23 @@
-const GITHUB_REPO = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/?$/;
+// Cùng quy tắc với core/workflow/fetch.py (parse_github_url): repo, hoặc thư mục trong repo qua /tree/<nhánh>/<thư mục>.
+const SEG = "[A-Za-z0-9_.-]+";
+const REPO = new RegExp(`^https://github\\.com/${SEG}/${SEG}(?:\\.git)?/?$`);
+const TREE = new RegExp(`^https://github\\.com/(${SEG})/(${SEG})/tree/(${SEG})(?:/(.+?))?/?$`);
+const SEG_ONLY = new RegExp(`^${SEG}$`);
 
 // Trả về thông báo lỗi tiếng Việt, hoặc null nếu link được nhận.
 export function checkUrl(raw: string): string | null {
   const url = raw.trim();
-  if (!GITHUB_REPO.test(url)) {
-    return "Chỉ nhận link repo GitHub dạng https://github.com/tên/repo.";
+  const tree = TREE.exec(url);
+  if (!REPO.test(url) && !tree) {
+    return "Chỉ nhận link repo GitHub dạng https://github.com/tên/repo, hoặc thư mục dạng .../tree/nhánh/thư-mục.";
+  }
+  if (tree) {
+    const [, , , ref, subdir] = tree;
+    if (ref.startsWith("-")) return "Tên nhánh trong link không hợp lệ.";
+    if (subdir !== undefined) {
+      const bad = subdir.split("/").some((part) => part === "" || part === "." || part === ".." || !SEG_ONLY.test(part));
+      if (bad) return "Thư mục trong link không hợp lệ: không dùng '..' hay ký tự lạ.";
+    }
   }
   // Giả lập: repo riêng tư hoặc không tồn tại, GitHub trả 404.
   if (url.includes("private")) {

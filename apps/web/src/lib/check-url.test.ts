@@ -14,4 +14,13 @@ describe("checkUrl", () => {
   it("báo repo riêng tư", () => {
     expect(checkUrl("https://github.com/a/private-repo")).toMatch(/riêng tư/);
   });
+  it("nhận thư mục trong repo qua /tree/nhánh/thư-mục", () => {
+    expect(checkUrl("https://github.com/a/b/tree/main/skills/x")).toBeNull();
+    expect(checkUrl("https://github.com/a/b/tree/main")).toBeNull();
+  });
+  it("từ chối thư mục có .. hoặc tên nhánh lạ", () => {
+    expect(checkUrl("https://github.com/a/b/tree/main/../x")).not.toBeNull();
+    expect(checkUrl("https://github.com/a/b/tree/main/a/..")).not.toBeNull();
+    expect(checkUrl("https://github.com/a/b/tree/-x/y")).not.toBeNull();
+  });
 });

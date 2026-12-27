@@ -118,6 +118,7 @@ def _check(
 ) -> None:
     source = run_dir / "source"
     notes: list[str] = []  # shown next to the label under "chưa quét"
+    incomplete: list[str] = []  # the agent should have finished but did not: label is at least INSUFFICIENT
 
     # 1. fetch
     started = time.monotonic()
@@ -131,13 +132,15 @@ def _check(
     em.event("source.fetched", {"commit": info.commit, "files": info.files, "total_bytes": info.total_bytes})
     em.step_finished("fetch", "done", started)
     notes.extend(_lfs_notes(info.lfs_pointers))
+    # A link to a folder (/tree/<ref>/<dir>) scans only that folder; the rest of the repo is not read.
+    scan_root = source / info.subdir if info.subdir else source
 
     # 2. scan
     started = time.monotonic()
     em.step_started("scan")
     results: list[ScanResult] = []
     for scanner in scanners:
-        result = scanner.run(source, timeout=scan_timeout)
+        result = scanner.run(scan_root, timeout=scan_timeout)
         results.append(result)
         em.scanner_finished(result)
     all_findings = [f for r in results for f in r.findings]
@@ -157,20 +160,20 @@ def _check(
         inv: Investigation | None = None
         observer = Observer(em)
         try:
-            inv = investigator(warning, source, run_dir / "agent" / "trace.jsonl", observer)
+            inv = investigator(warning, scan_root, run_dir / "agent" / "trace.jsonl", observer)
         except AgentPromptError as exc:
-            notes.append(f"agent điều tra: không chạy, {_short(str(exc))}")
+            incomplete.append(f"agent điều tra: không chạy, {_short(str(exc))}")
         except Exception as exc:  # a model or tool failure must not hide the scan result
-            notes.append(f"agent điều tra: lỗi {type(exc).__name__}, kết luận chỉ dựa trên máy quét")
+            incomplete.append(f"agent điều tra: lỗi {type(exc).__name__}, kết luận chỉ dựa trên máy quét")
         else:
             if inv is None:
-                notes.append("agent điều tra: không chạy, chưa cài claude CLI")
+                incomplete.append("agent điều tra: không chạy, chưa cài claude CLI")
         if inv is None:
             em.step_finished("investigate", "skipped", started)
         else:
             em.event("agent.finished", {"agent": "investigator", "stop_reason": inv.stop_reason.value, "turns": inv.turns})
             if inv.status == "completed":
-                tools = ReadOnlyTools(source)
+                tools = ReadOnlyTools(scan_root)
                 before = all_findings
                 merged = escalate(before, inv.agent_findings, lambda rel: _is_file(tools, rel))
                 _record_raised(em, before, merged.findings, inv.agent_findings)
@@ -179,13 +182,13 @@ def _check(
                 all_findings = merged.findings
                 results = _with_findings(results, all_findings)
             else:
-                notes.append(f"agent điều tra dừng sớm ({inv.stop_reason.value}), kết luận có thể chưa đủ")
+                incomplete.append(f"agent điều tra dừng sớm ({inv.stop_reason.value}), kết luận có thể chưa đủ")
             em.step_finished("investigate", "done", started)
 
     # 4. decide and record
     started = time.monotonic()
     em.step_started("verdict")
-    verdict = decide(results)
+    verdict = decide(results, incomplete=incomplete)
     verdict.not_scanned.extend(NOT_SCANNED_ALWAYS)
     verdict.not_scanned.extend(notes)
     em.event(

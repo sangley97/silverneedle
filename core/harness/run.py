@@ -71,7 +71,8 @@ def main(argv: list[str] | None = None) -> int:
         merged = escalate(scan.findings, inv.agent_findings, _file_exists(tools))
         after_findings = merged.findings
         applied, dropped = merged.applied, merged.dropped
-    after = decide([_with_findings(scan, after_findings)])
+    incomplete = [] if inv.status == "completed" else [f"agent điều tra dừng sớm ({inv.stop_reason.value})"]
+    after = decide([_with_findings(scan, after_findings)], incomplete=incomplete)
 
     out = {
         "before": before.label.value,

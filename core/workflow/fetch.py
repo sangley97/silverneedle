@@ -1,4 +1,9 @@
-"""Download one public GitHub repository at its default branch into an empty directory.
+"""Download one public GitHub repository into an empty directory, and parse the link that names it.
+
+parse_github_url is the one rule for links: the API uses it to answer 422 at once, and the
+download uses the same result. Accepted forms:
+  https://github.com/<owner>/<repo>[.git]
+  https://github.com/<owner>/<repo>/tree/<ref>/<dir>      (ref: one path segment; dir: no "..", no absolute path)
 
 The download only copies files. Nothing from the repository is run: git clone does not
 run hooks, and the checkout is not built, installed or executed afterwards.
@@ -29,8 +34,10 @@ MAX_FILES = 5000
 MAX_BYTES = 100 * 1024 * 1024
 LFS_POINTER_PREFIX = b"version https://git-lfs.github.com/spec/v1"
 LFS_POINTER_MAX_BYTES = 1024
-
-_GITHUB_REPO = re.compile(r"^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$")
+SEGMENT = r"[A-Za-z0-9_.-]+"
+_REPO_RE = re.compile(rf"^https://github\.com/({SEGMENT})/({SEGMENT})(?:\.git)?/?$")
+_TREE_RE = re.compile(rf"^https://github\.com/({SEGMENT})/({SEGMENT})/tree/({SEGMENT})(?:/(.+?))?/?$")
+_SEGMENT_RE = re.compile(rf"^{SEGMENT}$")
 _COMMIT = re.compile(r"^[0-9a-f]{40}$")
 
 # Options given on every git command line. Empty values turn the feature off.
@@ -47,19 +54,44 @@ class FetchError(Exception):
 
 
 @dataclass(frozen=True)
+class RepoLink:
+    owner: str
+    repo: str
+    ref: str | None  # None means the default branch
+    subdir: str | None  # None means the whole repository
+
+    def clone_url(self) -> str:
+        return f"https://github.com/{self.owner}/{self.repo}.git"
+
+
+def parse_github_url(source_url: str) -> RepoLink:
+    """The single rule for links. Raises ValueError with a Vietnamese message for anything else."""
+    url = source_url.strip()
+    match = _REPO_RE.match(url)
+    if match:
+        return RepoLink(match.group(1), match.group(2), None, None)
+    match = _TREE_RE.match(url)
+    if match is None:
+        raise ValueError("chỉ nhận link https://github.com/<chủ>/<repo> hoặc .../tree/<nhánh>/<thư mục>")
+    owner, repo, ref, subdir = match.group(1), match.group(2), match.group(3), match.group(4)
+    if ref.startswith("-"):
+        raise ValueError("tên nhánh không hợp lệ")
+    if subdir is None:
+        return RepoLink(owner, repo, ref, None)
+    parts = subdir.split("/")
+    for part in parts:
+        if part in ("", ".", "..") or _SEGMENT_RE.match(part) is None:
+            raise ValueError("thư mục trong link không hợp lệ: chỉ dùng tên thư mục thường, không có '..'")
+    return RepoLink(owner, repo, ref, "/".join(parts))
+
+
+@dataclass(frozen=True)
 class SourceInfo:
     commit: str
     files: int
     total_bytes: int
     lfs_pointers: tuple[str, ...] = field(default_factory=tuple)
-
-
-def clone_url(source_url: str) -> str:
-    match = _GITHUB_REPO.match(source_url)
-    if match is None:
-        raise FetchError("link không phải repo GitHub công khai")
-    owner, repo = match.group(1), match.group(2)
-    return f"https://github.com/{owner}/{repo}.git"
+    subdir: str | None = None  # the folder the link named, relative to the repository root
 
 
 def git_env(config_home: Path, allow_protocols: str = "https") -> dict[str, str]:
@@ -90,25 +122,30 @@ def fetch_source(
     timeout: float = CLONE_TIMEOUT,
     *,
     allow_protocols: str = "https",
+    clone_url: str | None = None,
 ) -> SourceInfo:
-    """Clone the default branch (depth 1) into dest, drop .git, and measure the checkout.
+    """Clone the link's branch (depth 1) into dest, drop .git, and measure the checkout.
 
-    allow_protocols is only changed by tests (they clone a local repository); the app always uses https.
+    allow_protocols and clone_url are only changed by tests, which clone a local repository;
+    the app always uses https and the GitHub address derived from the link.
     """
-    url = clone_url(source_url)
+    link = parse_github_url(source_url)
+    url = clone_url or link.clone_url()
     dest.mkdir(parents=True, exist_ok=True)
     config_home = Path(tempfile.mkdtemp(prefix="sn-git-"))
     try:
         env = git_env(config_home, allow_protocols)
-        return _clone_and_measure(url, dest, timeout, env)
+        return _clone_and_measure(url, link, dest, timeout, env)
     finally:
         shutil.rmtree(config_home, ignore_errors=True)
 
 
-def _clone_and_measure(url: str, dest: Path, timeout: float, env: dict[str, str]) -> SourceInfo:
+def _clone_and_measure(url: str, link: RepoLink, dest: Path, timeout: float, env: dict[str, str]) -> SourceInfo:
+    branch = ["--branch", link.ref] if link.ref else []
     try:
         proc = subprocess.run(
-            ["git", *GIT_OPTIONS, "clone", "--depth", "1", "--single-branch", "--no-tags", "--quiet", url, str(dest)],
+            ["git", *GIT_OPTIONS, "clone", "--depth", "1", "--single-branch", "--no-tags", "--quiet",
+             *branch, url, str(dest)],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -135,14 +172,31 @@ def _clone_and_measure(url: str, dest: Path, timeout: float, env: dict[str, str]
     git_dir = dest / ".git"
     if git_dir.exists():
         shutil.rmtree(git_dir, onerror=_make_writable)
+    if link.subdir is not None:
+        _check_subdir(dest, link.subdir)
     files, total, pointers = _measure(dest)
-    return SourceInfo(commit=commit, files=files, total_bytes=total, lfs_pointers=tuple(pointers))
+    return SourceInfo(commit=commit, files=files, total_bytes=total,
+                      lfs_pointers=tuple(pointers), subdir=link.subdir)
+
+
+def _check_subdir(root: Path, subdir: str) -> None:
+    """The folder must exist inside the checkout, and no part of its path may be a symlink.
+    Together with the segment check in parse_github_url, nothing can point outside the checkout."""
+    current = root
+    for part in subdir.split("/"):
+        current = current / part
+        if current.is_symlink():
+            raise FetchError("thư mục trong link là đường dẫn liên kết, không được quét")
+    if not current.is_dir():
+        raise FetchError("thư mục trong link không có trong repo")
+    if not current.resolve().is_relative_to(root.resolve()):
+        raise FetchError("thư mục trong link nằm ngoài repo")
 
 
 def _clone_error(stderr: str) -> str:
     text = stderr.lower()
     if "not found" in text or "does not exist" in text or "could not read from remote" in text:
-        return "không tìm thấy repo, hoặc repo không công khai"
+        return "không tìm thấy repo, hoặc repo không công khai, hoặc nhánh không tồn tại"
     if "could not resolve host" in text or "unable to access" in text:
         return "không kết nối được tới GitHub"
     return "git không tải được repo"
@@ -186,3 +240,4 @@ def _make_writable(func, path, _exc_info) -> None:
     # Git marks pack files read-only; Windows will not delete them otherwise.
     os.chmod(path, stat.S_IWRITE)
     func(path)
+

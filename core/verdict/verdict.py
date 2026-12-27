@@ -69,13 +69,22 @@ class Verdict:
     notes: list[str] = field(default_factory=list)
 
 
-def decide(results: list[ScanResult], unsupported: list[str] | None = None) -> Verdict:
+def decide(
+    results: list[ScanResult],
+    unsupported: list[str] | None = None,
+    incomplete: list[str] | None = None,
+) -> Verdict:
     """Return the label and the coverage lists for a set of scanner results.
 
     unsupported lists reasons the input could not be fully handled (for example a language
     the scanners do not cover). Any entry forces at least INSUFFICIENT.
+
+    incomplete lists reasons the investigation started and did not complete, or should have run
+    and could not. Same rule: at least INSUFFICIENT, never a clean label. A heavier label that
+    the findings already give (NOT_RECOMMENDED, REVIEW) is kept.
     """
     unsupported = unsupported or []
+    incomplete = incomplete or []
     findings = [f for r in results for f in r.findings]
     scanned = [_scanned_line(r) for r in results]
     not_scanned = [f"{r.scanner}: {g.item}: {g.reason}" for r in results for g in r.coverage.gaps]
@@ -87,10 +96,11 @@ def decide(results: list[ScanResult], unsupported: list[str] | None = None) -> V
         if not r.coverage.gaps and (not r.coverage.complete or r.status != STATUS_OK)
     ]
     not_scanned += [f"chưa hỗ trợ: {reason}" for reason in unsupported]
+    not_scanned += incomplete
     errors = [f"{r.scanner}: {r.error}" for r in results if r.error]
     evidence = [_evidence_line(f) for f in findings]
 
-    label = _label(results, findings, unsupported)
+    label = _label(results, findings, unsupported + incomplete)
     notes = [_evidence_line(f) for f in findings if not _counts_for_label(f, findings)]
     return Verdict(
         label=label,

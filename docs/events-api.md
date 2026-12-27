@@ -51,7 +51,7 @@ Không ghi nội dung file, prompt đầy đủ hay bí mật. Chỉ ghi đườ
 
 | Lệnh | Ý nghĩa |
 |---|---|
-| `POST /api/runs` `{source_url, kind, commit?}` | Tạo lượt, trả `run_id`, `trace_id`, `last_seq`. Chỉ nhận URL `https://github.com/...` |
+| `POST /api/runs` `{source_url, kind, commit?}` | Tạo lượt, trả `run_id`, `trace_id`, `last_seq`. Chỉ nhận `https://github.com/<chủ>/<repo>` hoặc `https://github.com/<chủ>/<repo>/tree/<nhánh>/<thư mục>` (quy tắc chung với lúc tải, `core/workflow/fetch.py`); link khác, `..` hoặc đường dẫn tuyệt đối bị 422 ngay |
 | `GET /api/runs/{id}` | Ảnh chụp: `status` (running, done, failed, stopped), `last_seq`, thông tin repo, `pending_approvals` |
 | `GET /api/runs/{id}/events?after=N` | SSE. Mặc định `after=0`: phát lại toàn bộ lượt. Xem mục "Đóng luồng" |
 | `POST /api/runs/{id}/stop` | Ghi `run.finished` với `status=stopped` nếu lượt đang chạy. Trả `changed=false` nếu đã kết thúc (kể cả khi hai yêu cầu đồng thời, chỉ một cái được `changed=true`) |

@@ -31,6 +31,7 @@ from starlette.concurrency import run_in_threadpool
 from core.events import Event, EventError, EventStore
 from core.events.store import MAX_SEQ, ConflictError, NotFoundError
 from core.workflow.check import RunRef, run_check
+from core.workflow.fetch import parse_github_url
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("SILVERNEEDLE_PORT", "8765"))
@@ -38,21 +39,20 @@ DEFAULT_DB = "runs/events.sqlite3"
 DEFAULT_RUNS_DIR = "runs"
 POLL_SECONDS = 0.5
 _LOCAL_HOSTS = {"127.0.0.1", "localhost"}
-_GITHUB_PREFIX = "https://github.com/"
 _SEQ_RE = re.compile(r"^[0-9]{1,19}$")
 
 
 class RunCreate(BaseModel):
-    source_url: str = Field(min_length=len(_GITHUB_PREFIX) + 3, max_length=300)
+    source_url: str = Field(min_length=19, max_length=300)
     kind: Literal["skill", "plugin", "repo"]
     commit: str | None = Field(default=None, max_length=64)
 
     @field_validator("source_url")
     @classmethod
     def _github_only(cls, value: str) -> str:
-        # Only public GitHub URLs for now. Private repos are out of scope.
-        if not value.startswith(_GITHUB_PREFIX) or any(c.isspace() for c in value):
-            raise ValueError("source_url must be a https://github.com/ URL")
+        # The same rule the download uses (core.workflow.fetch.parse_github_url). Only public
+        # GitHub repos, optionally a /tree/<ref>/<dir> folder. Anything else is a 422 at once.
+        parse_github_url(value)
         return value
 
 

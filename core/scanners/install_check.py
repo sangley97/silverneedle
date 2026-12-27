@@ -62,7 +62,7 @@ from core.scanners.base import (
     Scanner,
 )
 
-RULES_VERSION = "rules-4"
+RULES_VERSION = "rules-5"
 MAX_BYTES = 2 * 1024 * 1024
 MAX_COMMAND_CHARS = 4096
 LIFECYCLE_KEYS = ("preinstall", "install", "postinstall", "prepare")

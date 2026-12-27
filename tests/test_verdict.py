@@ -281,3 +281,11 @@ def test_scanned_list_states_version_and_completeness():
 def test_label_set_has_no_safe_value():
     values = {label.value.lower() for label in Label}
     assert not any("an toàn" in v or "safe" in v for v in values)
+
+
+def test_incomplete_investigation_is_at_least_insufficient_even_when_clean():
+    clean = ScanResult(scanner="install_check", status=STATUS_OK, coverage=Coverage(complete=True), findings=[])
+    assert decide([clean]).label is Label.NO_ISSUES_SEEN
+    verdict = decide([clean], incomplete=["agent điều tra dừng sớm (repeated_action)"])
+    assert verdict.label is Label.INSUFFICIENT
+    assert "agent điều tra dừng sớm (repeated_action)" in verdict.not_scanned
