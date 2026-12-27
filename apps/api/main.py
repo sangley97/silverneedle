@@ -12,6 +12,7 @@ Run:  python -m apps.api.main      (writes to runs/events.sqlite3 unless
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import re
 import secrets
@@ -43,6 +44,7 @@ DEFAULT_RUNS_DIR = "runs"
 POLL_SECONDS = 0.5
 _LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 _SEQ_RE = re.compile(r"^[0-9]{1,19}$")
+_RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 ORPHAN_REASON = "API khởi động lại khi lượt đang chạy"
@@ -92,9 +94,13 @@ def _event_json(event: Event) -> dict[str, Any]:
 StartWorkflow = Callable[[EventStore, RunRef], None]
 
 
+def _runs_dir() -> Path:
+    return Path(os.environ.get("SILVERNEEDLE_RUNS", DEFAULT_RUNS_DIR))
+
+
 def _start_in_background(store: EventStore, ref: RunRef) -> None:
     """Run the check on its own thread so the POST returns at once. Each run writes only its own events."""
-    runs_dir = Path(os.environ.get("SILVERNEEDLE_RUNS", DEFAULT_RUNS_DIR))
+    runs_dir = _runs_dir()
     thread = threading.Thread(
         target=run_check,
         args=(store, ref),
@@ -234,6 +240,25 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
         if snap is None:
             raise HTTPException(status_code=404, detail="run not found")
         return snap
+
+    @app.get("/api/runs/{run_id}/guide")
+    async def get_guide(run_id: str, store: EventStore = Depends(get_store)) -> dict[str, Any]:
+        """The beginner guide of a run, from the guide step's result.json. Reading it never changes the label."""
+        if not _RUN_ID_RE.fullmatch(run_id):
+            raise HTTPException(status_code=404, detail="run not found")
+        events = await run_in_threadpool(store.run_events, run_id)
+        snap = _snapshot(events)
+        if snap is None:
+            raise HTTPException(status_code=404, detail="run not found")
+        path = _runs_dir() / run_id / "guide" / "result.json"
+        if not path.is_file():
+            if snap["status"] == "running":
+                return {"status": "pending", "reason": "Hướng dẫn đang được viết."}
+            return {"status": "missing", "reason": "Lượt này không có bước viết hướng dẫn."}
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {"status": "missing", "reason": "Không đọc được file hướng dẫn của lượt này."}
 
     async def stream_start(
         run_id: str,

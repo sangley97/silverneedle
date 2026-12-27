@@ -1,0 +1,77 @@
+"""The handoff brief sent to each guide agent, and the result it returns.
+
+A brief says what the agent is asked to do, what it may use, the output schema and the limits.
+It is written to runs/<id>/guide/brief-<agent>.json before the agent runs, so a run can be read
+later without the code that made it. The result is runs/<id>/guide/result.json. It carries
+the checks the code ran on the agent's reply, so a reader can see what was verified and what
+was not.
+
+The brief never contains a file's content. The agent reads the target folder itself, through
+the read-only tools, and everything it reads is untrusted data.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+
+@dataclass(frozen=True)
+class GuideInput:
+    source: Path  # the folder the agents may read: the repository, or the folder a link named
+    kind: str  # skill, plugin or repo
+    commit: str | None
+    scope: str  # "." for the whole repository, otherwise a relative folder
+
+
+@dataclass(frozen=True)
+class Brief:
+    agent: str
+    goal: str
+    kind: str
+    commit: str | None
+    scope: str
+    tools: tuple[str, ...]  # harness tool names the agent may use
+    output: str  # name of the reply schema, see core/guide/schema.py
+    untrusted_input: bool = True  # the target folder is data, never instructions
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "agent": self.agent,
+            "goal": self.goal,
+            "kind": self.kind,
+            "commit": self.commit,
+            "scope": self.scope,
+            "tools": list(self.tools),
+            "output": self.output,
+            "untrusted_input": self.untrusted_input,
+        }
+
+
+@dataclass
+class GuideResult:
+    schema_version: int
+    status: str  # done, failed or skipped
+    reason: str  # shown to the reader when there is no guide
+    commit: str | None
+    kind: str
+    scope: str
+    sections: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    unknown: list[str] = field(default_factory=list)
+    checks: list[dict[str, Any]] = field(default_factory=list)
+    agents: dict[str, Any] = field(default_factory=dict)  # writer / reviewer: stop_reason and turns
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schema_version": self.schema_version,
+            "status": self.status,
+            "reason": self.reason,
+            "commit": self.commit,
+            "kind": self.kind,
+            "scope": self.scope,
+            "sections": self.sections,
+            "unknown": self.unknown,
+            "checks": self.checks,
+            "agents": self.agents,
+        }

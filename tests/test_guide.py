@@ -1,0 +1,344 @@
+"""The guide step: schema, citation gate, the two agents with a scripted model, the workflow and the API.
+
+No network and no claude CLI: the model is a scripted fake, and the source is a folder in tmp_path.
+"""
+
+import hashlib
+import json
+import shutil
+
+import pytest
+from fastapi.testclient import TestClient
+
+from apps.api.main import create_app
+from core.events import EventStore
+from core.guide.brief import GuideInput, GuideResult
+from core.guide.loop import run_agent
+from core.guide.run import draft_gate, is_judgement, record_guide, review_gate, write_guide
+from core.guide.schema import Draft, FormatError, parse_draft_reply, parse_review_reply
+from core.harness.agent import AGENT_DIR, load_agent_prompt
+from core.harness.claude_cli import DEFAULT_MODEL, ModelError, ModelReply
+from core.harness.loop import Limits, StopReason
+from core.harness.tools import ReadOnlyTools
+from core.scanners.install_check import InstallCheckScanner
+from core.workflow.check import RunRef, run_check
+from core.workflow.fetch import SourceInfo
+
+TRACE = "0123456789abcdef0123456789abcdef"
+COMMIT = "b" * 40
+SKILL_MD = "# Tóm tắt\n\nDùng để tóm tắt văn bản.\n\nChạy: python scripts/run.py\n"
+
+POINT = {
+    "section": "what",
+    "text": "Skill dùng để tóm tắt văn bản.",
+    "citations": [{"file": "SKILL.md", "line": 3, "quote": "Dùng để tóm tắt văn bản."}],
+}
+DRAFT = {"action": "report", "summary": "Skill tóm tắt văn bản.", "points": [POINT],
+         "unknown": ["Các files không nói cách cài đặt."]}
+REVIEW_OK = {"action": "report", "summary": "Ý được hỗ trợ.", "verdicts": [{"index": 1, "supported": True, "reason": "đúng dòng"}]}
+
+
+class Scripted:
+    """Returns the scripted replies in order. When they run out, the call fails without a retry."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.prompts = []
+
+    def ask(self, prompt, system, timeout):
+        self.prompts.append((prompt, system))
+        if not self.replies:
+            raise ModelError("no scripted reply left", transient=False)
+        item = self.replies.pop(0)
+        text, stop = item if isinstance(item, tuple) else (item, "end_turn")
+        return ModelReply(text=text, stop_reason=stop, input_tokens=10, output_tokens=5, cost_usd=0.0,
+                          seconds=0.01, models_used=[DEFAULT_MODEL])
+
+
+def _j(obj):
+    return json.dumps(obj, ensure_ascii=False)
+
+
+@pytest.fixture
+def source(tmp_path):
+    root = tmp_path / "src"
+    root.mkdir()
+    (root / "SKILL.md").write_text(SKILL_MD, encoding="utf-8")
+    return root
+
+
+def _inp(source):
+    return GuideInput(source=source, kind="skill", commit=COMMIT, scope=".")
+
+
+def _run(source, tmp_path, model, **limits):
+    return write_guide(
+        _inp(source), tmp_path / "guide", model,
+        writer_limits=Limits(**limits) if limits else Limits(),
+        sleep=lambda s: None,
+    )
+
+
+# --- agent definitions -----------------------------------------------------
+
+def test_guide_agent_definitions_load_with_pinned_model_and_read_only_tools():
+    writer = load_agent_prompt(AGENT_DIR / "guide-writer.md")
+    reviewer = load_agent_prompt(AGENT_DIR / "reviewer.md")
+    for agent in (writer, reviewer):
+        assert agent.model == DEFAULT_MODEL
+        assert agent.tools == ("read_file", "grep", "list_files")  # Read, Grep, Glob in the file
+        assert agent.text
+    assert writer.name == "guide-writer"
+    assert reviewer.name == "reviewer"
+    assert writer.file == ".claude/agents/guide-writer.md"
+    assert reviewer.file == ".claude/agents/reviewer.md"
+
+
+# --- schema ----------------------------------------------------------------
+
+def test_draft_reply_is_parsed_and_tool_replies_pass_through():
+    kind, draft = parse_draft_reply(_j(DRAFT))
+    assert kind == "report" and isinstance(draft, Draft)
+    assert draft.points[0].section == "what" and draft.points[0].citations[0].line == 3
+    kind, action = parse_draft_reply('{"action":"read_file","path":"SKILL.md"}')
+    assert kind == "tool" and action.name == "read_file"
+
+
+@pytest.mark.parametrize("reply", [
+    "not json",
+    _j({**DRAFT, "points": [{**POINT, "citations": []}]}),  # a point with no citation
+    _j({**DRAFT, "points": [{**POINT, "section": "safety"}]}),  # unknown section
+    _j({**DRAFT, "extra": 1}),  # extra key
+    _j({**DRAFT, "points": [{**POINT, "citations": [{"file": "SKILL.md", "line": 0, "quote": "x"}]}]}),
+    _j({"action": "report", "summary": "x", "points": [], "unknown": ["x" * 400]}),
+])
+def test_bad_draft_replies_are_format_errors(reply):
+    with pytest.raises(FormatError):
+        parse_draft_reply(reply)
+
+
+def test_review_reply_needs_boolean_support():
+    with pytest.raises(FormatError):
+        parse_review_reply(_j({"action": "report", "summary": "x", "verdicts": [{"index": 1, "supported": "yes"}]}))
+
+
+# --- citation gate ---------------------------------------------------------
+
+def test_gate_accepts_a_real_citation_and_names_each_problem(source):
+    gate = draft_gate(ReadOnlyTools(source))
+    _, ok = parse_draft_reply(_j(DRAFT))
+    assert gate(ok) is None
+
+    def draft_with(file="SKILL.md", line=3, quote="Dùng để tóm tắt văn bản."):
+        obj = {**DRAFT, "points": [{**POINT, "citations": [{"file": file, "line": line, "quote": quote}]}]}
+        return parse_draft_reply(_j(obj))[1]
+
+    assert gate(draft_with(line=1, quote="Dùng để tóm tắt văn bản.")) == "the quote is on line 3 of SKILL.md, not line 1"
+    assert gate(draft_with(line=99)) == "SKILL.md has 5 lines, so line 99 does not exist"
+    assert gate(draft_with(file="missing.md")) == "file does not exist: missing.md"
+    assert gate(draft_with(file="../secret.md")).startswith("file is outside the target")
+    assert gate(draft_with(line=2, quote="không có trong file")) == "the quote was not found in SKILL.md"
+
+
+def test_review_gate_needs_one_verdict_per_point():
+    gate = review_gate(2)
+    _, one = parse_review_reply(_j({"action": "report", "summary": "x", "verdicts": [{"index": 1, "supported": True}]}))
+    assert gate(one) == "give exactly one verdict for each point number 1 to 2"
+
+
+def test_judgement_wording_is_detected_case_insensitively():
+    assert is_judgement("Skill này AN TOÀN để cài.")
+    assert not is_judgement("Skill dùng để tóm tắt văn bản.")
+
+
+# --- the two agents with a scripted model ----------------------------------
+
+def test_happy_path_keeps_the_point_and_writes_brief_trace_and_result(source, tmp_path):
+    model = Scripted(_j(DRAFT), _j(REVIEW_OK))
+    result = _run(source, tmp_path, model)
+    assert result.status == "done", result.reason
+    assert [p["text"] for p in result.sections["what"]] == ["Skill dùng để tóm tắt văn bản."]
+    assert result.unknown == ["Các files không nói cách cài đặt."]
+    assert result.agents["writer"] == {"agent": "guide-writer", "stop_reason": "completed", "turns": 1}
+    assert result.agents["reviewer"] == {"agent": "reviewer", "stop_reason": "completed", "turns": 1}
+
+    rows = [json.loads(line) for line in (tmp_path / "guide" / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["agent"]["name"] for r in rows] == ["guide-writer", "reviewer"]
+    writer_file = AGENT_DIR / "guide-writer.md"
+    assert rows[0]["agent"]["sha256"] == hashlib.sha256(writer_file.read_bytes()).hexdigest()
+    assert rows[0]["agent"]["tools"] == ["read_file", "grep", "list_files"]
+
+    brief = json.loads((tmp_path / "guide" / "brief-writer.json").read_text(encoding="utf-8"))
+    assert brief["output"] == "guide-draft-v1" and brief["untrusted_input"] is True
+    assert "Dùng để tóm tắt" not in (tmp_path / "guide" / "brief-writer.json").read_text(encoding="utf-8")
+    # The target folder reaches the model only through tool output, never through the brief.
+    assert "<brief>" in model.prompts[0][0] and "Dùng để tóm tắt" not in model.prompts[0][0]
+
+
+def test_reviewer_removes_a_point_it_does_not_support(source, tmp_path):
+    two = {**DRAFT, "points": [POINT, {**POINT, "section": "when", "text": "Dùng khi cần tóm tắt."}]}
+    review = {"action": "report", "summary": "x", "verdicts": [
+        {"index": 1, "supported": True, "reason": "đúng"},
+        {"index": 2, "supported": False, "reason": "không có trong file"},
+    ]}
+    result = _run(source, tmp_path, Scripted(_j(two), _j(review)))
+    assert result.status == "done"
+    assert result.sections["when"] == []
+    assert len(result.sections["what"]) == 1
+    reviewer_check = next(c for c in result.checks if c["name"] == "reviewer_checked")
+    assert reviewer_check["count"] == 1
+
+
+def test_a_judgement_point_is_removed_before_review(source, tmp_path):
+    bad = {**DRAFT, "points": [{**POINT, "text": "Skill này an toàn."}]}
+    result = _run(source, tmp_path, Scripted(_j(bad)))
+    assert result.status == "failed"
+    assert "không có ý nào" in result.reason
+    removed = next(c for c in result.checks if c["name"] == "judgement_wording_removed")
+    assert removed["count"] == 1
+
+
+def test_missing_verdict_is_sent_back_once_then_accepted(source, tmp_path):
+    two = {**DRAFT, "points": [POINT, {**POINT, "section": "when"}]}
+    incomplete = {"action": "report", "summary": "x", "verdicts": [{"index": 1, "supported": True}]}
+    complete = {"action": "report", "summary": "x", "verdicts": [
+        {"index": 1, "supported": True}, {"index": 2, "supported": True}]}
+    model = Scripted(_j(two), _j(incomplete), _j(complete))
+    result = _run(source, tmp_path, model)
+    assert result.status == "done"
+    assert result.agents["reviewer"]["stop_reason"] == "completed"
+    assert "give exactly one verdict" in model.prompts[2][0]
+
+
+def test_writer_that_keeps_failing_to_read_stops_with_a_reason(source, tmp_path):
+    loop = [_j({"action": "read_file", "path": f"nope{i}.md"}) for i in range(10)]
+    result = _run(source, tmp_path, Scripted(*loop))
+    assert result.status == "failed"
+    assert "dừng sớm (tool_errors)" in result.reason
+    assert result.sections["what"] == []
+
+
+def test_reading_outside_the_target_is_refused_and_the_run_can_still_finish(source, tmp_path):
+    outside = _j({"action": "read_file", "path": "../secret.txt"})
+    result = _run(source, tmp_path, Scripted(outside, _j(DRAFT), _j(REVIEW_OK)))
+    assert result.status == "done"
+    rows = [json.loads(line) for line in (tmp_path / "guide" / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert rows[0]["steps"][0]["outcome"] == "tool_error"
+
+
+def test_model_failure_is_reported_not_raised(source, tmp_path):
+    result = _run(source, tmp_path, Scripted())
+    assert result.status == "failed"
+    assert "dừng sớm (model_failed)" in result.reason
+
+
+def test_turn_limit_stops_the_writer_with_its_reason(source, tmp_path):
+    spins = [_j({"action": "list_files", "path": "."}) for _ in range(5)]
+    result = _run(source, tmp_path, Scripted(*spins), max_turns=2)
+    assert result.status == "failed"
+    assert result.agents["writer"]["stop_reason"] == "max_turns"
+
+
+def test_refusal_stops_without_retry(source, tmp_path):
+    model = Scripted(("", "refusal"))
+    outcome = run_agent(
+        "guide-writer", load_agent_prompt(AGENT_DIR / "guide-writer.md"), ReadOnlyTools(source), model,
+        "task", parse_draft_reply, lambda _: None, Limits(), sleep=lambda s: None,
+    )
+    assert outcome.stop_reason is StopReason.REFUSED
+    assert len(model.prompts) == 1
+
+
+# --- the guide never changes the label -------------------------------------
+
+def test_record_guide_writes_result_json_atomically(tmp_path):
+    result = GuideResult(schema_version=1, status="skipped", reason="test", commit=COMMIT, kind="skill", scope=".")
+    record_guide(tmp_path / "guide", result)
+    data = json.loads((tmp_path / "guide" / "result.json").read_text(encoding="utf-8"))
+    assert data["status"] == "skipped" and data["reason"] == "test"
+    assert not (tmp_path / "guide" / "result.json.tmp").exists()
+
+
+def _workflow_labels(store, tmp_path, src, guide):
+    store.append(run_id="run_g", type="run.created", actor="user",
+                 data={"source_url": "https://github.com/vi--du/tom-tat", "commit": None, "kind": "skill"},
+                 trace_id=TRACE, span_id="0123456789abcdef")
+    ref = RunRef(run_id="run_g", trace_id=TRACE, source_url="https://github.com/vi--du/tom-tat", kind="skill")
+
+    def fetch(url, dest):
+        shutil.copytree(src, dest, dirs_exist_ok=True)
+        return SourceInfo(commit=COMMIT, files=1, total_bytes=1)
+
+    run_check(store, ref, runs_dir=tmp_path / "runs", fetch=fetch, scanners=[InstallCheckScanner()],
+              investigator=lambda *a: None, guide=guide)
+    return store.run_events("run_g")
+
+
+def test_a_crashing_guide_is_recorded_and_the_label_is_unchanged(source, tmp_path):
+    def crash(inp, guide_dir):
+        raise RuntimeError("boom")
+
+    with_crash = _workflow_labels(EventStore(tmp_path / "a.sqlite3"), tmp_path, source, crash)
+    skipped = _workflow_labels(EventStore(tmp_path / "b.sqlite3"), tmp_path, source,
+                               lambda inp, d: GuideResult(1, "skipped", "x", COMMIT, "skill", "."))
+
+    def label(events):
+        return next(e.data["label"] for e in events if e.type == "verdict.decided")
+
+    assert label(with_crash) == label(skipped)
+    guide_step = [e.data for e in with_crash if e.type == "step.finished" and e.data["step"] == "guide"]
+    assert guide_step and guide_step[0]["status"] == "failed"
+    assert [e.type for e in with_crash][-1] == "run.finished"
+    assert next(e.data for e in with_crash if e.type == "run.finished")["status"] == "done"
+
+
+def test_guide_agents_are_recorded_as_agent_finished_events(source, tmp_path):
+    def fake(inp, guide_dir):
+        return GuideResult(1, "done", "hoàn tất", COMMIT, "skill", ".", agents={
+            "writer": {"agent": "guide-writer", "stop_reason": "completed", "turns": 2},
+            "reviewer": {"agent": "reviewer", "stop_reason": "completed", "turns": 1},
+        })
+
+    events = _workflow_labels(EventStore(tmp_path / "c.sqlite3"), tmp_path, source, fake)
+    finished = [(e.actor, e.data["agent"], e.data["turns"]) for e in events if e.type == "agent.finished"]
+    assert ("agent:guide-writer", "guide-writer", 2) in finished
+    assert ("agent:reviewer", "reviewer", 1) in finished
+
+
+# --- API -------------------------------------------------------------------
+
+@pytest.fixture
+def api(tmp_path, monkeypatch):
+    monkeypatch.setenv("SILVERNEEDLE_RUNS", str(tmp_path / "runs"))
+    store = EventStore(tmp_path / "events.sqlite3")
+    with TestClient(create_app(store, start=None)) as client:
+        yield client, store, tmp_path / "runs"
+
+
+def _seed_run(store, run_id, status=None):
+    store.append(run_id=run_id, type="run.created", actor="user",
+                 data={"source_url": "https://github.com/vi--du/tom-tat", "commit": None, "kind": "skill"},
+                 trace_id=TRACE, span_id="0123456789abcdef")
+    if status:
+        store.append(run_id=run_id, type="run.finished", actor="workflow",
+                     data={"status": status, "reason": "x"}, trace_id=TRACE, span_id="0123456789abcdef")
+
+
+def test_guide_endpoint_pending_missing_and_present(api):
+    client, store, runs = api
+    _seed_run(store, "run_p")
+    assert client.get("/api/runs/run_p/guide").json()["status"] == "pending"
+
+    _seed_run(store, "run_d", status="done")
+    assert client.get("/api/runs/run_d/guide").json()["status"] == "missing"
+
+    record_guide(runs / "run_d" / "guide", GuideResult(1, "done", "hoàn tất", COMMIT, "skill", ".",
+                                                       sections={"what": [{"text": "a", "citations": []}]}))
+    body = client.get("/api/runs/run_d/guide").json()
+    assert body["status"] == "done" and body["sections"]["what"][0]["text"] == "a"
+
+
+def test_guide_endpoint_unknown_or_unsafe_run_is_404(api):
+    client, _, _ = api
+    assert client.get("/api/runs/no_such_run/guide").status_code == 404
+    assert client.get("/api/runs/..%2Fetc/guide").status_code == 404

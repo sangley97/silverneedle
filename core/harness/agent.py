@@ -27,8 +27,9 @@ from typing import Any
 from core.harness.claude_cli import DEFAULT_MODEL
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+AGENT_DIR = REPO_ROOT / ".claude" / "agents"
 AGENT_RELATIVE = ".claude/agents/investigator.md"
-AGENT_FILE = REPO_ROOT / AGENT_RELATIVE
+AGENT_FILE = AGENT_DIR / "investigator.md"
 
 # Claude Code tool name -> harness tool name (core/harness/tools.py TOOL_SPECS).
 TOOL_MAP: dict[str, str] = {"Read": "read_file", "Grep": "grep", "Glob": "list_files"}
@@ -47,10 +48,11 @@ class AgentPrompt:
     model: str
     text: str  # the system prompt sent to the model
     sha256: str  # hex digest of the file bytes
+    file: str = AGENT_RELATIVE  # path shown in messages and traces, relative to the repository root
 
     def provenance(self) -> dict[str, Any]:
         return {
-            "file": AGENT_RELATIVE,
+            "file": self.file,
             "name": self.name,
             "model": self.model,
             "tools": list(self.tools),
@@ -59,37 +61,38 @@ class AgentPrompt:
 
 
 def load_agent_prompt(path: Path = AGENT_FILE) -> AgentPrompt:
+    rel = f".claude/agents/{Path(path).name}"
     try:
         raw = Path(path).read_bytes()
     except FileNotFoundError:
-        raise AgentPromptError(f"agent definition not found: {AGENT_RELATIVE}") from None
+        raise AgentPromptError(f"agent definition not found: {rel}") from None
     except OSError as exc:
-        raise AgentPromptError(f"cannot read agent definition {AGENT_RELATIVE}: {exc.strerror}") from None
+        raise AgentPromptError(f"cannot read agent definition {rel}: {exc.strerror}") from None
 
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        raise AgentPromptError(f"{AGENT_RELATIVE} is not UTF-8 text") from None
+        raise AgentPromptError(f"{rel} is not UTF-8 text") from None
     text = text.replace("\r\n", "\n")
 
     lines = text.split("\n")
     if not lines or lines[0] != "---":
-        raise AgentPromptError(f"{AGENT_RELATIVE}: frontmatter must start with a '---' line")
+        raise AgentPromptError(f"{rel}: frontmatter must start with a '---' line")
     try:
         close = lines.index("---", 1)
     except ValueError:
-        raise AgentPromptError(f"{AGENT_RELATIVE}: frontmatter is not closed by a '---' line") from None
+        raise AgentPromptError(f"{rel}: frontmatter is not closed by a '---' line") from None
 
-    fields = _parse_frontmatter(lines[1:close])
+    fields = _parse_frontmatter(lines[1:close], rel)
     body = "\n".join(lines[close + 1 :]).strip()
     if not body:
-        raise AgentPromptError(f"{AGENT_RELATIVE}: the body after the frontmatter is empty; it is the system prompt")
+        raise AgentPromptError(f"{rel}: the body after the frontmatter is empty; it is the system prompt")
 
-    tools = _parse_tools(fields["tools"])
+    tools = _parse_tools(fields["tools"], rel)
     model = fields["model"]
     if model != DEFAULT_MODEL:
         raise AgentPromptError(
-            f"{AGENT_RELATIVE}: model '{model}' is not the pinned model '{DEFAULT_MODEL}'"
+            f"{rel}: model '{model}' is not the pinned model '{DEFAULT_MODEL}'"
         )
     return AgentPrompt(
         name=fields["name"],
@@ -98,10 +101,11 @@ def load_agent_prompt(path: Path = AGENT_FILE) -> AgentPrompt:
         model=model,
         text=body,
         sha256=hashlib.sha256(raw).hexdigest(),
+        file=rel,
     )
 
 
-def _parse_frontmatter(lines: list[str]) -> dict[str, str]:
+def _parse_frontmatter(lines: list[str], rel: str) -> dict[str, str]:
     fields: dict[str, str] = {}
     for number, line in enumerate(lines, 2):
         if not line.strip():
@@ -109,28 +113,28 @@ def _parse_frontmatter(lines: list[str]) -> dict[str, str]:
         key, sep, value = line.partition(":")
         key = key.strip()
         if not sep or not key or line[0] in " \t":
-            raise AgentPromptError(f"{AGENT_RELATIVE}: frontmatter line {number} must be 'key: value'")
+            raise AgentPromptError(f"{rel}: frontmatter line {number} must be 'key: value'")
         if key not in _REQUIRED_KEYS:
-            raise AgentPromptError(f"{AGENT_RELATIVE}: unknown frontmatter key '{key}'")
+            raise AgentPromptError(f"{rel}: unknown frontmatter key '{key}'")
         if key in fields:
-            raise AgentPromptError(f"{AGENT_RELATIVE}: frontmatter key '{key}' appears twice")
+            raise AgentPromptError(f"{rel}: frontmatter key '{key}' appears twice")
         fields[key] = value.strip()
     for key in _REQUIRED_KEYS:
         if not fields.get(key):
-            raise AgentPromptError(f"{AGENT_RELATIVE}: frontmatter key '{key}' is missing or empty")
+            raise AgentPromptError(f"{rel}: frontmatter key '{key}' is missing or empty")
     return fields
 
 
-def _parse_tools(value: str) -> tuple[str, ...]:
+def _parse_tools(value: str, rel: str) -> tuple[str, ...]:
     names = [part.strip() for part in value.split(",")]
     if any(not name for name in names):
-        raise AgentPromptError(f"{AGENT_RELATIVE}: 'tools' has an empty entry")
+        raise AgentPromptError(f"{rel}: 'tools' has an empty entry")
     mapped: list[str] = []
     for name in names:
         if name not in TOOL_MAP:
             allowed = ", ".join(TOOL_MAP)
-            raise AgentPromptError(f"{AGENT_RELATIVE}: tool '{name}' is not allowed; allowed tools: {allowed}")
+            raise AgentPromptError(f"{rel}: tool '{name}' is not allowed; allowed tools: {allowed}")
         if TOOL_MAP[name] in mapped:
-            raise AgentPromptError(f"{AGENT_RELATIVE}: tool '{name}' is listed twice")
+            raise AgentPromptError(f"{rel}: tool '{name}' is listed twice")
         mapped.append(TOOL_MAP[name])
     return tuple(mapped)

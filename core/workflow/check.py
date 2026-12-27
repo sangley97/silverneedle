@@ -23,6 +23,8 @@ from pathlib import Path
 
 from core.events import EventStore
 from core.events.store import ConflictError
+from core.guide.brief import GuideInput, GuideResult
+from core.guide.run import real_guide, record_guide
 from core.harness.agent import AgentPromptError, load_agent_prompt
 from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli, ModelError, ModelReply
 from core.harness.escalation import escalate
@@ -52,6 +54,7 @@ NOT_SCANNED_ALWAYS = (
 
 Fetcher = Callable[[str, Path], SourceInfo]
 Investigator = Callable[[Warning, Path, Path, "Observer"], Investigation | None]
+GuideRunner = Callable[[GuideInput, Path], GuideResult]
 LFS_NOTE_LIMIT = 20
 MAX_CONCURRENT_RUNS = 2  # more runs than this wait in a queue; a queued run writes nothing until it starts
 QUEUE_POLL_SECONDS = 0.5
@@ -105,6 +108,7 @@ def run_check(
     fetch: Fetcher = fetch_source,
     scanners: list | None = None,
     investigator: Investigator = real_investigator,
+    guide: GuideRunner = real_guide,
     scan_timeout: float = SCAN_TIMEOUT,
     slots: threading.BoundedSemaphore | None = None,
 ) -> None:
@@ -121,7 +125,7 @@ def run_check(
         acquired = _acquire_slot(gate, emitter)
         if not acquired:
             return  # stopped while queued; run.finished(stopped) is already the outcome
-        _check(emitter, ref, run_dir, fetch, scanners or default_scanners(), investigator, scan_timeout)
+        _check(emitter, ref, run_dir, fetch, scanners or default_scanners(), investigator, guide, scan_timeout)
     except (_Stopped, ConflictError):
         return  # the run was stopped or finished elsewhere; that write is the outcome
     except Exception as exc:  # internal error: record the type only, no traceback or paths
@@ -168,6 +172,7 @@ def _check(
     fetch: Fetcher,
     scanners: list,
     investigator: Investigator,
+    guide: GuideRunner,
     scan_timeout: float,
 ) -> None:
     source = run_dir / "source"
@@ -263,7 +268,29 @@ def _check(
         },
     )
     em.step_finished("verdict", "done", started)
+
+    # 5. guide, after the label is decided. Its result is shown next to the label and never feeds it.
+    _run_guide(em, guide, GuideInput(source=scan_root, kind=ref.kind, commit=info.commit,
+                                     scope=info.subdir or "."), run_dir / "guide")
     em.finish("done", "hoàn tất")
+
+
+def _run_guide(em: "_Emitter", guide: GuideRunner, inp: GuideInput, guide_dir: Path) -> None:
+    started = time.monotonic()
+    em.step_started("guide")
+    try:
+        result = guide(inp, guide_dir)
+    except ConflictError:
+        raise
+    except Exception as exc:  # a guide failure is recorded and does not touch the label
+        result = GuideResult(schema_version=1, status="failed", reason=f"lỗi nội bộ: {type(exc).__name__}",
+                             commit=inp.commit, kind=inp.kind, scope=inp.scope)
+    record_guide(guide_dir, result)
+    for name, row in result.agents.items():
+        em.event("agent.finished", {"agent": row["agent"], "stop_reason": row["stop_reason"], "turns": row["turns"]},
+                 actor=f"agent:{row['agent']}")
+    status = {"done": "done", "skipped": "skipped"}.get(result.status, "failed")
+    em.step_finished("guide", status, started)
 
 
 def _with_findings(results: list[ScanResult], findings: list[Finding]) -> list[ScanResult]:

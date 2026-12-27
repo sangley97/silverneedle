@@ -14,6 +14,7 @@ from core.scanners.base import Coverage, ScanResult, STATUS_ERROR, STATUS_OK
 from core.scanners.install_check import InstallCheckScanner
 from core.workflow import fetch as fetch_mod
 from core.scanners.base import run_command
+from core.guide.brief import GuideInput, GuideResult
 from core.workflow.check import MAX_CONCURRENT_RUNS, NOT_SCANNED_ALWAYS, RunRef, list_skills, run_check
 from core.workflow.fetch import FetchError, SourceInfo, _check_subdir, fetch_source, parse_github_url
 
@@ -46,6 +47,11 @@ def _skill(root, script=None):
     return root
 
 
+def _skip_guide(inp: GuideInput, guide_dir) -> GuideResult:
+    """Keeps these tests off the real claude CLI. The guide step is tested in tests/test_guide.py."""
+    return GuideResult(schema_version=1, status="skipped", reason="test", commit=inp.commit, kind=inp.kind, scope=inp.scope)
+
+
 def _fetch_from(src):
     def fetch(url, dest):
         shutil.copytree(src, dest, dirs_exist_ok=True)
@@ -74,6 +80,7 @@ def _run(store, tmp_path, src, *, skill=None, investigator=None, fetch=None):
         fetch=fetch or _fetch_from(src),
         scanners=[InstallCheckScanner(), skill or FakeSkillSpector()],
         investigator=investigator or (lambda *a: None),
+        guide=_skip_guide,
     )
     return store.run_events("run_w")
 
@@ -157,7 +164,7 @@ def test_stop_before_the_check_writes_nothing_more(store, tmp_path):
     store.stop_run("run_w", "stopped by user")
     before = store.last_seq("run_w")
     run_check(store, ref, runs_dir=tmp_path / "runs", fetch=_fetch_from(src),
-              scanners=[InstallCheckScanner()], investigator=lambda *a: None)
+              scanners=[InstallCheckScanner()], investigator=lambda *a: None, guide=_skip_guide)
     assert store.last_seq("run_w") == before
 
 
@@ -218,7 +225,8 @@ def test_post_then_stream_shows_the_recorded_check(tmp_path):
 
     def start(store_, ref):  # runs inline, so the run is finished when POST returns
         run_check(store_, ref, runs_dir=tmp_path / "runs", fetch=_fetch_from(src),
-                  scanners=[InstallCheckScanner(), FakeSkillSpector(STATUS_OK)], investigator=lambda *a: None)
+                  scanners=[InstallCheckScanner(), FakeSkillSpector(STATUS_OK)], investigator=lambda *a: None,
+                  guide=_skip_guide)
 
     with TestClient(create_app(store, start=start)) as client:
         made = client.post("/api/runs", json={"source_url": "https://github.com/vi--du/tom-tat", "kind": "skill"})
@@ -560,7 +568,7 @@ def test_no_more_than_two_checks_run_at_once(tmp_path):
         ref = RunRef(run_id=run_id, trace_id=TRACE, source_url="https://github.com/vi--du/tom-tat", kind="skill")
         threads.append(threading.Thread(target=run_check, args=(store, ref), kwargs=dict(
             runs_dir=tmp_path / "runs", fetch=fetch, scanners=[InstallCheckScanner()],
-            investigator=lambda *a: None, slots=slots)))
+            investigator=lambda *a: None, slots=slots, guide=_skip_guide)))
     for t in threads:
         t.start()
     for t in threads:
@@ -581,7 +589,7 @@ def test_queued_run_stopped_while_waiting_writes_nothing_more(tmp_path):
     before = store.last_seq("run_w")
     ref = RunRef(run_id="run_w", trace_id=TRACE, source_url="https://github.com/vi--du/tom-tat", kind="skill")
     run_check(store, ref, runs_dir=tmp_path / "runs", fetch=_fetch_from(src),
-              scanners=[InstallCheckScanner()], investigator=lambda *a: None, slots=slots)
+              scanners=[InstallCheckScanner()], investigator=lambda *a: None, slots=slots, guide=_skip_guide)
     assert store.last_seq("run_w") == before
     slots.release()
 
