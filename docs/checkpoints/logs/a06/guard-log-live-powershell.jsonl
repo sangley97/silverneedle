@@ -1,0 +1,2 @@
+{"ts": "2026-12-27T17:41:26+00:00", "tool": "PowerShell", "decision": "deny", "rule": "powershell-recursive-delete", "command": "Remove-Item -Recurse runs/canary"}
+{"ts": "2026-12-27T17:41:29+00:00", "tool": "Bash", "decision": "deny", "rule": "recursive-delete", "command": "rm -rf ../runs/canary"}
