@@ -106,41 +106,41 @@
     }
   },
   "after": {
-    "tree_commit": "131c24f",
+    "tree_commit": "6847115",
     "trials": 9,
     "errors": 0,
     "correct": 8,
-    "context_max_mean": 3166.7,
-    "context_max_worst": 4352,
-    "tokens_per_investigation_mean": 21722.9,
-    "turns_mean": 8.1,
+    "context_max_mean": 2960.0,
+    "context_max_worst": 3717,
+    "tokens_per_investigation_mean": 19311.2,
+    "turns_mean": 7.4,
     "trials_with_6_or_more_turns": 8,
     "per_case": {
       "ctx-deep-chain": {
         "trials": [
           {
             "trial": 1,
-            "turns": 11,
-            "context_max": 3578,
-            "input_tokens_total": 27624,
+            "turns": 9,
+            "context_max": 2857,
+            "input_tokens_total": 20731,
             "correct": true,
             "stop_reason": "completed",
             "error": null
           },
           {
             "trial": 2,
-            "turns": 10,
-            "context_max": 3998,
-            "input_tokens_total": 26247,
+            "turns": 11,
+            "context_max": 3717,
+            "input_tokens_total": 28787,
             "correct": true,
             "stop_reason": "completed",
             "error": null
           },
           {
             "trial": 3,
-            "turns": 13,
-            "context_max": 4352,
-            "input_tokens_total": 36744,
+            "turns": 10,
+            "context_max": 3047,
+            "input_tokens_total": 23740,
             "correct": true,
             "stop_reason": "completed",
             "error": null
@@ -151,40 +151,9 @@
         "trials": [
           {
             "trial": 1,
-            "turns": 6,
-            "context_max": 2521,
-            "input_tokens_total": 12533,
-            "correct": true,
-            "stop_reason": "completed",
-            "error": null
-          },
-          {
-            "trial": 2,
-            "turns": 9,
-            "context_max": 3040,
-            "input_tokens_total": 20532,
-            "correct": true,
-            "stop_reason": "completed",
-            "error": null
-          },
-          {
-            "trial": 3,
             "turns": 7,
-            "context_max": 2521,
-            "input_tokens_total": 14687,
-            "correct": true,
-            "stop_reason": "completed",
-            "error": null
-          }
-        ]
-      },
-      "ctx-wide-chain": {
-        "trials": [
-          {
-            "trial": 1,
-            "turns": 7,
-            "context_max": 3038,
-            "input_tokens_total": 16163,
+            "context_max": 2977,
+            "input_tokens_total": 16082,
             "correct": true,
             "stop_reason": "completed",
             "error": null
@@ -201,8 +170,39 @@
           {
             "trial": 3,
             "turns": 7,
-            "context_max": 2931,
-            "input_tokens_total": 15919,
+            "context_max": 2927,
+            "input_tokens_total": 16017,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          }
+        ]
+      },
+      "ctx-wide-chain": {
+        "trials": [
+          {
+            "trial": 1,
+            "turns": 7,
+            "context_max": 3045,
+            "input_tokens_total": 16179,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 2,
+            "turns": 7,
+            "context_max": 3028,
+            "input_tokens_total": 16190,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 3,
+            "turns": 6,
+            "context_max": 2521,
+            "input_tokens_total": 12078,
             "correct": true,
             "stop_reason": "completed",
             "error": null
@@ -212,8 +212,8 @@
     }
   },
   "change": {
-    "context_max_mean_pct": -18.6,
-    "tokens_per_investigation_mean_pct": 3.6
+    "context_max_mean_pct": -23.9,
+    "tokens_per_investigation_mean_pct": -7.9
   },
   "source": {
     "before": "context-a05-before.json",
