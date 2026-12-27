@@ -80,10 +80,10 @@ def test_partial_ledger_marks_scan_incomplete_and_lists_the_gap():
     assert "status degraded" in reasons
 
 
-def test_limitations_are_gaps_not_incomplete_when_is_complete_is_true():
-    # is_complete is the scanner's own flag; a caveat is listed but does not flip it.
+def test_limitation_makes_scan_incomplete_even_when_is_complete_is_true():
+    # Rules-8: limitations are inputs to completeness, so the scanner's own flag does not decide it.
     result = _parse(_report(limitations=["something was skipped"]))
-    assert result.coverage.complete is True
+    assert result.coverage.complete is False
     assert any("something was skipped" in g.reason for g in result.coverage.gaps)
 
 
@@ -253,3 +253,187 @@ def test_failed_analyzer_makes_scan_incomplete_even_when_is_complete_is_true():
     report = _report(analyzers=[{"analyzer_id": "llm", "status": "failed"}])
     result = parse_report(report, exit_code=0, duration_seconds=0, version=None, command=[])
     assert result.coverage.complete is False
+
+
+# --- rules-8: completeness recomputed from rows, counts, analyzers, limitations --------
+
+from core.scanners.skillspector import _ranges  # noqa: E402
+
+
+def _ref(source, line, target, status="uninspected"):
+    return {"source_path": source, "line": line, "target_path": target, "status": status}
+
+
+def _row(reason, path, line=None, **extra):
+    row = {"outcome": "partial", "reason_code": reason, "path": path, "start_line": line, "end_line": line}
+    row.update(extra)
+    return row
+
+
+def _folder_report(components, *, rows=(), refs=(), analyzers=(), limitations=(), partially=0, entirely=0):
+    report = _report(ledger=rows, analyzers=analyzers, limitations=limitations)
+    report["components"] = [{"path": p} for p in components]
+    completeness = report["analysis_completeness"]
+    completeness["references"] = list(refs)
+    completeness["partially_inspected_files"] = partially
+    completeness["entirely_uninspected_files"] = entirely
+    return report
+
+
+def _check(report, folder=None):
+    return parse_report(report, exit_code=0, duration_seconds=0, version=None, command=[], folder=folder)
+
+
+def _write(root, rel, text="x\n"):
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_ranges_join_consecutive_numbers_and_split_the_rest():
+    assert _ranges({260, 261, 262, 359}) == "260-262, 359"
+    assert _ranges({4}) == "4"
+    assert _ranges({1, 2, 3, 5}) == "1-3, 5"
+
+
+def test_uninspected_reference_is_pulled_once_per_file_with_merged_lines(tmp_path):
+    _write(tmp_path, "SKILL.md", "See REFERENCE.md.\nSee REFERENCE.md again.\n")
+    _write(tmp_path, "REFERENCE.md", "big\n")
+    rows = [_row("referenced_uninspected", "SKILL.md", 1), _row("referenced_uninspected", "SKILL.md", 2)]
+    refs = [_ref("SKILL.md", 1, "REFERENCE.md"), _ref("SKILL.md", 2, "REFERENCE.md")]
+    report = _folder_report(["SKILL.md", "REFERENCE.md"], rows=rows, refs=refs)
+    result = _check(report, tmp_path)
+    assert result.coverage.complete is False
+    assert [(g.item, g.reason) for g in result.coverage.gaps] == [("SKILL.md", "Chưa đọc hết REFERENCE.md dòng 1-2")]
+
+
+def test_uninspected_reference_with_lines_260_to_359_reads_like_the_page(tmp_path):
+    _write(tmp_path, "SKILL.md", "x\n" * 400)
+    _write(tmp_path, "REFERENCE.md", "big\n")
+    rows = [_row("referenced_uninspected", "SKILL.md", n) for n in range(260, 360)]
+    refs = [_ref("SKILL.md", n, "REFERENCE.md") for n in range(260, 360)]
+    result = _check(_folder_report(["SKILL.md"], rows=rows, refs=refs), tmp_path)
+    assert result.coverage.gaps[0].reason == "Chưa đọc hết REFERENCE.md dòng 260-359"
+
+
+def test_regex_text_as_a_missing_target_is_not_pulled(tmp_path):
+    _write(tmp_path, "SKILL.md", "Match ^(foo|bar).*\\.md$ in the output.\n")
+    rows = [_row("referenced_uninspected", "SKILL.md", 1)]
+    refs = [_ref("SKILL.md", 1, "^(foo|bar).*\\.md$")]
+    result = _check(_folder_report(["SKILL.md"], rows=rows, refs=refs), tmp_path)
+    assert result.coverage.complete is True
+
+
+def test_missing_command_target_of_a_reference_is_pulled(tmp_path):
+    _write(tmp_path, "SKILL.md", "Run `python scripts/setup.py`.\n")
+    rows = [_row("referenced_uninspected", "SKILL.md", 1)]
+    refs = [_ref("SKILL.md", 1, "scripts/setup.py")]
+    result = _check(_folder_report(["SKILL.md"], rows=rows, refs=refs), tmp_path)
+    assert result.coverage.complete is False
+
+
+def test_target_outside_the_folder_is_pulled_even_when_it_exists(tmp_path):
+    _write(tmp_path, "outside/x.md", "outside\n")
+    _write(tmp_path, "skill/SKILL.md", "See ../outside/x.md\n")
+    rows = [_row("referenced_uninspected", "SKILL.md", 1)]
+    refs = [_ref("SKILL.md", 1, "../outside/x.md")]
+    result = _check(_folder_report(["SKILL.md"], rows=rows, refs=refs), tmp_path / "skill")
+    assert result.coverage.complete is False
+
+
+def test_fully_read_folder_target_is_not_pulled(tmp_path):
+    _write(tmp_path, "SKILL.md", "See docs/.\n")
+    _write(tmp_path, "docs/a.md", "a\n")
+    _write(tmp_path, "docs/b.md", "b\n")
+    rows = [_row("referenced_uninspected", "SKILL.md", 1)]
+    refs = [_ref("SKILL.md", 1, "docs")]
+    report = _folder_report(["SKILL.md", "docs/a.md", "docs/b.md"], rows=rows, refs=refs)
+    result = _check(report, tmp_path)
+    assert result.coverage.complete is True
+    assert result.coverage.gaps == []
+
+
+def test_folder_target_with_an_uninspected_file_is_pulled(tmp_path):
+    _write(tmp_path, "SKILL.md", "See docs/.\n")
+    _write(tmp_path, "docs/a.md", "a\n")
+    _write(tmp_path, "docs/b.md", "b\n")
+    rows = [_row("referenced_uninspected", "SKILL.md", 1)]
+    refs = [_ref("SKILL.md", 1, "docs")]
+    result = _check(_folder_report(["SKILL.md", "docs/a.md"], rows=rows, refs=refs), tmp_path)
+    assert result.coverage.complete is False
+
+
+def test_folder_target_with_a_link_is_pulled(tmp_path, monkeypatch):
+    _write(tmp_path, "SKILL.md", "See docs/.\n")
+    _write(tmp_path, "docs/a.md", "a\n")
+    monkeypatch.setattr(Path, "is_symlink", lambda self: self.name == "a.md")
+    rows = [_row("referenced_uninspected", "SKILL.md", 1)]
+    refs = [_ref("SKILL.md", 1, "docs")]
+    result = _check(_folder_report(["SKILL.md", "docs/a.md"], rows=rows, refs=refs), tmp_path)
+    assert result.coverage.complete is False
+
+
+def test_degraded_analyzer_is_explained_only_when_counts_and_rows_match(tmp_path):
+    _write(tmp_path, "SKILL.md", "See docs/.\n")
+    _write(tmp_path, "docs/a.md", "a\n")
+    message = "Analyzer semantic_x status: degraded."
+    analyzer = {"analyzer_id": "semantic_x", "status": "degraded", "partial": 1, "failed": 0,
+                "skipped": 0, "unaccounted": 0, "message": message}
+    linked = _row("referenced_uninspected", "SKILL.md", 1, analyzers=["semantic_x"])
+    refs = [_ref("SKILL.md", 1, "docs")]
+    report = _folder_report(["SKILL.md", "docs/a.md"], rows=[linked], refs=refs, analyzers=[analyzer],
+                            limitations=[message], partially=1)
+    assert _check(report, tmp_path).coverage.complete is True
+
+
+def test_degraded_analyzer_without_a_linked_row_is_pulled(tmp_path):
+    analyzer = {"analyzer_id": "semantic_x", "status": "degraded", "partial": 1, "failed": 0,
+                "skipped": 0, "unaccounted": 0}
+    report = _folder_report(["SKILL.md"], analyzers=[analyzer], partially=1)
+    assert _check(report, tmp_path).coverage.complete is False
+
+
+def test_degraded_analyzer_whose_partial_count_does_not_match_is_pulled(tmp_path):
+    _write(tmp_path, "SKILL.md", "x\n")
+    analyzer = {"analyzer_id": "semantic_x", "status": "degraded", "partial": 2, "failed": 0,
+                "skipped": 0, "unaccounted": 0}
+    linked = _row("referenced_uninspected", "SKILL.md", 1, analyzers=["semantic_x"])
+    report = _folder_report(["SKILL.md"], rows=[linked], analyzers=[analyzer], partially=2)
+    assert _check(report, tmp_path).coverage.complete is False
+
+
+def test_degraded_analyzer_with_a_failed_or_skipped_unit_is_pulled(tmp_path):
+    for field in ("failed", "skipped", "unaccounted"):
+        analyzer = {"analyzer_id": "semantic_x", "status": "degraded", "partial": 1, "failed": 0,
+                    "skipped": 0, "unaccounted": 0}
+        analyzer[field] = 1
+        linked = _row("referenced_uninspected", "SKILL.md", 1, analyzers=["semantic_x"])
+        report = _folder_report(["SKILL.md"], rows=[linked], analyzers=[analyzer], partially=1)
+        assert _check(report, tmp_path).coverage.complete is False, field
+
+
+def test_every_reason_code_pulls_including_xsd_and_md_files(tmp_path):
+    for reason in ("static_parse_limit", "obfuscated_instruction_text", "size_limit", "runtime_limit",
+                   "some_new_reason"):
+        for path in ("schema.xsd", "NOTES.md", "SKILL.md"):
+            report = _folder_report([path], rows=[_row(reason, path, 3)])
+            assert _check(report, tmp_path).coverage.complete is False, (reason, path)
+
+
+def test_partial_count_with_no_row_is_pulled(tmp_path):
+    report = _folder_report(["SKILL.md"], partially=1)
+    assert _check(report, tmp_path).coverage.complete is False
+
+
+def test_entirely_uninspected_files_pull_the_label(tmp_path):
+    assert _check(_folder_report(["SKILL.md"], entirely=1), tmp_path).coverage.complete is False
+
+
+def test_is_complete_flag_is_recomputed_not_trusted(tmp_path):
+    _write(tmp_path, "SKILL.md", "x\n")
+    report = _folder_report(["SKILL.md"])
+    report["analysis_completeness"]["is_complete"] = False
+    assert _check(report, tmp_path).coverage.complete is True
+    dirty = _folder_report(["SKILL.md"], limitations=["something was skipped"])
+    dirty["analysis_completeness"]["is_complete"] = True
+    assert _check(dirty, tmp_path).coverage.complete is False

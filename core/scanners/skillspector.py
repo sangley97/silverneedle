@@ -13,11 +13,12 @@ The tool's own recommendation field is not carried into ScanResult, so its
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 import json
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,7 @@ from core.scanners.base import (
     Scanner,
     run_command,
 )
+from core.scanners.install_check import media_exempt, resolves_in_folder, run_paths_in
 
 BIN_ENV = "SILVERNEEDLE_SKILLSPECTOR_BIN"
 DEFAULT_BIN = "skillspector"
@@ -101,6 +103,7 @@ class SkillSpectorScanner(Scanner):
             duration_seconds=out.duration_seconds,
             version=version,
             command=args,
+            folder=target,
         )
 
 
@@ -111,11 +114,17 @@ def parse_report(
     duration_seconds: float,
     version: str | None,
     command: list[str],
+    folder: Path | None = None,
 ) -> ScanResult:
-    """Turn a SkillSpector JSON report into a ScanResult. Pure function, no I/O."""
+    """Turn a SkillSpector JSON report into a ScanResult.
+
+    folder is the scanned folder. It is read only to check references the report marks as
+    uninspected or missing; without it those references cannot be checked and make the scan
+    incomplete. Otherwise this is a pure function.
+    """
     findings = [_finding_from_issue(issue) for issue in report.get("issues", [])]
     components = [c.get("path", "") for c in report.get("components", [])]
-    coverage = _coverage_from_report(report, components)
+    coverage = _coverage_from_report(report, components, folder)
     execution_ok = report.get("execution_successful", True) is not False
     status = STATUS_OK if execution_ok else STATUS_ERROR
     error = None if execution_ok else "report says execution was not successful"
@@ -189,8 +198,22 @@ def _confidence(value: Any) -> float | None:
     return float(value) if 0.0 <= float(value) <= 1.0 else None
 
 
-def _coverage_from_report(report: dict[str, Any], components: list[str]) -> Coverage:
-    gaps: list[Gap] = []
+@dataclass(frozen=True)
+class _Item:
+    """One gap before it is merged: a file, the reason text, a line (or None), and whether it blocks."""
+
+    item: str
+    text: str
+    line: int | None
+    blocking: bool
+
+
+def _coverage_from_report(report: dict[str, Any], components: list[str], folder: Path | None = None) -> Coverage:
+    """Recompute completeness from the rows, the analyzers, the file counts and the limitations.
+
+    SkillSpector's own is_complete merges several reasons, so it is not used. A scan is complete
+    only when nothing below blocks it. Gaps are merged to one line per file and reason.
+    """
     completeness = report.get("analysis_completeness")
     if not isinstance(completeness, dict):
         return Coverage(
@@ -198,33 +221,236 @@ def _coverage_from_report(report: dict[str, Any], components: list[str]) -> Cove
             gaps=[Gap("report", "missing analysis_completeness; coverage unknown")],
             complete=False,
         )
+    checker = _ReferenceChecker(folder, components, completeness.get("references") or [])
+    raw_rows = completeness.get("ledger_exceptions") or []
+    rows = [row for row in raw_rows if isinstance(row, Mapping)]
+    items: list[_Item] = []
+    if len(rows) != len(raw_rows):
+        items.append(_Item("(unknown file)", "ledger row not readable", None, True))
 
-    # is_complete is the scanner's own flag. A status of "complete_with_caveats" is still
-    # complete; the caveats are listed below as gaps. Analyzer failures override the flag.
-    complete = completeness.get("is_complete") is True
-
-    for item in completeness.get("ledger_exceptions", []) or []:
-        path = item.get("path") or "(unknown file)"
-        reason = item.get("message") or item.get("reason_code") or "not fully inspected"
-        gaps.append(Gap(path, str(reason)))
-
+    explained_messages: set[str] = set()
     off: list[str] = []
-    for analyzer in completeness.get("analyzer_statuses", []) or []:
+    for analyzer in completeness.get("analyzer_statuses") or []:
+        if not isinstance(analyzer, Mapping):
+            continue
         state = str(analyzer.get("status", ""))
         name = str(analyzer.get("analyzer_id", "analyzer"))
-        if state in _INCOMPLETE_ANALYZER_STATES:
-            complete = False
-            gaps.append(Gap(f"analyzer {name}", f"status {state}"))
-        elif state in _EXPECTED_OFF_STATES:
+        if state in _EXPECTED_OFF_STATES:
             off.append(name)
+        elif state == "degraded" and _degraded_explained(analyzer, rows):
+            explained_messages.add(_status_message(analyzer))
+        elif state in _INCOMPLETE_ANALYZER_STATES:
+            items.append(_Item(f"analyzer {name}", f"status {state}", None, True))
     if off:
         # One sentence for all of them: the analyzers are off by configuration, not failures.
-        gaps.append(Gap("các phân tích bằng LLM", f"đang tắt nên không chạy: {', '.join(off)}"))
+        items.append(_Item("các phân tích bằng LLM", f"đang tắt nên không chạy: {', '.join(off)}", None, False))
 
-    for limitation in completeness.get("limitations", []) or []:
-        gaps.append(Gap("scan", str(limitation)))
+    for limitation in completeness.get("limitations") or []:
+        if str(limitation) not in explained_messages:
+            items.append(_Item("scan", str(limitation), None, True))
 
+    for row in rows:
+        items.extend(_row_items(row, checker))
+
+    items.extend(_count_items(completeness, rows))
+
+    gaps = _merge(items + checker.items)
+    complete = not any(item.blocking for item in items + checker.items)
+    # The scanner's own list of components is kept for the report; a folder can hold more.
     return Coverage(scanned=components, gaps=gaps, complete=complete)
+
+
+def _degraded_explained(analyzer: Mapping[str, Any], rows: list[Mapping[str, Any]]) -> bool:
+    """A degraded analyzer is explained when nothing failed, was skipped or is unaccounted, and every
+    partial unit has an exception row that names this analyzer. Each row is then judged on its own."""
+    if any(analyzer.get(name) != 0 for name in ("failed", "skipped", "unaccounted")):
+        return False
+    partial = analyzer.get("partial")
+    if type(partial) is not int or partial <= 0:
+        return False
+    analyzer_id = analyzer.get("analyzer_id")
+    linked = {
+        row.get("path")
+        for row in rows
+        if isinstance(row.get("analyzers"), list) and analyzer_id in row["analyzers"] and row.get("path")
+    }
+    return partial == len(linked)
+
+
+def _status_message(analyzer: Mapping[str, Any]) -> str:
+    return str(analyzer.get("message") or f"Analyzer {analyzer.get('analyzer_id')} status: degraded.")
+
+
+def _count_items(completeness: Mapping[str, Any], rows: list[Mapping[str, Any]]) -> list[_Item]:
+    items: list[_Item] = []
+    entirely = completeness.get("entirely_uninspected_files", 0)
+    partially = completeness.get("partially_inspected_files", 0)
+    if type(entirely) is not int or type(partially) is not int:
+        return [_Item("scan", "file counts are not numbers; coverage unknown", None, True)]
+    if entirely > 0:
+        items.append(_Item("scan", f"{entirely} file(s) not inspected at all", None, True))
+    named = {row.get("path") for row in rows if row.get("path")}
+    if partially > len(named):
+        items.append(_Item("scan", f"{partially - len(named)} partly inspected file(s) with no reason given", None, True))
+    return items
+
+
+def _row_items(row: Mapping[str, Any], checker: "_ReferenceChecker") -> list[_Item]:
+    reason = row.get("reason_code")
+    path = str(row.get("path") or "(unknown file)")
+    line = row.get("start_line") if type(row.get("start_line")) is int else None
+    if reason == "referenced_uninspected":
+        return checker.referenced(path, line, uninspected=True)
+    if reason == "reference_missing":
+        return checker.missing(path, line)
+    message = row.get("message")
+    text = f"lý do {reason or 'không rõ'}" + (f": {message}" if message else "")
+    return [_Item(path, text, line, True)]
+
+
+class _ReferenceChecker:
+    """Checks references that SkillSpector reports, against the folder that was scanned."""
+
+    def __init__(self, folder: Path | None, components: list[str], references: Any) -> None:
+        self.root = folder.resolve() if folder is not None else None
+        self.components = set(components)
+        self.references = [r for r in references if isinstance(r, Mapping)] if isinstance(references, list) else []
+        self.items: list[_Item] = []
+
+    def referenced(self, source: str, line: int | None, uninspected: bool) -> list[_Item]:
+        entry = next(
+            (r for r in self.references if r.get("source_path") == source and r.get("line") == line),
+            None,
+        )
+        target = entry.get("target_path") if entry else None
+        if not isinstance(target, str) or not target:
+            return [_Item(source, "không rõ file được nhắc tới chưa đọc hết", line, True)]
+        return self.target(source, target, line, uninspected)
+
+    def missing(self, source: str, line: int | None) -> list[_Item]:
+        """A reference SkillSpector could not resolve: a command on that line is blocking, anything else is not."""
+        if self.root is None:
+            return [_Item(source, "tham chiếu không có file; không kiểm tra được", line, True)]
+        text_line = _line_of(self.root, source, line)
+        paths = run_paths_in(text_line)
+        if not paths:
+            return [_Item(source, "nhắc tới file không có trong skill; không quét", line, False)]
+        return [
+            _Item(source, f"chạy {path} nhưng file không có trong skill", line, True)
+            for path in paths
+            if not resolves_in_folder(self.root, source, path)
+        ]
+
+    def target(self, source: str, target: str, line: int | None, uninspected: bool) -> list[_Item]:
+        if self.root is None:
+            return [_Item(source, f"Chưa đọc hết {target}", line, True)]
+        relative = target.replace("\\", "/")
+        if _escapes(self.root, source, relative):
+            return [_Item(source, f"nhắc tới {target} nằm ngoài skill", line, True)]
+        found = _locate(self.root, source, relative)
+        if found is None:
+            if target in run_paths_in(_line_of(self.root, source, line)):
+                return [_Item(source, f"chạy {target} nhưng file không có trong skill", line, True)]
+            return [_Item(source, f"nhắc tới {target} nhưng file không có trong skill; không quét", line, False)]
+        if found.is_file():
+            return [_Item(source, f"Chưa đọc hết {target}", line, True)] if uninspected else []
+        if found.is_dir() and self._folder_inspected(found):
+            return []
+        return [_Item(source, f"Chưa đọc hết {target}", line, True)]
+
+    def _folder_inspected(self, folder: Path) -> bool:
+        """Every file under folder is read by SkillSpector or exempt as media, and there is no link."""
+        for dirpath, dirnames, filenames in os.walk(folder, followlinks=False):
+            for name in dirnames + filenames:
+                path = Path(dirpath) / name
+                if path.is_symlink():
+                    return False
+            for name in filenames:
+                path = Path(dirpath) / name
+                rel = path.relative_to(self.root).as_posix()
+                if rel not in self.components and not media_exempt(path):
+                    return False
+        return True
+
+
+def _escapes(root: Path, source: str, relative: str) -> bool:
+    """True when the reference, read from source's folder, points outside the scanned folder."""
+    resolved = (root / Path(source).parent / relative).resolve()
+    return not resolved.is_relative_to(root)
+
+
+def _locate(root: Path, source: str, relative: str) -> Path | None:
+    """The first existing file or folder named by relative, searched from source's folder up to root.
+
+    A link on the way is not followed: the reference then counts as not found.
+    """
+    folder = Path(source).parent
+    while True:
+        candidate = root / folder / relative
+        if _has_link_below(root, candidate):
+            return None
+        try:
+            resolved = candidate.resolve(strict=True)
+        except (OSError, ValueError):
+            resolved = None
+        if resolved is not None and resolved.is_relative_to(root):
+            return resolved
+        if folder == Path("."):
+            return None
+        folder = folder.parent
+
+
+def _has_link_below(root: Path, candidate: Path) -> bool:
+    current = candidate
+    while current != root and root in current.parents:
+        if current.is_symlink():
+            return True
+        current = current.parent
+    return False
+
+
+def _line_of(root: Path, source: str, line: int | None) -> str:
+    if line is None:
+        return ""
+    try:
+        lines = (root / source).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return ""
+    return lines[line - 1] if 0 < line <= len(lines) else ""
+
+
+def _merge(items: list[_Item]) -> list[Gap]:
+    """One Gap per file and reason. Line numbers of the same reason are joined as ranges."""
+    order: list[tuple[str, str, bool]] = []
+    lines: dict[tuple[str, str, bool], set[int]] = {}
+    for item in items:
+        key = (item.item, item.text, item.blocking)
+        if key not in lines:
+            order.append(key)
+            lines[key] = set()
+        if item.line is not None:
+            lines[key].add(item.line)
+    gaps: list[Gap] = []
+    for key in order:
+        name, text, _blocking = key
+        numbers = lines[key]
+        reason = f"{text} dòng {_ranges(numbers)}" if numbers else text
+        gaps.append(Gap(name, reason))
+    return gaps
+
+
+def _ranges(numbers: set[int]) -> str:
+    ordered = sorted(numbers)
+    parts: list[str] = []
+    start = previous = ordered[0]
+    for value in ordered[1:] + [None]:
+        if value is not None and value == previous + 1:
+            previous = value
+            continue
+        parts.append(str(start) if start == previous else f"{start}-{previous}")
+        if value is not None:
+            start = previous = value
+    return ", ".join(parts)
 
 
 def _error(args: list[str], version: str | None, out: Any, message: str) -> ScanResult:

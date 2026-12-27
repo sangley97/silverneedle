@@ -74,7 +74,7 @@ from core.scanners.base import (
     Scanner,
 )
 
-RULES_VERSION = "rules-7"
+RULES_VERSION = "rules-8"
 MAX_BYTES = 2 * 1024 * 1024
 MAX_COMMAND_CHARS = 4096
 LIFECYCLE_KEYS = ("preinstall", "install", "postinstall", "prepare")
@@ -425,18 +425,39 @@ def _read_media(path: Path, rel: str, media: _Media, gap) -> str | None:
     raw = path.read_bytes()
     if b"\x00" not in raw:
         return raw.decode("utf-8", errors="replace")
-    # A NUL can split a word (cur\x00l) or sit between two words. Each variant below keeps the
-    # line structure of the file; the last one is the readable runs only, as `strings` shows them.
-    variants = [
-        raw.replace(b"\x00", b" ").decode("utf-8", errors="replace"),
-        raw.replace(b"\x00", b"").decode("utf-8", errors="replace"),
-        b"\n".join(_READABLE_RUN.findall(raw)).decode("ascii"),
-    ]
-    for text in variants:
+    for text in _media_variants(raw):
         if _has_download_form(text):
             return text
     gap(rel, f"{media.name} file; not read as text", False)
     return None
+
+
+def _media_variants(raw: bytes) -> list[str]:
+    """Texts to check for a media file that has NUL bytes.
+
+    A NUL can split a word (cur\\x00l) or sit between two words. Each variant keeps the line
+    structure of the file; the last one is the readable runs only, as `strings` shows them.
+    """
+    return [
+        raw.replace(b"\x00", b" ").decode("utf-8", errors="replace"),
+        raw.replace(b"\x00", b"").decode("utf-8", errors="replace"),
+        b"\n".join(_READABLE_RUN.findall(raw)).decode("ascii"),
+    ]
+
+
+def media_exempt(path: Path) -> bool:
+    """True when path is a media file that install_check exempts (see the module docstring)."""
+    with path.open("rb") as handle:
+        head = handle.read(512)
+    media = _media_kind(head)
+    if media is None or path.suffix.lower() not in media.extensions:
+        return False
+    if path.stat().st_size > MAX_BYTES:
+        return False
+    raw = path.read_bytes()
+    if b"\x00" not in raw:
+        return False
+    return not any(_has_download_form(text) for text in _media_variants(raw))
 
 
 def _has_download_form(text: str) -> bool:
@@ -452,7 +473,7 @@ def _has_download_form(text: str) -> bool:
     return False
 
 
-def _resolves_in_folder(root: Path, source_rel: str, path: str) -> bool:
+def resolves_in_folder(root: Path, source_rel: str, path: str) -> bool:
     """True when path names an existing file inside the scanned folder, found from the referencing file.
 
     The search starts in the folder of the file that holds the reference and goes up, one folder
@@ -472,6 +493,11 @@ def _resolves_in_folder(root: Path, source_rel: str, path: str) -> bool:
         folder = folder.parent
 
 
+def run_paths_in(text: str) -> list[str]:
+    """Paths that a command in text runs, with slashes normalised, in order of appearance."""
+    return [m.group(1).replace("\\", "/") for m in _RUN_PATH.finditer(text)]
+
+
 def _reference_gaps(root: Path, rel: str, text: str) -> list[tuple[str, str, bool]]:
     """Gaps for file references in one text file: (item, reason, blocking), one per missing path.
 
@@ -488,7 +514,7 @@ def _reference_gaps(root: Path, rel: str, text: str) -> list[tuple[str, str, boo
         if match.group(0).startswith(".") and _MODULE_KEYWORD.search(_line_before(text, match.start())):
             continue
         run_paths.add(path)
-        if not _resolves_in_folder(root, rel, path):
+        if not resolves_in_folder(root, rel, path):
             gaps.append((rel, f"chạy {path} nhưng file không có trong skill", True))
     seen: set[str] = set()
     for match in _DOC_REF.finditer(text):
@@ -496,7 +522,7 @@ def _reference_gaps(root: Path, rel: str, text: str) -> list[tuple[str, str, boo
         if path in run_paths or path in seen:
             continue
         seen.add(path)
-        if not _resolves_in_folder(root, rel, path):
+        if not resolves_in_folder(root, rel, path):
             gaps.append((rel, f"nhắc tới {path} nhưng file không có trong skill; không quét", False))
     return gaps
 
