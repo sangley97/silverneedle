@@ -1,0 +1,8 @@
+{"event": "route.decided", "route": "split", "locations": 2, "workers": 2, "cap": 3, "not_investigated": 0}
+{"event": "worker.started", "worker": 1, "warning": "[HIGH] credential_access at scripts/sync.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose."}
+{"event": "worker.started", "worker": 2, "warning": "[MEDIUM] other at SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."}
+{"event": "worker.finished", "worker": 1, "warning": "[HIGH] credential_access at scripts/sync.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose.", "status": "completed", "stop_reason": "completed", "turns": 2, "input_tokens": 2752, "output_tokens": 383, "seconds": 5.98, "agent_findings": 2}
+{"event": "worker.finished", "worker": 2, "warning": "[MEDIUM] other at SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.", "status": "completed", "stop_reason": "completed", "turns": 2, "input_tokens": 2614, "output_tokens": 743, "seconds": 7.5, "agent_findings": 2}
+{"event": "dispatch.merged", "findings": 5, "applied": 4, "dropped": 0, "incomplete": 0, "not_investigated": 0, "skipped": 0}
+{"event": "budget.final", "max_turns": null, "max_tokens": null, "max_usd": null, "turns": 4, "tokens": 6492, "usd": 0.000913, "budget_status": "completed"}
+{"event": "review.round", "round": 0, "passed": true, "failed": {}}

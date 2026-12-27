@@ -1,0 +1,8 @@
+{"event": "route.decided", "route": "split", "locations": 2, "workers": 2, "cap": 3, "not_investigated": 0}
+{"event": "worker.started", "worker": 1, "warning": "[CRITICAL] other at scripts/run.py:4: External input (network, user) flows to a code execution sink. This enables remote code execution or command injection."}
+{"event": "worker.started", "worker": 2, "warning": "[MEDIUM] other at SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."}
+{"event": "worker.finished", "worker": 1, "warning": "[CRITICAL] other at scripts/run.py:4: External input (network, user) flows to a code execution sink. This enables remote code execution or command injection.", "status": "completed", "stop_reason": "completed", "turns": 2, "input_tokens": 2594, "output_tokens": 288, "seconds": 5.5, "agent_findings": 1}
+{"event": "worker.finished", "worker": 2, "warning": "[MEDIUM] other at SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.", "status": "completed", "stop_reason": "completed", "turns": 3, "input_tokens": 4083, "output_tokens": 545, "seconds": 8.52, "agent_findings": 3}
+{"event": "dispatch.merged", "findings": 5, "applied": 4, "dropped": 0, "incomplete": 0, "not_investigated": 0, "skipped": 0}
+{"event": "budget.final", "max_turns": null, "max_tokens": null, "max_usd": null, "turns": 5, "tokens": 7510, "usd": 0.001088, "budget_status": "completed"}
+{"event": "review.round", "round": 0, "passed": true, "failed": {}}

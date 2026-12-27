@@ -137,11 +137,15 @@ class ModelCaller(Protocol):
 
 
 class ModelGaveUp(Exception):
-    pass
+    def __init__(self, message: str, retries: int = 0) -> None:
+        super().__init__(message)
+        self.retries = retries  # retries spent before giving up; the trace reports them
 
 
 class TimeUp(Exception):
-    pass
+    def __init__(self, retries: int = 0) -> None:
+        super().__init__("time limit")
+        self.retries = retries
 
 
 @dataclass
@@ -283,9 +287,11 @@ def investigate(
                               notes=notes, keep_full=keep_full)
         try:
             reply, used_retries = call_with_retry(model, prompt, agent.text, limits, clock, started, sleep, rng)
-        except TimeUp:
+        except TimeUp as exc:
+            retries += exc.retries
             return finish(StopReason.TIME_LIMIT, f"time limit of {limits.max_seconds:.0f} s reached during a model call")
         except ModelGaveUp as exc:
+            retries += exc.retries
             return finish(StopReason.MODEL_FAILED, str(exc))
         retries += used_retries
         models_seen.extend(reply.models_used)
@@ -634,14 +640,14 @@ def call_with_retry(
     for attempt in range(limits.max_model_retries + 1):
         remaining = limits.max_seconds - (clock() - started)
         if remaining <= 0:
-            raise TimeUp()
+            raise TimeUp(retries)
         timeout = min(limits.per_call_timeout, remaining)
         try:
             return model.ask(prompt, system, timeout), retries
         except ModelError as exc:
             last = exc
             if clock() - started >= limits.max_seconds:
-                raise TimeUp() from exc
+                raise TimeUp(retries) from exc
             if not exc.transient:
                 break
             if attempt >= limits.max_model_retries:
@@ -649,10 +655,10 @@ def call_with_retry(
             factor = 1 + limits.backoff_jitter * (2 * rng.random() - 1)
             delay = limits.backoff_base * (2 ** attempt) * factor
             if clock() - started + delay >= limits.max_seconds:
-                raise TimeUp() from exc
+                raise TimeUp(retries) from exc
             retries += 1
             sleep(delay)
-    raise ModelGaveUp(str(last) if last else "model call failed")
+    raise ModelGaveUp(str(last) if last else "model call failed", retries)
 
 
 def _write_trace(path: Path, result: Investigation, provenance: dict[str, Any], agent: dict[str, Any]) -> None:

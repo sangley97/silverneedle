@@ -388,3 +388,15 @@ def test_report_names_each_warning_that_no_worker_looked_at_and_why():
     reasons = [row["reason"] for row in report["not_investigated"]]
     assert reasons == ["over the cap of 3 workers"] + ["turn budget of 0 spent"] * 3
     assert all(w["status"] is None and w["skipped"] for w in report["workers"])
+
+
+def test_a_model_that_gives_up_after_retries_reports_the_retries_in_the_result_and_trace(target, tmp_path):
+    errors = [ModelError("reset", transient=True) for _ in range(10)]
+    trace = tmp_path / "trace.jsonl"
+    model = ScriptedModel(errors)
+    result = investigate(WARNING, target, model, Limits(), mode=Mode.EXECUTE, sleep=lambda s: None,
+                         clock=Clock(), rng=random.Random(0), trace_path=trace)
+    assert result.stop_reason is StopReason.MODEL_FAILED
+    assert result.retries == Limits().max_model_retries == 3
+    row = json.loads(trace.read_text(encoding="utf-8").splitlines()[-1])
+    assert row["retries"] == 3

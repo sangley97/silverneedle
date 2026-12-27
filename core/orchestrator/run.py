@@ -24,7 +24,8 @@ from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli
 from core.harness.loop import Limits, Mode, Warning, investigate
 from core.harness.tools import ReadOnlyTools
 from core.orchestrator.dispatch import MAX_WORKERS, Outcome, check
-from core.orchestrator.faults import FaultModel, FaultScanner, FaultTools
+from core.orchestrator.aggregate import aggregate
+from core.orchestrator.faults import FaultDraft, FaultModel, FaultScanner, FaultTools
 from core.scanners.base import ScanResult
 from core.verdict import decide
 from core.workflow.check import default_scanners
@@ -48,6 +49,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="deliberate: each worker's first N tool calls fail with a transient read error")
     parser.add_argument("--inject-scanner-fault", choices=["none", "timeout", "error"], default="none",
                         help="deliberate: the SkillSpector step returns this status")
+    parser.add_argument("--aggregate", action="store_true",
+                        help="write a summary of the workers' results, graded in code and revised at most 3 times")
+    parser.add_argument("--inject-draft-fault", action="store_true",
+                        help="deliberate: the first summary draft names a line that is not a finding")
     args = parser.parse_args(argv)
 
     try:
@@ -92,12 +97,21 @@ def main(argv: list[str] | None = None) -> int:
     try:
         outcome = check(results, run_worker, _file_exists(tools), log=log, budget=budget)
         log({"event": "budget.final", **budget.snapshot(), "budget_status": outcome.status})
+        aggregated = None
+        if args.aggregate:
+            draft_model = ClaudeCli(model=args.model)
+            if args.inject_draft_fault:
+                draft_model = FaultDraft(draft_model, log)
+            aggregated = aggregate(outcome, draft_model, budget=budget, log=log)
     finally:
         if log_file is not None:
             log_file.close()
 
     after = decide(outcome.results, incomplete=outcome.merged.incomplete)
-    print(json.dumps(_report(outcome, before.label.name, after.label.name, len(all_findings), budget),
+    report = _report(outcome, before.label.name, after.label.name, len(all_findings), budget)
+    if aggregated is not None:
+        report["aggregate"] = _aggregate_block(aggregated)
+    print(json.dumps(report,
                      ensure_ascii=False, indent=2))
     return 0
 
@@ -137,6 +151,15 @@ def _report(outcome: Outcome, before: str, after: str, findings_total: int, budg
         "applied": outcome.merged.applied,
         "dropped": outcome.merged.dropped,
         "incomplete": outcome.merged.incomplete,
+    }
+
+
+def _aggregate_block(agg: Any) -> dict[str, Any]:
+    return {
+        "published_from": agg.published_from,
+        "rounds": agg.rounds,
+        "published": [{"file": c.file, "line": c.line, "severity": c.severity, "text": c.text}
+                      for c in agg.published],
     }
 
 
