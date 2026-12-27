@@ -7,7 +7,7 @@ Status: in development.
 ## Chạy trên Windows
 
 1. Cài Python 3.12, Node.js (LTS) và git; nếu thiếu, file sẽ báo rõ thiếu gì.
-2. Nhấp đúp `start-windows.cmd` ở thư mục gốc. Lần đầu sẽ tự tạo `.venv` và cài gói (mất vài phút).
-3. Trình duyệt mở tại http://127.0.0.1:5173. API chạy tại 127.0.0.1:8765.
-4. Đóng cửa sổ `start-windows.cmd` để tắt cả API lẫn giao diện.
-5. Cần SkillSpector để có kết quả đầy đủ; thiếu thì file sẽ hướng dẫn cài.
+2. Nhấp đúp `start-windows.cmd` ở thư mục gốc. Lần đầu tự tạo `.venv`, cài gói, cài SkillSpector 2.14.0 vào `.skillspector` (mất vài phút).
+3. Trang mở sau khi API và giao diện đã trả lời. Cổng được chọn tự động (API từ 8765, giao diện từ 5173); cửa sổ ghi cổng đã dùng.
+4. Đóng cửa sổ `start-windows.cmd` để tắt API và giao diện do nó bật. Nếu SilverNeedle đã chạy sẵn, file chỉ mở trang đó.
+5. Cài SkillSpector lỗi thì file vẫn chạy, nhưng kết quả báo "Chưa đủ thông tin" cho đến khi cài được.

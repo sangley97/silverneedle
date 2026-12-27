@@ -17,6 +17,9 @@ npm-debug.log*
 .env.*
 !.env.example
 
+# Local tools installed by start-windows.cmd (SkillSpector)
+.skillspector/
+
 # Local run data (events DB, per-run files)
 runs/
 

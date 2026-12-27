@@ -178,6 +178,11 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
             start(store, RunRef(run_id=run_id, trace_id=trace_id, source_url=body.source_url, kind=body.kind))
         return {"run_id": run_id, "trace_id": trace_id, "last_seq": seq}
 
+    @app.get("/api/health")
+    async def health() -> dict[str, str]:
+        # The launcher uses this to tell a SilverNeedle API from another program on the same port.
+        return {"app": "silverneedle", "version": app.version}
+
     @app.get("/api/runs/{run_id}")
     async def get_run(run_id: str, store: EventStore = Depends(get_store)) -> dict[str, Any]:
         events = await run_in_threadpool(store.run_events, run_id)

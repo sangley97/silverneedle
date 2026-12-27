@@ -337,3 +337,16 @@ def test_oversized_or_malformed_cursors_are_400(client, query, headers):
     rid = _new_run(client)["run_id"]
     r = client.get(f"/api/runs/{rid}/events?{query}", headers=headers)
     assert r.status_code in (400, 422)
+
+
+def test_health_identifies_silverneedle(tmp_path):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from apps.api.main import create_app
+
+    from core.events import EventStore
+
+    client = TestClient(create_app(store=EventStore(tmp_path / "h.sqlite3"), start=None))
+    body = client.get("/api/health").json()
+    assert body["app"] == "silverneedle"

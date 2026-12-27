@@ -11,6 +11,11 @@ export function checkUrl(raw: string): string | null {
   if (!REPO.test(url) && !tree) {
     return "Chỉ nhận link repo GitHub dạng https://github.com/tên/repo, hoặc thư mục dạng .../tree/nhánh/thư-mục.";
   }
+  const [owner, repo] = tree ? [tree[1], tree[2]] : url.replace(/^https:\/\/github\.com\//, "").replace(/\/$/, "").split("/");
+  const name = repo.replace(/\.git$/, "");
+  if (owner === "." || owner === ".." || name === "" || name === "." || name === "..") {
+    return "Tên chủ hoặc repo trong link không hợp lệ.";
+  }
   if (tree) {
     const [, , , ref, subdir] = tree;
     if (ref.startsWith("-")) return "Tên nhánh trong link không hợp lệ.";

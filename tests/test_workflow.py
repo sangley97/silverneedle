@@ -488,3 +488,25 @@ def test_agent_that_cannot_run_keeps_a_warning_at_least_insufficient(store, tmp_
 def _low_finding():
     return Finding(scanner="skillspector", rule_id="LOW1", severity="LOW", kind=KIND_OTHER,
                    message="ghi chú nhỏ", file="SKILL.md", line=1)
+
+
+def test_dot_git_suffix_is_part_of_the_syntax_not_the_name():
+    link = parse_github_url("https://github.com/anthropics/skills.git")
+    assert (link.owner, link.repo) == ("anthropics", "skills")
+    assert link.clone_url() == "https://github.com/anthropics/skills.git"
+    tree = parse_github_url("https://github.com/anthropics/skills.git/tree/main/skills/a")
+    assert tree.clone_url() == "https://github.com/anthropics/skills.git"
+
+
+@pytest.mark.parametrize("bad", [
+    "https://github.com/./skills",
+    "https://github.com/../skills",
+    "https://github.com/anthropics/.",
+    "https://github.com/anthropics/..",
+    "https://github.com/anthropics/..git",
+    "https://github.com/../b/tree/main/x",
+    "https://github.com/anthropics/.git",
+])
+def test_dot_names_are_refused(bad):
+    with pytest.raises(ValueError):
+        parse_github_url(bad)

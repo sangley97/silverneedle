@@ -1,58 +1,98 @@
 @echo off
 rem SilverNeedle: start the local API and the web page on Windows (cmd, not PowerShell).
-rem Double-click this file. The first run creates .venv and installs packages; later runs only start.
-rem Both servers run in this window. Closing the window stops both.
+rem Double-click this file. The first run creates .venv, installs packages and SkillSpector;
+rem later runs only start. Both servers run in this window; closing the window stops both.
+rem If SilverNeedle already runs, this only opens its page.
 chcp 65001 >nul
-setlocal
+setlocal EnableExtensions
 cd /d "%~dp0"
+set "PY=.venv\Scripts\python.exe"
 
-rem --- 1. Tools that must be on PATH -------------------------------------------------------
+rem --- 1. Tools that must be on PATH ---------------------------------------------------------
 set "MISSING="
 where python >nul 2>&1 || set "MISSING=%MISSING% python"
 where node >nul 2>&1 || set "MISSING=%MISSING% node"
 where npm >nul 2>&1 || set "MISSING=%MISSING% npm"
 where git >nul 2>&1 || set "MISSING=%MISSING% git"
 if defined MISSING goto missing_tools
-
 python -c "import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)" >nul 2>&1
 if errorlevel 1 (
   echo Thieu Python 3.12 tro len. Tai tai https://www.python.org/downloads/ , tick "Add python.exe to PATH", roi chay lai file nay.
   goto end_fail
 )
 
-rem --- 2. SkillSpector (scanner). Without it the app still runs, but labels stay "Chua du thong tin".
-set "SKILLSPECTOR_MISSING="
-if not defined SILVERNEEDLE_SKILLSPECTOR_BIN (
-  where skillspector >nul 2>&1 || set "SKILLSPECTOR_MISSING=1"
-)
-if defined SKILLSPECTOR_MISSING (
-  echo Canh bao: chua thay SkillSpector. Cai bang: python -m venv %USERPROFILE%\silverneedle-skillspector  roi  %USERPROFILE%\silverneedle-skillspector\Scripts\pip install skillspector==2.14.0
-  echo Sau do dat bien moi truong SILVERNEEDLE_SKILLSPECTOR_BIN tro toi file skillspector.exe trong thu muc do.
-  echo Tiep tuc chay, nhung ket qua se bao "Chua du thong tin" cho den khi cai xong.
-)
-
-rem --- 3. Python environment in .venv (inside the repo, ignored by git) ----------------------
-if not exist ".venv\Scripts\python.exe" (
-  echo Lan dau: tao moi truong Python va cai goi...
+rem --- 2. Python environment. The marker file is written only after pip succeeded. ------------
+if not exist "%PY%" (
+  echo Lan dau: tao moi truong Python...
   python -m venv .venv || goto end_fail
-  ".venv\Scripts\python.exe" -m pip install -q -e ".[api]" || goto end_fail
+)
+if not exist ".venv\.sn-installed" (
+  echo Dang cai goi Python cho API...
+  "%PY%" -m pip install -q -e ".[api]" || goto end_fail
+  type nul > ".venv\.sn-installed"
 )
 
-rem --- 4. Web packages -----------------------------------------------------------------------
-if not exist "apps\web\node_modules" (
-  echo Lan dau: cai goi cho giao dien web...
+rem --- 3. Web packages. Same rule: marker only after npm ci succeeded. ------------------------
+if not exist "apps\web\node_modules\.sn-installed" (
+  echo Dang cai goi cho giao dien web...
   call npm --prefix apps\web ci || goto end_fail
+  type nul > "apps\web\node_modules\.sn-installed"
 )
 
-rem --- 5. Start both servers in this window; they stop when the window closes ----------------
-echo Dang chay API tai http://127.0.0.1:8765 va giao dien tai http://127.0.0.1:5173
-start "" /b ".venv\Scripts\python.exe" -m apps.api.main
-start "" /b cmd /c "npm --prefix apps\web run dev"
-timeout /t 4 /nobreak >nul
-start "" "http://127.0.0.1:5173"
-echo Dong cua so nay la tat ca hai (API va giao dien).
+rem --- 4. SkillSpector: use the given one, else install 2.14.0 into .skillspector ------------
+call :skillspector
+
+rem --- 5. Ports: reuse a running SilverNeedle, skip ports used by other programs ---------------
+for /f "usebackq tokens=1,* delims==" %%A in (`"%PY%" scripts\launcher.py pick`) do set "%%A=%%B"
+if not defined API_PORT goto end_fail
+set "SILVERNEEDLE_PORT=%API_PORT%"
+
+if "%API_RUNNING%"=="1" (
+  echo API SilverNeedle da chay tai http://127.0.0.1:%API_PORT%, dung lai
+  goto skip_api
+)
+echo Dang chay API tai http://127.0.0.1:%API_PORT%
+start "" /b "%PY%" -m apps.api.main
+:skip_api
+
+if "%WEB_RUNNING%"=="1" (
+  echo Giao dien SilverNeedle da chay tai http://127.0.0.1:%WEB_PORT%, dung lai
+  goto skip_web
+)
+echo Dang chay giao dien tai http://127.0.0.1:%WEB_PORT%
+start "" /b cmd /c "npm --prefix apps\web run dev -- --port %WEB_PORT% --strictPort"
+:skip_web
+
+rem --- 6. Open the page only after both answer as SilverNeedle -------------------------------
+echo Dang doi hai dich vu san sang...
+"%PY%" scripts\launcher.py wait %API_PORT% %WEB_PORT% 90 || (
+  echo API hoac giao dien chua len sau 90 giay. Trinh duyet chua duoc mo. Xem thong bao phia tren.
+  goto end_fail
+)
+start "" "http://127.0.0.1:%WEB_PORT%"
+echo Dong cua so nay se tat cac dich vu do file nay bat (API va giao dien).
 pause >nul
 goto end_ok
+
+rem --- subroutines -----------------------------------------------------------------------------
+:skillspector
+if defined SILVERNEEDLE_SKILLSPECTOR_BIN goto :eof
+if exist ".skillspector\Scripts\skillspector.exe" if exist ".skillspector\.sn-installed" (
+  set "SILVERNEEDLE_SKILLSPECTOR_BIN=%CD%\.skillspector\Scripts\skillspector.exe"
+  goto :eof
+)
+echo Dang cai SkillSpector 2.14.0 vao .skillspector ^(chi lan dau^)...
+if not exist ".skillspector\Scripts\python.exe" python -m venv .skillspector
+if not exist ".skillspector\Scripts\python.exe" goto skillspector_failed
+".skillspector\Scripts\python.exe" -m pip install -q skillspector==2.14.0
+if errorlevel 1 goto skillspector_failed
+type nul > ".skillspector\.sn-installed"
+set "SILVERNEEDLE_SKILLSPECTOR_BIN=%CD%\.skillspector\Scripts\skillspector.exe"
+goto :eof
+:skillspector_failed
+echo Canh bao: cai SkillSpector loi. Tiep tuc chay, nhung ket qua se bao "Chua du thong tin" cho den khi cai duoc.
+echo Thu lai bang cach chay file nay lai, hoac dat SILVERNEEDLE_SKILLSPECTOR_BIN tro toi skillspector.exe.
+goto :eof
 
 :missing_tools
 echo Thieu:%MISSING%

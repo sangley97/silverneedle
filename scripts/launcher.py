@@ -1,0 +1,119 @@
+"""Ports and readiness for start-windows.cmd. Standard library only; it runs before any dependency is installed.
+
+  python scripts/launcher.py pick
+      Prints KEY=VALUE lines for the batch file:
+        API_PORT, API_RUNNING (1 if a SilverNeedle API already answers there), WEB_PORT, WEB_RUNNING.
+      A port held by another program is skipped, never stopped. Exit 1 if no port is free.
+  python scripts/launcher.py wait <api_port> <web_port> [seconds]
+      Exit 0 once both servers answer as SilverNeedle; exit 1 on timeout.
+"""
+
+from __future__ import annotations
+
+import json
+import socket
+import sys
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Iterable
+
+HOST = "127.0.0.1"
+API_PORTS = range(8765, 8775)
+WEB_PORTS = range(5173, 5183)
+WEB_TITLE = b"<title>SilverNeedle</title>"
+PROBE_TIMEOUT = 1.0
+
+
+class LaunchError(Exception):
+    """No port can be used. The message is shown to the user as is."""
+
+
+def _get(port: int, path: str) -> tuple[int, bytes] | None:
+    url = f"http://{HOST}:{port}{path}"
+    try:
+        with urllib.request.urlopen(url, timeout=PROBE_TIMEOUT) as resp:
+            return resp.status, resp.read(65536)
+    except urllib.error.HTTPError as exc:
+        return exc.code, b""
+    except (OSError, ValueError):
+        return None
+
+
+def is_api(port: int) -> bool:
+    reply = _get(port, "/api/health")
+    if reply is None or reply[0] != 200:
+        return False
+    try:
+        return json.loads(reply[1]).get("app") == "silverneedle"
+    except (ValueError, AttributeError):
+        return False
+
+
+def is_web(port: int) -> bool:
+    reply = _get(port, "/")
+    return reply is not None and reply[0] == 200 and WEB_TITLE in reply[1]
+
+
+def port_free(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        try:
+            sock.bind((HOST, port))
+        except OSError:
+            return False
+    return True
+
+
+def choose(ports: Iterable[int], answers_as_ours: Callable[[int], bool], what: str) -> tuple[int, bool]:
+    """A port where our server already runs (reuse it), else the first free port. Other programs are skipped."""
+    ports = list(ports)
+    for port in ports:
+        if answers_as_ours(port):
+            return port, True
+    for port in ports:
+        if port_free(port):
+            return port, False
+    raise LaunchError(f"không còn cổng trống cho {what} trong khoảng {ports[0]}-{ports[-1]}. "
+                      "Đóng chương trình đang dùng các cổng đó rồi chạy lại.")
+
+
+def pick(api_ports: Iterable[int] = API_PORTS, web_ports: Iterable[int] = WEB_PORTS) -> dict[str, str]:
+    api_port, api_running = choose(api_ports, is_api, "API")
+    web_port, web_running = choose(web_ports, is_web, "giao diện")
+    return {
+        "API_PORT": str(api_port),
+        "API_RUNNING": "1" if api_running else "0",
+        "WEB_PORT": str(web_port),
+        "WEB_RUNNING": "1" if web_running else "0",
+    }
+
+
+def wait(api_port: int, web_port: int, seconds: float = 60.0) -> bool:
+    deadline = time.monotonic() + seconds
+    while True:
+        if is_api(api_port) and is_web(web_port):
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.5)
+
+
+def main(argv: list[str]) -> int:
+    if argv[:1] == ["pick"]:
+        try:
+            values = pick()
+        except LaunchError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        for key, value in values.items():
+            print(f"{key}={value}")
+        return 0
+    if argv[:1] == ["wait"] and len(argv) in (3, 4):
+        seconds = float(argv[3]) if len(argv) == 4 else 60.0
+        return 0 if wait(int(argv[1]), int(argv[2]), seconds) else 1
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

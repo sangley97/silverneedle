@@ -23,4 +23,11 @@ describe("checkUrl", () => {
     expect(checkUrl("https://github.com/a/b/tree/main/a/..")).not.toBeNull();
     expect(checkUrl("https://github.com/a/b/tree/-x/y")).not.toBeNull();
   });
+  it("nhận link có đuôi .git, từ chối tên chủ hoặc repo là . hay ..", () => {
+    expect(checkUrl("https://github.com/anthropics/skills.git")).toBeNull();
+    expect(checkUrl("https://github.com/../skills")).not.toBeNull();
+    expect(checkUrl("https://github.com/anthropics/..")).not.toBeNull();
+    expect(checkUrl("https://github.com/./skills")).not.toBeNull();
+    expect(checkUrl("https://github.com/anthropics/.")).not.toBeNull();
+  });
 });

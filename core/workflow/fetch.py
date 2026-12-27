@@ -35,7 +35,7 @@ MAX_BYTES = 100 * 1024 * 1024
 LFS_POINTER_PREFIX = b"version https://git-lfs.github.com/spec/v1"
 LFS_POINTER_MAX_BYTES = 1024
 SEGMENT = r"[A-Za-z0-9_.-]+"
-_REPO_RE = re.compile(rf"^https://github\.com/({SEGMENT})/({SEGMENT})(?:\.git)?/?$")
+_REPO_RE = re.compile(rf"^https://github\.com/({SEGMENT})/({SEGMENT})/?$")
 _TREE_RE = re.compile(rf"^https://github\.com/({SEGMENT})/({SEGMENT})/tree/({SEGMENT})(?:/(.+?))?/?$")
 _SEGMENT_RE = re.compile(rf"^{SEGMENT}$")
 _COMMIT = re.compile(r"^[0-9a-f]{40}$")
@@ -64,16 +64,28 @@ class RepoLink:
         return f"https://github.com/{self.owner}/{self.repo}.git"
 
 
+def _name(owner: str, repo: str) -> tuple[str, str]:
+    """Owner and repo as GitHub names them. A trailing .git is part of the link syntax, not the name,
+    and "." or ".." are never names (they would point outside the GitHub namespace)."""
+    if repo.endswith(".git"):
+        repo = repo[: -len(".git")]
+    if owner in (".", "..") or repo in ("", ".", ".."):
+        raise ValueError("tên chủ hoặc repo không hợp lệ")
+    return owner, repo
+
+
 def parse_github_url(source_url: str) -> RepoLink:
     """The single rule for links. Raises ValueError with a Vietnamese message for anything else."""
     url = source_url.strip()
     match = _REPO_RE.match(url)
     if match:
-        return RepoLink(match.group(1), match.group(2), None, None)
+        owner, repo = _name(match.group(1), match.group(2))
+        return RepoLink(owner, repo, None, None)
     match = _TREE_RE.match(url)
     if match is None:
         raise ValueError("chỉ nhận link https://github.com/<chủ>/<repo> hoặc .../tree/<nhánh>/<thư mục>")
-    owner, repo, ref, subdir = match.group(1), match.group(2), match.group(3), match.group(4)
+    owner, repo = _name(match.group(1), match.group(2))
+    ref, subdir = match.group(3), match.group(4)
     if ref.startswith("-"):
         raise ValueError("tên nhánh không hợp lệ")
     if subdir is None:
