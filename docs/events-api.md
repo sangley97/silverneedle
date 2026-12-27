@@ -41,7 +41,7 @@ Quy tắc trạng thái, kiểm tra và ghi nằm trong cùng một giao dịch 
 | approval.requested | approval_id, action, reason |
 | approval.resolved | approval_id, action, reason, decision (approve, deny) |
 | checkpoint.saved | step, turn, path |
-| verdict.decided | label, scanned, not_scanned, errors |
+| verdict.decided | label (chuỗi), scanned, not_scanned, errors (mỗi cái là danh sách chuỗi, tối đa 200 dòng, mỗi dòng tối đa 200 ký tự) |
 
 Không ghi nội dung file, prompt đầy đủ hay bí mật. Chỉ ghi đường dẫn, số dòng, số đếm và tóm tắt tối đa 200 ký tự.
 

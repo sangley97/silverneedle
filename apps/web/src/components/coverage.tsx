@@ -1,6 +1,23 @@
 import { groupCounts, type FindingInfo, type ScannerInfo } from "@/state/run-reducer";
+import { formatLocation } from "@/lib/location";
 
-// Danh sách phủ luôn mở, không giấu sau nút bấm.
+function FindingList({ items }: { items: FindingInfo[] }) {
+  return (
+    <ul className="mt-1 space-y-1">
+      {items.map((f) => {
+        const where = formatLocation(f.file, f.line);
+        return (
+          <li key={f.seq} className="mono">
+            {f.ruleId} · {f.severity}
+            {where ? ` · ${where}` : ""}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// Danh sách phủ luôn mở, không giấu sau nút bấm. Ba phần: vì sao ra nhãn (block, review), chưa quét, lưu ý (note).
 export function Coverage({
   scanners,
   notScanned,
@@ -10,9 +27,20 @@ export function Coverage({
   notScanned: string[];
   findings: FindingInfo[];
 }) {
+  const reasons = findings.filter((f) => f.tier === "block" || f.tier === "review");
+  const notes = findings.filter((f) => f.tier === "note");
   const gaps = groupCounts([...notScanned, ...scanners.flatMap((s) => s.gaps)]);
   return (
     <div className="space-y-5 text-sm">
+      <section aria-labelledby="cov-reasons">
+        <h3 id="cov-reasons" className="font-bold">Vì sao ra nhãn này</h3>
+        {reasons.length === 0 ? (
+          <p className="text-[var(--muted)]">Không có phát hiện nào làm đổi nhãn.</p>
+        ) : (
+          <FindingList items={reasons} />
+        )}
+      </section>
+
       <section aria-labelledby="cov-scanned">
         <h3 id="cov-scanned" className="font-bold">Đã quét</h3>
         {scanners.length === 0 ? (
@@ -46,18 +74,8 @@ export function Coverage({
 
       <section aria-labelledby="cov-notes">
         <h3 id="cov-notes" className="font-bold">Lưu ý</h3>
-        <p className="text-xs text-[var(--muted)]">Các phát hiện dưới đây không tự đổi nhãn.</p>
-        {findings.length === 0 ? (
-          <p className="text-[var(--muted)]">Chưa có phát hiện nào.</p>
-        ) : (
-          <ul className="mt-1 space-y-1">
-            {findings.map((f) => (
-              <li key={f.seq} className="mono">
-                {f.ruleId} · {f.severity} · {f.file}:{f.line}
-              </li>
-            ))}
-          </ul>
-        )}
+        <p className="text-xs text-[var(--muted)]">Các mục này không đổi nhãn.</p>
+        {notes.length === 0 ? <p className="text-[var(--muted)]">Không có lưu ý.</p> : <FindingList items={notes} />}
       </section>
     </div>
   );

@@ -4,9 +4,15 @@ import { initialRunState, runReducer, type RunState } from "./run-reducer";
 
 export type Link = "connecting" | "open" | "reconnecting" | "ended" | "missing";
 
-// Chỉ để demo việc nối lại: cắt kết nối giả sau seq này ở lần mở trang đầu tiên.
+// Chỉ để demo: cắt kết nối giả sau seq này ở lần mở trang đầu tiên.
 export const DEMO_DROP_AFTER_SEQ = 5;
 const RECONNECT_MS = 1200;
+
+// Chỉ để chụp ảnh: đặt window.__SN_DEMO__ = { reconnectMs } trước khi mở lượt để giữ trạng thái "mất kết nối" lâu hơn.
+function reconnectDelay(): number {
+  const demo = (globalThis as { __SN_DEMO__?: { reconnectMs?: number } }).__SN_DEMO__;
+  return demo?.reconnectMs ?? RECONNECT_MS;
+}
 
 export function useRun(runId: string | undefined) {
   const [state, dispatch] = useReducer(runReducer, initialRunState);
@@ -34,8 +40,6 @@ export function useRun(runId: string | undefined) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let lastSeq = 0;
     let first = true;
-    // Kết thúc khi đã thấy run.finished, không phải khi luồng bị cắt (cắt thì phải nối lại).
-    let finishedSeen = false;
 
     const connect = (lastEventId?: number) => {
       const isFirst = first;
@@ -51,17 +55,19 @@ export function useRun(runId: string | undefined) {
           onEvent: (event) => {
             if (closed) return;
             lastSeq = Math.max(lastSeq, event.seq);
-            if (event.type === "run.finished") finishedSeen = true;
             dispatch({ type: "event", event });
           },
           onError: () => {
             if (closed) return;
-            if (finishedSeen || !getSnapshot(runId)) {
+            // Kết thúc khi lượt không còn chạy và đã nhận hết sự kiện của nó.
+            // Không dựa vào một cờ "đã thấy run.finished": run.resumed có thể mở lại lượt.
+            const now = getSnapshot(runId);
+            if (!now || (now.status !== "running" && lastSeq >= now.last_seq)) {
               setLink("ended");
               return;
             }
             setLink("reconnecting");
-            timer = setTimeout(() => connect(lastSeq), RECONNECT_MS);
+            timer = setTimeout(() => connect(lastSeq), reconnectDelay());
           },
         },
       );
@@ -78,7 +84,7 @@ export function useRun(runId: string | undefined) {
   const stop = () => {
     if (!runId) return;
     const r = stopRun(runId);
-    setActionError(r === "not-found" ? "Không tìm thấy lượt này." : null);
+    setActionError(r === "not-found" ? "Không tìm thấy lượt này." : r === "already-finished" ? "Lượt đã kết thúc." : null);
   };
 
   const answer = (approvalId: string, decision: "approve" | "deny") => {

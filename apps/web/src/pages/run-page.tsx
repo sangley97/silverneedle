@@ -70,7 +70,7 @@ export function RunPage() {
         <div className="space-y-4">
           <p className="text-sm text-[var(--soft)]">
             {running
-              ? "Bạn có thể rời trang; lượt vẫn chạy và kết quả được lưu."
+              ? "Bạn có thể rời trang; lượt vẫn chạy."
               : state.status === "done"
                 ? "Đã xong. Mở kết quả để xem nhãn."
                 : "Lượt không còn chạy."}

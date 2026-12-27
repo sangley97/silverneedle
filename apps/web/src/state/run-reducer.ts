@@ -1,5 +1,6 @@
 import type { SilverNeedleEvent, StopReason } from "@/domain/types";
 import { STEP_TEXT, STOP_REASON_TEXT } from "@/domain/labels";
+import { formatLocation, formatOptional } from "@/lib/location";
 
 export type Tone = "normal" | "ok" | "warn" | "bad";
 export type RunStatus = "running" | "done" | "failed" | "stopped";
@@ -25,8 +26,8 @@ export interface FindingInfo {
   severity: string;
   kind: string;
   tier: "block" | "review" | "note";
-  file: string;
-  line: number;
+  file: string | null;
+  line: number | null;
 }
 
 export interface ApprovalInfo {
@@ -139,7 +140,12 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
     case "run.created":
       return line(`Tạo lượt kiểm tra cho ${e.data.source_url}`);
     case "run.resumed":
-      return line(`Chạy tiếp từ bước ${e.data.from_step}`, "warn");
+      // Chạy tiếp mở lại lượt đã thất bại hoặc đã dừng: trạng thái quay về đang chạy.
+      return {
+        ...line(`Chạy tiếp từ bước ${e.data.from_step}, lượt ${formatOptional(e.data.from_turn)}`, "warn"),
+        status: "running",
+        finishReason: null,
+      };
     case "run.finished": {
       const status: RunStatus = e.data.status;
       const text =
@@ -188,8 +194,9 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
         file: e.data.file,
         line: e.data.line,
       };
+      const where = formatLocation(e.data.file, e.data.line);
       return {
-        ...line(`Phát hiện ${e.data.rule_id} (${e.data.severity}) ở ${e.data.file}:${e.data.line}`, tone),
+        ...line(`Phát hiện ${e.data.rule_id} (${e.data.severity})${where ? ` ở ${where}` : ""}`, tone),
         findings: [...base.findings, f],
       };
     }
@@ -227,7 +234,7 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
         ),
       };
     case "checkpoint.saved":
-      return line(`Đã lưu điểm chạy tiếp (bước ${e.data.step}, lượt ${e.data.turn})`);
+      return line(`Đã lưu điểm chạy tiếp (bước ${e.data.step}, lượt ${formatOptional(e.data.turn)})`);
     case "verdict.decided":
       return {
         ...line(`Kết luận: ${e.data.label}`, "ok"),

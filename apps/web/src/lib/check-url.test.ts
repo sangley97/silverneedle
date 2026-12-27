@@ -3,7 +3,7 @@ import { checkUrl } from "./check-url";
 
 describe("checkUrl", () => {
   it("nhận link repo GitHub công khai", () => {
-    expect(checkUrl("https://github.com/mvanhorn/last30days-skill")).toBeNull();
+    expect(checkUrl("https://github.com/vi-du/tom-tat-nhanh-skill")).toBeNull();
     expect(checkUrl("  https://github.com/a/b/  ")).toBeNull();
   });
   it("từ chối link khác host hoặc thiếu repo", () => {

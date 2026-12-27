@@ -132,11 +132,15 @@ class CheckpointSaved(_Data):
     path: str = Field(max_length=SUMMARY_MAX)
 
 
+# Each list line is a short summary; at most 200 lines per list (see SUMMARY_MAX).
+SummaryLines = Annotated[list[Annotated[str, Field(max_length=SUMMARY_MAX)]], Field(max_length=200)]
+
+
 class VerdictDecided(_Data):
     label: str = Field(max_length=64)
-    scanned: int = Field(ge=0)
-    not_scanned: int = Field(ge=0)
-    errors: int = Field(ge=0)
+    scanned: SummaryLines
+    not_scanned: SummaryLines
+    errors: SummaryLines
 
 
 # Registry: event type -> data model. The store refuses any type not listed here.

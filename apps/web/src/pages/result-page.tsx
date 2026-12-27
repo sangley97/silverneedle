@@ -37,7 +37,10 @@ export function ResultPage() {
   }
 
   const v = state.verdict;
-  const label = v ? labelKeyFromText(v.label) : "INSUFFICIENT";
+  // Lượt dừng hoặc lỗi chưa có verdict: không gán nhãn "Chưa đủ thông tin".
+  const label = v ? labelKeyFromText(v.label) : null;
+  // Khi mới mở trang, snapshot có thể đã báo xong trong khi sự kiện chưa được phát lại xong.
+  const loading = !v && link !== "ended";
   const stale = state.commit && state.latestCommit && state.commit !== state.latestCommit;
   const partial = state.agentStop !== null && PARTIAL_STOP_REASONS.has(state.agentStop);
 
@@ -81,9 +84,19 @@ export function ResultPage() {
 
         <aside aria-labelledby="verdict-title" className="space-y-5 rounded-md border-2 border-[var(--ink)] bg-white p-5">
           <h2 id="verdict-title" className="text-sm font-bold text-[var(--soft)]">Nhãn bảo mật</h2>
-          <LabelBadge label={label} size="lg" />
+          {label ? (
+            <LabelBadge label={label} size="lg" />
+          ) : loading ? (
+            <p className="text-lg font-bold text-[var(--muted)]" role="status">Đang tải kết quả…</p>
+          ) : (
+            <p className="text-lg font-bold text-[var(--muted)]">Chưa có kết luận</p>
+          )}
           <p className="text-sm text-[var(--soft)]">
-            Nhãn chỉ nói về phần đã quét ở trên. Đây không phải lời cam kết về mọi rủi ro.
+            {label
+              ? "Nhãn chỉ nói về phần đã quét ở dưới. Đây không phải lời cam kết về mọi rủi ro."
+              : loading
+                ? ""
+                : "Lượt này không hoàn tất nên chưa có nhãn."}
           </p>
           <Coverage
             scanners={state.scanners}

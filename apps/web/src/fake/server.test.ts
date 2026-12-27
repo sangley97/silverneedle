@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SilverNeedleEvent } from "@/domain/types";
 import { createRun, getSnapshot, openEvents, resolveApproval, stopRun, type Connection } from "./server";
+import { FAKE_APPROVAL_ID } from "./scenario";
 import { runReducer, initialRunState, type RunState } from "@/state/run-reducer";
 
 beforeEach(() => vi.useFakeTimers());
@@ -36,7 +37,7 @@ describe("máy chủ giả", () => {
     vi.runAllTimers();
     // Kịch bản dừng ở bước duyệt cookie; trả lời rồi mới chạy tiếp tới run.finished.
     expect(state.approvals.some((a) => a.decision === null)).toBe(true);
-    expect(resolveApproval("apr_cookie_01", "approve")).toBe("ok");
+    expect(resolveApproval(FAKE_APPROVAL_ID, "approve")).toBe("ok");
     vi.runAllTimers();
 
     const seqs = got.map((e) => e.seq);
@@ -51,10 +52,10 @@ describe("máy chủ giả", () => {
     vi.runAllTimers();
     const snap = getSnapshot(run_id)!;
     expect(snap.status).toBe("running");
-    expect(snap.pending_approvals.map((a) => a.approval_id)).toEqual(["apr_cookie_01"]);
+    expect(snap.pending_approvals.map((a) => a.approval_id)).toEqual([FAKE_APPROVAL_ID]);
 
-    expect(resolveApproval("apr_cookie_01", "approve")).toBe("ok");
-    expect(resolveApproval("apr_cookie_01", "deny")).toBe("already-answered");
+    expect(resolveApproval(FAKE_APPROVAL_ID, "approve")).toBe("ok");
+    expect(resolveApproval(FAKE_APPROVAL_ID, "deny")).toBe("already-answered");
     vi.runAllTimers();
     expect(getSnapshot(run_id)!.status).toBe("done");
   });

@@ -19,3 +19,6 @@ npm-debug.log*
 
 # Local run data (events DB, per-run files)
 runs/
+
+# TypeScript build info
+*.tsbuildinfo

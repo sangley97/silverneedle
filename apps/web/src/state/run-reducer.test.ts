@@ -53,6 +53,44 @@ describe("runReducer", () => {
   });
 });
 
+describe("chạy tiếp sau khi đã dừng", () => {
+  it("finished, resumed, finished phát lại đúng thứ tự và trạng thái đúng từng bước", () => {
+    const events = [
+      ev(1, "run.finished", { status: "stopped", reason: "Người dùng bấm dừng" }, "user"),
+      ev(2, "run.resumed", { from_step: "investigate", from_turn: null }, "workflow"),
+      ev(3, "run.finished", { status: "done", reason: "completed" }, "workflow"),
+    ];
+    const afterFirst = apply(events.slice(0, 1));
+    expect(afterFirst.status).toBe("stopped");
+    const afterResume = apply(events.slice(0, 2));
+    expect(afterResume.status).toBe("running");
+    expect(afterResume.finishReason).toBeNull();
+    const end = apply(events);
+    expect(end.status).toBe("done");
+    expect(end.lastSeq).toBe(3);
+    // Phát lại toàn bộ không làm đổi kết quả.
+    expect(apply([...events, ...events])).toEqual(end);
+  });
+});
+
+describe("phát hiện không có file hoặc dòng", () => {
+  it("không in null:null trong nhật ký", () => {
+    const s = apply([
+      ev(1, "finding.added", {
+        scanner: "may-quet-demo",
+        rule_id: "N1",
+        severity: "LOW",
+        kind: "info",
+        tier: "note",
+        file: null,
+        line: null,
+      }, "scanner:may-quet-demo"),
+    ]);
+    expect(s.log.at(-1)?.text).not.toContain("null");
+    expect(s.findings[0].file).toBeNull();
+  });
+});
+
 describe("tiện ích", () => {
   it("groupCounts gộp dòng giống nhau", () => {
     expect(groupCounts(["a", "b", "a"])).toEqual([

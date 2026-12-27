@@ -181,3 +181,49 @@ def test_gaps_lines_are_capped_at_200_chars(store):
     ScannerFinished(**base, gaps=["x" * 200])
     with pytest.raises(ValueError):
         ScannerFinished(**base, gaps=["x" * 201])
+
+
+def _verdict(**kw):
+    data = {"label": "Cần xem kỹ", "scanned": ["skillspector 0.0 · 18 file"], "not_scanned": [], "errors": []}
+    data.update(kw)
+    return data
+
+
+def test_verdict_lists_of_short_strings_are_accepted(store):
+    seq = _append(store, type="verdict.decided", data=_verdict(not_scanned=["Lịch sử commit: không quét"]), actor="workflow")
+    got = store.read_after("r1", seq - 1)[0].data
+    assert got["not_scanned"] == ["Lịch sử commit: không quét"]
+    assert got["errors"] == []
+
+
+def test_verdict_counts_instead_of_lists_are_refused(store):
+    with pytest.raises(EventError):
+        _append(store, type="verdict.decided", data=_verdict(scanned=3), actor="workflow")
+
+
+def test_verdict_line_longer_than_200_chars_is_refused(store):
+    with pytest.raises(EventError):
+        _append(store, type="verdict.decided", data=_verdict(errors=["x" * 201]), actor="workflow")
+
+
+def test_verdict_more_than_200_lines_is_refused(store):
+    with pytest.raises(EventError):
+        _append(store, type="verdict.decided", data=_verdict(not_scanned=["dòng"] * 201), actor="workflow")
+    seq = _append(store, type="verdict.decided", data=_verdict(not_scanned=["dòng"] * 200), actor="workflow")
+    assert seq > 0
+
+
+def test_verdict_missing_list_is_refused(store):
+    data = _verdict()
+    del data["errors"]
+    with pytest.raises(EventError):
+        _append(store, type="verdict.decided", data=data, actor="workflow")
+
+
+def test_finished_then_resumed_then_finished_replays_in_order(store):
+    _append(store, type="run.finished", data={"status": "stopped", "reason": "dừng"}, actor="user")
+    _append(store, type="run.resumed", data={"from_step": "scan_security", "from_turn": 2}, actor="workflow")
+    last = _append(store, type="run.finished", data={"status": "done", "reason": "completed"}, actor="workflow")
+    types = [e.type for e in store.run_events("r1")]
+    assert types == ["run.finished", "run.resumed", "run.finished"]
+    assert store.last_seq("r1") == last

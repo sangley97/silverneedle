@@ -32,7 +32,7 @@ export const STOP_REASON_TEXT: Record<string, string> = {
   format_failed: "Mô hình trả lời sai định dạng",
   output_truncated: "Câu trả lời bị cắt ngang",
   tool_errors: "Công cụ lỗi quá nhiều lần",
-  paused_too_long: "Chờ duyệt quá lâu",
+  paused_too_long: "Mô hình tạm dừng quá nhiều lần",
   refused: "Mô hình từ chối",
 };
 
@@ -41,10 +41,10 @@ export const PARTIAL_STOP_REASONS = new Set(Object.keys(STOP_REASON_TEXT).filter
 
 export const STEP_TEXT: Record<string, string> = {
   fetch: "Tải về, không chạy code",
-  scan_security: "Quét bảo mật",
-  read_docs: "Đọc tài liệu",
-  compare: "So với skill tương tự",
-  verify: "Soát lại và kết luận",
+  scan: "Quét",
+  investigate: "Điều tra cảnh báo",
+  guide: "Viết hướng dẫn",
+  verdict: "Kết luận",
 };
 
-export const STEP_ORDER = ["fetch", "scan_security", "read_docs", "compare", "verify"] as const;
+export const STEP_ORDER = ["fetch", "scan", "investigate", "guide", "verdict"] as const;

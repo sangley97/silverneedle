@@ -35,7 +35,7 @@ export type StopReason =
 
 export interface EventData {
   "run.created": { source_url: string; commit: string | null; kind: "skill" | "plugin" | "repo" };
-  "run.resumed": { from_step: string; from_turn: number };
+  "run.resumed": { from_step: string; from_turn: number | null };
   "run.finished": { status: "done" | "failed" | "stopped"; reason: string };
   "step.started": { step: string };
   "step.finished": { step: string; status: "done" | "failed" | "skipped"; duration_ms: number };
@@ -53,8 +53,9 @@ export interface EventData {
     severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN";
     kind: string;
     tier: "block" | "review" | "note";
-    file: string;
-    line: number;
+    // Có thể trống theo API (ví dụ phát hiện không gắn với file).
+    file: string | null;
+    line: number | null;
   };
   "model.called": {
     model: string;
@@ -75,7 +76,7 @@ export interface EventData {
     reason: string;
     decision: "approve" | "deny";
   };
-  "checkpoint.saved": { step: string; turn: number; path: string };
+  "checkpoint.saved": { step: string; turn: number | null; path: string };
   "verdict.decided": {
     label: string;
     scanned: string[];
