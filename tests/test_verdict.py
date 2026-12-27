@@ -123,10 +123,60 @@ def test_review_wins_over_incomplete_scan():
     assert verdict.not_scanned  # the gap is still shown next to the label
 
 
-def test_low_only_complete_scan_is_no_issues_seen():
+def test_low_finding_needs_review_and_never_reads_as_no_issues():
     verdict = decide([_result([_finding(severity="LOW")])])
-    assert verdict.label is Label.NO_ISSUES_SEEN
+    assert verdict.label is Label.REVIEW
     assert verdict.evidence == ["[LOW] SKILL.md:3: msg"]
+
+
+def test_low_finding_on_complete_scan_is_still_review():
+    verdict = decide([_result([_finding(kind=KIND_OTHER, severity="LOW", file=None, line=None)])])
+    assert verdict.label is Label.REVIEW
+
+
+def test_medium_exfiltration_alone_stays_review():
+    verdict = decide([_result([_finding(kind=KIND_DATA_EXFILTRATION, severity="MEDIUM")])])
+    assert verdict.label is Label.REVIEW
+
+
+def test_credential_read_and_exfiltration_on_same_file_and_line_is_not_recommended():
+    findings = [
+        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file="SKILL.md", line=14),
+        _finding(kind=KIND_DATA_EXFILTRATION, severity="MEDIUM", file="SKILL.md", line=14, rule="E1"),
+    ]
+    assert decide([_result(findings)]).label is Label.NOT_RECOMMENDED
+
+
+def test_pair_holds_even_when_both_findings_are_low_severity():
+    findings = [
+        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="LOW", file="a.py", line=2),
+        _finding(kind=KIND_DATA_EXFILTRATION, severity="LOW", file="a.py", line=2, rule="E1"),
+    ]
+    assert decide([_result(findings)]).label is Label.NOT_RECOMMENDED
+
+
+def test_credential_read_and_exfiltration_on_different_lines_is_only_review():
+    findings = [
+        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file="SKILL.md", line=14),
+        _finding(kind=KIND_DATA_EXFILTRATION, severity="MEDIUM", file="SKILL.md", line=15, rule="E1"),
+    ]
+    assert decide([_result(findings)]).label is Label.REVIEW
+
+
+def test_credential_read_and_exfiltration_in_different_files_is_only_review():
+    findings = [
+        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file="a.sh", line=3),
+        _finding(kind=KIND_DATA_EXFILTRATION, severity="MEDIUM", file="b.sh", line=3, rule="E1"),
+    ]
+    assert decide([_result(findings)]).label is Label.REVIEW
+
+
+def test_pair_without_location_does_not_block():
+    findings = [
+        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file=None, line=None),
+        _finding(kind=KIND_DATA_EXFILTRATION, severity="MEDIUM", file=None, line=None, rule="E1"),
+    ]
+    assert decide([_result(findings)]).label is Label.REVIEW
 
 
 def test_evidence_names_file_and_line():

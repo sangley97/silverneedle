@@ -1,13 +1,15 @@
 """Turn scanner results into one label. Code decides the label; no language model is involved.
 
 Rules are checked in order and the first match wins:
-  1. Not recommended: a known-malicious package, or a HIGH/CRITICAL download-and-run or
-     data-exfiltration finding that names a file and a line.
-  2. Review: any MEDIUM or higher finding (UNKNOWN counts as MEDIUM), or any install script.
+  1. Not recommended: a known-malicious package; a HIGH/CRITICAL download-and-run or
+     data-exfiltration finding that names a file and a line; or a credential-access
+     finding and a data-exfiltration finding on the same file and line (any severity).
+  2. Review: any finding at all. A LOW finding still means the reader should look,
+     so it can never produce the no-issues label.
   3. Insufficient information: a scanner failed or timed out, a scan is incomplete,
      no scanner ran, or the input language is not supported. This applies even when
      no finding was reported, so a partial scan never reads as "no issues seen".
-  4. No issues seen in the part that was scanned.
+  4. No issues seen in the part that was scanned (no findings, complete scans only).
 
 The label set has no "safe" value on purpose.
 """
@@ -18,9 +20,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from core.scanners.base import (
+    KIND_CREDENTIAL_ACCESS,
     KIND_DATA_EXFILTRATION,
     KIND_DOWNLOAD_AND_RUN,
-    KIND_INSTALL_SCRIPT,
     KIND_MALICIOUS_PACKAGE,
     STATUS_OK,
     Finding,
@@ -37,7 +39,6 @@ class Label(str, Enum):
 
 _BLOCKING_KINDS = {KIND_DOWNLOAD_AND_RUN, KIND_DATA_EXFILTRATION}
 _HIGH_OR_WORSE = {"HIGH", "CRITICAL"}
-_REVIEW_SEVERITIES = {"MEDIUM", "HIGH", "CRITICAL", "UNKNOWN"}
 
 
 @dataclass
@@ -81,9 +82,9 @@ def decide(results: list[ScanResult], unsupported: list[str] | None = None) -> V
 
 
 def _label(results: list[ScanResult], findings: list[Finding], unsupported: list[str]) -> Label:
-    if any(_is_blocking(f) for f in findings):
+    if any(_is_blocking(f) for f in findings) or _has_credential_exfiltration_pair(findings):
         return Label.NOT_RECOMMENDED
-    if any(_needs_review(f) for f in findings):
+    if findings:
         return Label.REVIEW
     if not results or unsupported:
         return Label.INSUFFICIENT
@@ -103,8 +104,17 @@ def _is_blocking(finding: Finding) -> bool:
     )
 
 
-def _needs_review(finding: Finding) -> bool:
-    return finding.severity in _REVIEW_SEVERITIES or finding.kind == KIND_INSTALL_SCRIPT
+def _has_credential_exfiltration_pair(findings: list[Finding]) -> bool:
+    """True when one file and line both reads credentials and sends data out."""
+    kinds_by_place: dict[tuple[str, int], set[str]] = {}
+    for f in findings:
+        if f.file is None or f.line is None:
+            continue
+        kinds_by_place.setdefault((f.file, f.line), set()).add(f.kind)
+    return any(
+        {KIND_CREDENTIAL_ACCESS, KIND_DATA_EXFILTRATION} <= kinds
+        for kinds in kinds_by_place.values()
+    )
 
 
 def _scanned_line(result: ScanResult) -> str:
