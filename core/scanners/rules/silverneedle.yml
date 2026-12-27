@@ -1,0 +1,32 @@
+rules:
+  - id: sn-python-exec-base64
+    languages: [python]
+    severity: ERROR
+    message: Code decodes base64 and executes the result at runtime.
+    pattern: exec(base64.$F(...))
+    metadata:
+      kind: malicious_pattern
+
+  - id: sn-python-eval-base64
+    languages: [python]
+    severity: ERROR
+    message: Code decodes base64 and evaluates the result at runtime.
+    pattern: eval(base64.$F(...))
+    metadata:
+      kind: malicious_pattern
+
+  - id: sn-download-pipe-shell
+    languages: [generic]
+    severity: ERROR
+    message: A download is piped straight into a shell.
+    pattern-regex: 'curl[^\n]*\|\s*(ba|z)?sh'
+    metadata:
+      kind: malicious_pattern
+
+  - id: sn-read-ssh-or-cloud-credentials
+    languages: [generic]
+    severity: ERROR
+    message: Text reads SSH keys or cloud credential files.
+    pattern-regex: '(\.ssh/id_(rsa|ed25519)|\.aws/credentials)'
+    metadata:
+      kind: malicious_pattern

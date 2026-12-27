@@ -1,0 +1,13 @@
+[project]
+name = "silverneedle"
+version = "0.1.0"
+description = "Explains a skill or repository and checks it for security risks before install."
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

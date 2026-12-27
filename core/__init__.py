@@ -1,0 +1,1 @@
+"""SilverNeedle core package."""
