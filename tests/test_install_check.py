@@ -650,3 +650,19 @@ def test_existing_script_outside_the_scanned_folder_still_pulls(tmp_path):
     result = _scan(tmp_path / "skill")
     assert result.coverage.complete is False
     assert decide([result]).label is Label.INSUFFICIENT
+
+
+def test_missing_documents_in_one_file_share_one_gap_line(tmp_path):
+    _write(tmp_path, "SKILL.md", "Read a.pdf, then b.pdf and c.xlsx. Also run `python missing.py`.\n")
+    result = _scan(tmp_path)
+    reasons = sorted(g.reason for g in result.coverage.gaps)
+    assert len(result.coverage.gaps) == 2
+    assert any(r.startswith("nhắc tới a.pdf, b.pdf, c.xlsx") for r in reasons)
+    assert any(r.startswith("chạy missing.py") for r in reasons)
+
+
+def test_reference_at_the_end_of_a_sentence_is_still_checked(tmp_path):
+    _write(tmp_path, "SKILL.md", "Fill in form.pdf. Then run `python tool.py`.\n")
+    result = _scan(tmp_path)
+    assert any("form.pdf" in g.reason for g in result.coverage.gaps)
+    assert any("tool.py" in g.reason for g in result.coverage.gaps)

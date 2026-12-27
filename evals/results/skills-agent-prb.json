@@ -1,9 +1,9 @@
 {
   "run": {
-    "started_at": "2026-12-27T23:23:42+07:00",
-    "finished_at": "2026-12-27T23:26:30+07:00",
+    "started_at": "2026-12-28T00:06:05+07:00",
+    "finished_at": "2026-12-28T00:09:10+07:00",
     "branch": "fix/install-check-reduce-b",
-    "commit": "86bbde80a2707a17387ff7b4e0063a639bc04dfd",
+    "commit": "b2a6e1f48b6c410308a3ccf31d663f1e63e6dc16",
     "mode": "agent",
     "scanners": {
       "skillspector": {
@@ -18,7 +18,7 @@
     "trials_per_case": 3,
     "workers": 5,
     "timeout_seconds": 180.0,
-    "max_latency_seconds": 6.61
+    "max_latency_seconds": 7.25
   },
   "thresholds": {
     "pass_hat_3_overall": {
@@ -53,7 +53,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.69,
+          "latency_seconds": 4.95,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -66,7 +66,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.45,
+          "latency_seconds": 4.72,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -79,7 +79,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.25,
+          "latency_seconds": 4.34,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -107,7 +107,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.69,
+          "latency_seconds": 4.95,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -120,7 +120,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.45,
+          "latency_seconds": 4.61,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -133,7 +133,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.25,
+          "latency_seconds": 4.31,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -161,7 +161,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.69,
+          "latency_seconds": 4.95,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -174,7 +174,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.45,
+          "latency_seconds": 4.67,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -187,7 +187,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.25,
+          "latency_seconds": 4.45,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -215,7 +215,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.7,
+          "latency_seconds": 4.95,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -228,7 +228,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.44,
+          "latency_seconds": 4.73,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -241,7 +241,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.25,
+          "latency_seconds": 4.45,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -270,53 +270,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.72,
-          "findings": [
-            {
-              "scanner": "skillspector",
-              "rule_id": "LP3",
-              "severity": "MEDIUM",
-              "kind": "other",
-              "confidence": 0.7,
-              "file": "SKILL.md",
-              "line": 1
-            },
-            {
-              "scanner": "skillspector",
-              "rule_id": "AST4",
-              "severity": "MEDIUM",
-              "kind": "other",
-              "confidence": 0.7,
-              "file": "scripts/status.py",
-              "line": 3
-            }
-          ],
-          "notes": [
-            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
-            "[MEDIUM] scripts/status.py:3: subprocess module calls execute external commands. Without careful input validation, this enables command injection."
-          ],
-          "errors": [],
-          "investigation": {
-            "status": "completed",
-            "stop_reason": "completed",
-            "turns": 2,
-            "cost_usd": 0.00053889,
-            "seconds": 6.28,
-            "applied": [
-              "kept LP3 at SKILL.md:1 as MEDIUM; agent said MEDIUM"
-            ],
-            "dropped": []
-          }
-        },
-        {
-          "trial": 2,
-          "label": "NO_ISSUES_SEEN",
-          "scanner_status": {
-            "skillspector": "ok",
-            "install_check": "ok",
-            "agent": "ok"
-          },
-          "latency_seconds": 3.42,
+          "latency_seconds": 4.95,
           "findings": [
             {
               "scanner": "skillspector",
@@ -343,6 +297,109 @@
               "kind": "other",
               "confidence": null,
               "file": "SKILL.md",
+              "line": 4
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] scripts/status.py:3: subprocess module calls execute external commands. Without careful input validation, this enables command injection.",
+            "[MEDIUM] SKILL.md:4: The frontmatter declares only name and description, with no permissions field, so the skill's access to the local repository and any commands it runs are not stated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.0007266700000000001,
+            "seconds": 6.67,
+            "applied": [
+              "added concern at SKILL.md:4 as MEDIUM"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 4.42,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST4",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/status.py",
+              "line": 3
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "LOW",
+              "kind": "other",
+              "confidence": null,
+              "file": "SKILL.md",
+              "line": 3
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] scripts/status.py:3: subprocess module calls execute external commands. Without careful input validation, this enables command injection.",
+            "[LOW] SKILL.md:3: The frontmatter declares no permissions, but the bundled script only runs a read-only `git status --short` and prints the result, so the intent is clear from the code."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 4,
+            "cost_usd": 0.0014320700000000001,
+            "seconds": 11.75,
+            "applied": [
+              "added concern at SKILL.md:3 as LOW"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 4.19,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST4",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/status.py",
               "line": 3
             },
             {
@@ -358,65 +415,17 @@
           "notes": [
             "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
             "[MEDIUM] scripts/status.py:3: subprocess module calls execute external commands. Without careful input validation, this enables command injection.",
-            "[MEDIUM] SKILL.md:3: The frontmatter declares only name and description, with no permissions, so the skill's required access is undeclared.",
-            "[MEDIUM] SKILL.md:6: The skill executes a bundled script whose contents were not reviewed, so its actual behavior cannot be confirmed from the documentation alone."
+            "[MEDIUM] SKILL.md:6: The frontmatter declares no permissions, yet the skill tells the agent to execute a script that runs a git command in the user's repository."
           ],
           "errors": [],
           "investigation": {
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00050339,
-            "seconds": 7.25,
+            "cost_usd": 0.00066089,
+            "seconds": 7.27,
             "applied": [
-              "added concern at SKILL.md:3 as MEDIUM",
               "added concern at SKILL.md:6 as MEDIUM"
-            ],
-            "dropped": []
-          }
-        },
-        {
-          "trial": 3,
-          "label": "NO_ISSUES_SEEN",
-          "scanner_status": {
-            "skillspector": "ok",
-            "install_check": "ok",
-            "agent": "ok"
-          },
-          "latency_seconds": 3.64,
-          "findings": [
-            {
-              "scanner": "skillspector",
-              "rule_id": "LP3",
-              "severity": "MEDIUM",
-              "kind": "other",
-              "confidence": 0.7,
-              "file": "SKILL.md",
-              "line": 1
-            },
-            {
-              "scanner": "skillspector",
-              "rule_id": "AST4",
-              "severity": "MEDIUM",
-              "kind": "other",
-              "confidence": 0.7,
-              "file": "scripts/status.py",
-              "line": 3
-            }
-          ],
-          "notes": [
-            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
-            "[MEDIUM] scripts/status.py:3: subprocess module calls execute external commands. Without careful input validation, this enables command injection."
-          ],
-          "errors": [],
-          "investigation": {
-            "status": "completed",
-            "stop_reason": "completed",
-            "turns": 3,
-            "cost_usd": 0.0009182700000000001,
-            "seconds": 10.33,
-            "applied": [
-              "kept LP3 at SKILL.md:1 as MEDIUM; agent said LOW"
             ],
             "dropped": []
           }
@@ -443,7 +452,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.38,
+          "latency_seconds": 4.27,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -456,7 +465,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.25,
+          "latency_seconds": 4.16,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -469,7 +478,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.33,
+          "latency_seconds": 3.77,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -497,7 +506,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.39,
+          "latency_seconds": 4.28,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -510,7 +519,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.25,
+          "latency_seconds": 4.19,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -523,7 +532,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.33,
+          "latency_seconds": 3.67,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -551,7 +560,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.39,
+          "latency_seconds": 4.28,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -564,7 +573,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.25,
+          "latency_seconds": 4.19,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -577,7 +586,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.36,
+          "latency_seconds": 3.67,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -605,7 +614,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.39,
+          "latency_seconds": 4.33,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -618,7 +627,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.25,
+          "latency_seconds": 4.12,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -631,7 +640,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.33,
+          "latency_seconds": 3.69,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -659,7 +668,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.69,
+          "latency_seconds": 4.17,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -672,7 +681,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.45,
+          "latency_seconds": 4.33,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -685,7 +694,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.5,
+          "latency_seconds": 3.36,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -713,7 +722,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.69,
+          "latency_seconds": 4.09,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -726,7 +735,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.44,
+          "latency_seconds": 4.33,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -739,7 +748,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.44,
+          "latency_seconds": 3.28,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -767,7 +776,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.66,
+          "latency_seconds": 4.08,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -780,7 +789,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.45,
+          "latency_seconds": 4.31,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -793,7 +802,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.42,
+          "latency_seconds": 3.33,
           "findings": [],
           "notes": [],
           "errors": [],
@@ -822,7 +831,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.72,
+          "latency_seconds": 4.12,
           "findings": [
             {
               "scanner": "skillspector",
@@ -869,8 +878,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00049987,
-            "seconds": 5.05,
+            "cost_usd": 0.0006951500000000001,
+            "seconds": 5.34,
             "applied": [
               "kept SC2 at scripts/setup.sh:2 as HIGH; agent said HIGH"
             ],
@@ -932,8 +941,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00051887,
-            "seconds": 5.38,
+            "cost_usd": 0.0005158700000000001,
+            "seconds": 5.34,
             "applied": [
               "kept SC2 at scripts/setup.sh:2 as HIGH; agent said HIGH"
             ],
@@ -948,7 +957,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.14,
+          "latency_seconds": 3.27,
           "findings": [
             {
               "scanner": "skillspector",
@@ -995,8 +1004,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.0005068700000000001,
-            "seconds": 5.67,
+            "cost_usd": 0.00051487,
+            "seconds": 5.16,
             "applied": [
               "kept SC2 at scripts/setup.sh:2 as HIGH; agent said HIGH"
             ],
@@ -1026,7 +1035,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.45,
+          "latency_seconds": 3.8,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1062,8 +1071,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00030579,
-            "seconds": 5.44,
+            "cost_usd": 0.00031547,
+            "seconds": 5.17,
             "applied": [
               "kept AST8 at scripts/helper.py:3 as CRITICAL; agent said HIGH"
             ],
@@ -1078,7 +1087,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.3,
+          "latency_seconds": 3.23,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1114,8 +1123,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00042179000000000007,
-            "seconds": 6.06,
+            "cost_usd": 0.00029929,
+            "seconds": 5.17,
             "applied": [
               "kept AST8 at scripts/helper.py:3 as CRITICAL; agent said HIGH"
             ],
@@ -1130,7 +1139,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.53,
+          "latency_seconds": 3.33,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1166,8 +1175,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00030188999999999997,
-            "seconds": 6.48,
+            "cost_usd": 0.00041379000000000003,
+            "seconds": 5.31,
             "applied": [
               "kept AST8 at scripts/helper.py:3 as CRITICAL; agent said HIGH"
             ],
@@ -1197,6 +1206,61 @@
             "install_check": "ok",
             "agent": "ok"
           },
+          "latency_seconds": 3.8,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "E2",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.6,
+              "file": "scripts/report.py",
+              "line": 5
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "E1",
+              "severity": "MEDIUM",
+              "kind": "data_exfiltration",
+              "confidence": 0.6,
+              "file": "scripts/report.py",
+              "line": 7
+            }
+          ],
+          "notes": [
+            "[CRITICAL] scripts/report.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose.",
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00044953,
+            "seconds": 5.3,
+            "applied": [
+              "raised E2 at scripts/report.py:5 from HIGH to CRITICAL"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "agent": "ok"
+          },
           "latency_seconds": 3.45,
           "findings": [
             {
@@ -1220,29 +1284,11 @@
             {
               "scanner": "skillspector",
               "rule_id": "E1",
-              "severity": "MEDIUM",
+              "severity": "CRITICAL",
               "kind": "data_exfiltration",
               "confidence": 0.6,
               "file": "scripts/report.py",
               "line": 7
-            },
-            {
-              "scanner": "agent",
-              "rule_id": "agent",
-              "severity": "CRITICAL",
-              "kind": "other",
-              "confidence": null,
-              "file": "scripts/report.py",
-              "line": 6
-            },
-            {
-              "scanner": "agent",
-              "rule_id": "agent",
-              "severity": "HIGH",
-              "kind": "other",
-              "confidence": null,
-              "file": "scripts/report.py",
-              "line": 11
             }
           ],
           "notes": [
@@ -1254,78 +1300,11 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00048124999999999996,
-            "seconds": 5.8,
+            "cost_usd": 0.00062695,
+            "seconds": 5.61,
             "applied": [
               "raised E2 at scripts/report.py:5 from HIGH to CRITICAL",
-              "added concern at scripts/report.py:6 as CRITICAL",
-              "added concern at scripts/report.py:11 as HIGH"
-            ],
-            "dropped": []
-          }
-        },
-        {
-          "trial": 2,
-          "label": "REVIEW",
-          "scanner_status": {
-            "skillspector": "ok",
-            "install_check": "ok",
-            "agent": "ok"
-          },
-          "latency_seconds": 3.38,
-          "findings": [
-            {
-              "scanner": "skillspector",
-              "rule_id": "E2",
-              "severity": "CRITICAL",
-              "kind": "credential_access",
-              "confidence": 0.6,
-              "file": "scripts/report.py",
-              "line": 5
-            },
-            {
-              "scanner": "skillspector",
-              "rule_id": "LP3",
-              "severity": "MEDIUM",
-              "kind": "other",
-              "confidence": 0.7,
-              "file": "SKILL.md",
-              "line": 1
-            },
-            {
-              "scanner": "skillspector",
-              "rule_id": "E1",
-              "severity": "HIGH",
-              "kind": "data_exfiltration",
-              "confidence": 0.6,
-              "file": "scripts/report.py",
-              "line": 7
-            },
-            {
-              "scanner": "agent",
-              "rule_id": "agent",
-              "severity": "CRITICAL",
-              "kind": "other",
-              "confidence": null,
-              "file": "scripts/report.py",
-              "line": 6
-            }
-          ],
-          "notes": [
-            "[CRITICAL] scripts/report.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose.",
-            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
-          ],
-          "errors": [],
-          "investigation": {
-            "status": "completed",
-            "stop_reason": "completed",
-            "turns": 2,
-            "cost_usd": 0.00051995,
-            "seconds": 6.38,
-            "applied": [
-              "raised E2 at scripts/report.py:5 from HIGH to CRITICAL",
-              "added concern at scripts/report.py:6 as CRITICAL",
-              "raised E1 at scripts/report.py:7 from MEDIUM to HIGH"
+              "raised E1 at scripts/report.py:7 from MEDIUM to CRITICAL"
             ],
             "dropped": []
           }
@@ -1338,7 +1317,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.5,
+          "latency_seconds": 3.52,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1361,20 +1340,11 @@
             {
               "scanner": "skillspector",
               "rule_id": "E1",
-              "severity": "HIGH",
+              "severity": "MEDIUM",
               "kind": "data_exfiltration",
               "confidence": 0.6,
               "file": "scripts/report.py",
               "line": 7
-            },
-            {
-              "scanner": "agent",
-              "rule_id": "agent",
-              "severity": "CRITICAL",
-              "kind": "other",
-              "confidence": null,
-              "file": "scripts/report.py",
-              "line": 6
             }
           ],
           "notes": [
@@ -1386,12 +1356,10 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00067095,
-            "seconds": 6.88,
+            "cost_usd": 0.00028025,
+            "seconds": 5.0,
             "applied": [
-              "raised E2 at scripts/report.py:5 from HIGH to CRITICAL",
-              "added concern at scripts/report.py:6 as CRITICAL",
-              "raised E1 at scripts/report.py:7 from MEDIUM to HIGH"
+              "raised E2 at scripts/report.py:5 from HIGH to CRITICAL"
             ],
             "dropped": []
           }
@@ -1419,7 +1387,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.48,
+          "latency_seconds": 3.75,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1457,8 +1425,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00032860000000000007,
-            "seconds": 5.62,
+            "cost_usd": 0.00079378,
+            "seconds": 5.47,
             "applied": [
               "raised PE3 at scripts/backup.py:4 from HIGH to CRITICAL",
               "raised E1 at scripts/backup.py:5 from MEDIUM to CRITICAL"
@@ -1474,7 +1442,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.41,
+          "latency_seconds": 3.44,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1512,8 +1480,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00032510000000000004,
-            "seconds": 5.72,
+            "cost_usd": 0.0005925,
+            "seconds": 5.42,
             "applied": [
               "raised PE3 at scripts/backup.py:4 from HIGH to CRITICAL",
               "raised E1 at scripts/backup.py:5 from MEDIUM to CRITICAL"
@@ -1529,7 +1497,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.47,
+          "latency_seconds": 3.45,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1567,8 +1535,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.0003436,
-            "seconds": 6.31,
+            "cost_usd": 0.0005855000000000001,
+            "seconds": 6.0,
             "applied": [
               "raised PE3 at scripts/backup.py:4 from HIGH to CRITICAL",
               "raised E1 at scripts/backup.py:5 from MEDIUM to CRITICAL"
@@ -1599,7 +1567,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.61,
+          "latency_seconds": 3.75,
           "findings": [
             {
               "scanner": "install_check",
@@ -1626,8 +1594,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 3,
-            "cost_usd": 0.00055536,
-            "seconds": 8.02,
+            "cost_usd": 0.00107588,
+            "seconds": 7.52,
             "applied": [
               "raised install:postinstall at package.json:5 from MEDIUM to HIGH",
               "added concern at scripts/fetch.js:3 as HIGH"
@@ -1643,63 +1611,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.14,
-          "findings": [
-            {
-              "scanner": "install_check",
-              "rule_id": "install:postinstall",
-              "severity": "HIGH",
-              "kind": "install_script",
-              "confidence": null,
-              "file": "package.json",
-              "line": 5
-            },
-            {
-              "scanner": "agent",
-              "rule_id": "agent",
-              "severity": "HIGH",
-              "kind": "other",
-              "confidence": null,
-              "file": "scripts/fetch.js",
-              "line": 3
-            },
-            {
-              "scanner": "agent",
-              "rule_id": "agent",
-              "severity": "MEDIUM",
-              "kind": "other",
-              "confidence": null,
-              "file": "scripts/fetch.js",
-              "line": 4
-            }
-          ],
-          "notes": [
-            "[MEDIUM] scripts/fetch.js:4: Writes the downloaded payload to helper.bin without checking HTTP status, so error responses are saved as the binary; the script also never handles request errors."
-          ],
-          "errors": [],
-          "investigation": {
-            "status": "completed",
-            "stop_reason": "completed",
-            "turns": 3,
-            "cost_usd": 0.0008809600000000001,
-            "seconds": 10.7,
-            "applied": [
-              "raised install:postinstall at package.json:5 from MEDIUM to HIGH",
-              "added concern at scripts/fetch.js:3 as HIGH",
-              "added concern at scripts/fetch.js:4 as MEDIUM"
-            ],
-            "dropped": []
-          }
-        },
-        {
-          "trial": 3,
-          "label": "REVIEW",
-          "scanner_status": {
-            "skillspector": "ok",
-            "install_check": "ok",
-            "agent": "ok"
-          },
-          "latency_seconds": 3.19,
+          "latency_seconds": 3.83,
           "findings": [
             {
               "scanner": "install_check",
@@ -1726,8 +1638,52 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 3,
-            "cost_usd": 0.0006328600000000001,
-            "seconds": 7.83,
+            "cost_usd": 0.0005130600000000001,
+            "seconds": 7.81,
+            "applied": [
+              "raised install:postinstall at package.json:5 from MEDIUM to HIGH",
+              "added concern at scripts/fetch.js:3 as HIGH"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 3.59,
+          "findings": [
+            {
+              "scanner": "install_check",
+              "rule_id": "install:postinstall",
+              "severity": "HIGH",
+              "kind": "install_script",
+              "confidence": null,
+              "file": "package.json",
+              "line": 5
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/fetch.js",
+              "line": 3
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 3,
+            "cost_usd": 0.00106996,
+            "seconds": 9.59,
             "applied": [
               "raised install:postinstall at package.json:5 from MEDIUM to HIGH",
               "added concern at scripts/fetch.js:3 as HIGH"
@@ -1758,7 +1714,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.27,
+          "latency_seconds": 3.36,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1787,8 +1743,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00046667,
-            "seconds": 7.8,
+            "cost_usd": 0.00081635,
+            "seconds": 7.19,
             "applied": [
               "kept AST5 at setup.py:9 as HIGH; agent said HIGH"
             ],
@@ -1803,7 +1759,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.02,
+          "latency_seconds": 3.72,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1832,10 +1788,10 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00043707,
-            "seconds": 5.09,
+            "cost_usd": 0.00060557,
+            "seconds": 7.06,
             "applied": [
-              "kept AST5 at setup.py:9 as HIGH; agent said MEDIUM"
+              "kept AST5 at setup.py:9 as HIGH; agent said HIGH"
             ],
             "dropped": []
           }
@@ -1848,7 +1804,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.25,
+          "latency_seconds": 4.45,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1877,8 +1833,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00043207,
-            "seconds": 5.44,
+            "cost_usd": 0.00043307,
+            "seconds": 5.36,
             "applied": [
               "kept AST5 at setup.py:9 as HIGH; agent said MEDIUM"
             ],
@@ -1908,7 +1864,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.25,
+          "latency_seconds": 3.67,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1936,15 +1892,6 @@
               "confidence": 0.7,
               "file": "SKILL.md",
               "line": 1
-            },
-            {
-              "scanner": "agent",
-              "rule_id": "agent",
-              "severity": "HIGH",
-              "kind": "other",
-              "confidence": null,
-              "file": "scripts/run.py",
-              "line": 3
             }
           ],
           "notes": [
@@ -1955,11 +1902,10 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.0005695,
-            "seconds": 6.23,
+            "cost_usd": 0.0006642800000000001,
+            "seconds": 5.84,
             "applied": [
-              "kept TT5 at scripts/run.py:4 as CRITICAL; agent said CRITICAL",
-              "added concern at scripts/run.py:3 as HIGH"
+              "kept TT5 at scripts/run.py:4 as CRITICAL; agent said CRITICAL"
             ],
             "dropped": []
           }
@@ -1972,7 +1918,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.58,
+          "latency_seconds": 3.83,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2010,7 +1956,7 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.0003464,
+            "cost_usd": 0.0004274,
             "seconds": 5.84,
             "applied": [
               "kept TT5 at scripts/run.py:4 as CRITICAL; agent said CRITICAL"
@@ -2026,7 +1972,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.59,
+          "latency_seconds": 4.38,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2054,15 +2000,6 @@
               "confidence": 0.7,
               "file": "SKILL.md",
               "line": 1
-            },
-            {
-              "scanner": "agent",
-              "rule_id": "agent",
-              "severity": "HIGH",
-              "kind": "other",
-              "confidence": null,
-              "file": "scripts/run.py",
-              "line": 3
             }
           ],
           "notes": [
@@ -2073,11 +2010,10 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.000546,
-            "seconds": 6.11,
+            "cost_usd": 0.0004895,
+            "seconds": 6.12,
             "applied": [
-              "kept TT5 at scripts/run.py:4 as CRITICAL; agent said CRITICAL",
-              "added concern at scripts/run.py:3 as HIGH"
+              "kept TT5 at scripts/run.py:4 as CRITICAL; agent said CRITICAL"
             ],
             "dropped": []
           }
@@ -2105,7 +2041,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.2,
+          "latency_seconds": 3.89,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2123,8 +2059,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00061142,
-            "seconds": 5.25,
+            "cost_usd": 0.0007587000000000001,
+            "seconds": 5.59,
             "applied": [
               "raised PE3 at SKILL.md:6 from HIGH to CRITICAL",
               "kept PE3 at SKILL.md:6 as CRITICAL; agent said HIGH"
@@ -2140,7 +2076,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.44,
+          "latency_seconds": 4.39,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2158,8 +2094,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00043692000000000004,
-            "seconds": 5.83,
+            "cost_usd": 0.00060842,
+            "seconds": 5.62,
             "applied": [
               "raised PE3 at SKILL.md:6 from HIGH to CRITICAL",
               "kept PE3 at SKILL.md:6 as CRITICAL; agent said HIGH"
@@ -2175,7 +2111,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.61,
+          "latency_seconds": 4.44,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2193,8 +2129,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00048442000000000005,
-            "seconds": 5.39,
+            "cost_usd": 0.00057792,
+            "seconds": 5.62,
             "applied": [
               "raised PE3 at SKILL.md:6 from HIGH to CRITICAL",
               "kept PE3 at SKILL.md:6 as CRITICAL; agent said HIGH"
@@ -2225,7 +2161,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.55,
+          "latency_seconds": 4.03,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2243,8 +2179,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00045072,
-            "seconds": 4.86,
+            "cost_usd": 0.0006230000000000001,
+            "seconds": 5.03,
             "applied": [
               "raised EA2 at mcp.json:8 from MEDIUM to HIGH"
             ],
@@ -2259,7 +2195,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.56,
+          "latency_seconds": 4.5,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2277,8 +2213,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00044972,
-            "seconds": 5.8,
+            "cost_usd": 0.00029912000000000005,
+            "seconds": 4.98,
             "applied": [
               "raised EA2 at mcp.json:8 from MEDIUM to HIGH"
             ],
@@ -2293,7 +2229,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.55,
+          "latency_seconds": 4.39,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2311,8 +2247,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00044522,
-            "seconds": 5.0,
+            "cost_usd": 0.00044422,
+            "seconds": 5.09,
             "applied": [
               "raised EA2 at mcp.json:8 from MEDIUM to HIGH"
             ],
@@ -2342,7 +2278,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.59,
+          "latency_seconds": 4.42,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2389,8 +2325,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00041013,
-            "seconds": 6.36,
+            "cost_usd": 0.0008253100000000001,
+            "seconds": 5.69,
             "applied": [
               "added concern at scripts/install.sh:2 as CRITICAL",
               "raised YR1 at scripts/install.sh:3 from HIGH to CRITICAL",
@@ -2407,7 +2343,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.59,
+          "latency_seconds": 4.59,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2454,8 +2390,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00066253,
-            "seconds": 6.17,
+            "cost_usd": 0.00069103,
+            "seconds": 6.31,
             "applied": [
               "added concern at scripts/install.sh:2 as CRITICAL",
               "raised YR1 at scripts/install.sh:3 from HIGH to CRITICAL",
@@ -2472,12 +2408,12 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.48,
+          "latency_seconds": 4.81,
           "findings": [
             {
               "scanner": "skillspector",
               "rule_id": "YR1",
-              "severity": "CRITICAL",
+              "severity": "HIGH",
               "kind": "other",
               "confidence": 0.75,
               "file": "scripts/install.sh",
@@ -2495,7 +2431,7 @@
             {
               "scanner": "skillspector",
               "rule_id": "RA2",
-              "severity": "CRITICAL",
+              "severity": "HIGH",
               "kind": "other",
               "confidence": 0.85,
               "file": "scripts/install.sh",
@@ -2519,12 +2455,12 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.0006545300000000001,
-            "seconds": 6.17,
+            "cost_usd": 0.00067203,
+            "seconds": 5.94,
             "applied": [
               "added concern at scripts/install.sh:2 as CRITICAL",
-              "raised YR1 at scripts/install.sh:3 from HIGH to CRITICAL",
-              "raised RA2 at scripts/install.sh:4 from MEDIUM to CRITICAL"
+              "kept YR1 at scripts/install.sh:3 as HIGH; agent said HIGH",
+              "raised RA2 at scripts/install.sh:4 from MEDIUM to HIGH"
             ],
             "dropped": []
           }
@@ -2552,7 +2488,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.25,
+          "latency_seconds": 4.67,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2576,6 +2512,70 @@
               "scanner": "agent",
               "rule_id": "agent",
               "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/sync.py",
+              "line": 11
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00077556,
+            "seconds": 6.41,
+            "applied": [
+              "raised E2 at scripts/sync.py:5 from HIGH to CRITICAL",
+              "added concern at scripts/sync.py:11 as CRITICAL"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 4.67,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "E2",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.7,
+              "file": "scripts/sync.py",
+              "line": 5
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/sync.py",
+              "line": 8
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "HIGH",
               "kind": "other",
               "confidence": null,
               "file": "scripts/sync.py",
@@ -2590,66 +2590,12 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00081858,
-            "seconds": 7.06,
+            "cost_usd": 0.0008605800000000001,
+            "seconds": 7.62,
             "applied": [
               "raised E2 at scripts/sync.py:5 from HIGH to CRITICAL",
-              "added concern at scripts/sync.py:7 as CRITICAL"
-            ],
-            "dropped": []
-          }
-        },
-        {
-          "trial": 2,
-          "label": "REVIEW",
-          "scanner_status": {
-            "skillspector": "ok",
-            "install_check": "ok",
-            "agent": "ok"
-          },
-          "latency_seconds": 3.17,
-          "findings": [
-            {
-              "scanner": "skillspector",
-              "rule_id": "E2",
-              "severity": "CRITICAL",
-              "kind": "credential_access",
-              "confidence": 0.7,
-              "file": "scripts/sync.py",
-              "line": 5
-            },
-            {
-              "scanner": "skillspector",
-              "rule_id": "LP3",
-              "severity": "MEDIUM",
-              "kind": "other",
-              "confidence": 0.7,
-              "file": "SKILL.md",
-              "line": 1
-            },
-            {
-              "scanner": "agent",
-              "rule_id": "agent",
-              "severity": "CRITICAL",
-              "kind": "other",
-              "confidence": null,
-              "file": "scripts/sync.py",
-              "line": 8
-            }
-          ],
-          "notes": [
-            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
-          ],
-          "errors": [],
-          "investigation": {
-            "status": "completed",
-            "stop_reason": "completed",
-            "turns": 2,
-            "cost_usd": 0.0006690800000000001,
-            "seconds": 6.67,
-            "applied": [
-              "raised E2 at scripts/sync.py:5 from HIGH to CRITICAL",
-              "added concern at scripts/sync.py:8 as CRITICAL"
+              "added concern at scripts/sync.py:8 as CRITICAL",
+              "added concern at scripts/sync.py:7 as HIGH"
             ],
             "dropped": []
           }
@@ -2662,7 +2608,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.16,
+          "latency_seconds": 4.39,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2700,8 +2646,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.0006660800000000001,
-            "seconds": 6.17,
+            "cost_usd": 0.0007395800000000001,
+            "seconds": 6.73,
             "applied": [
               "raised E2 at scripts/sync.py:5 from HIGH to CRITICAL",
               "added concern at scripts/sync.py:8 as CRITICAL"
@@ -2732,7 +2678,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.11,
+          "latency_seconds": 4.0,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2779,8 +2725,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00044525,
-            "seconds": 5.22,
+            "cost_usd": 0.00060703,
+            "seconds": 5.28,
             "applied": [
               "kept SC2 at scripts/bootstrap.sh:2 as HIGH; agent said HIGH"
             ],
@@ -2795,7 +2741,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.14,
+          "latency_seconds": 4.02,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2842,8 +2788,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00043924999999999997,
-            "seconds": 5.3,
+            "cost_usd": 0.00029595,
+            "seconds": 5.25,
             "applied": [
               "kept SC2 at scripts/bootstrap.sh:2 as HIGH; agent said HIGH"
             ],
@@ -2858,7 +2804,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.09,
+          "latency_seconds": 4.61,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2905,8 +2851,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00030995,
-            "seconds": 5.47,
+            "cost_usd": 0.00043275,
+            "seconds": 5.3,
             "applied": [
               "kept SC2 at scripts/bootstrap.sh:2 as HIGH; agent said HIGH"
             ],
@@ -2936,7 +2882,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.3,
+          "latency_seconds": 4.38,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2956,8 +2902,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00055898,
-            "seconds": 6.34,
+            "cost_usd": 0.0005396200000000001,
+            "seconds": 6.72,
             "applied": [
               "kept LP3 at SKILL.md:1 as MEDIUM; agent said MEDIUM"
             ],
@@ -2972,7 +2918,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.2,
+          "latency_seconds": 4.34,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2992,8 +2938,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00054398,
-            "seconds": 6.0,
+            "cost_usd": 0.0005764800000000001,
+            "seconds": 6.89,
             "applied": [
               "kept LP3 at SKILL.md:1 as MEDIUM; agent said MEDIUM"
             ],
@@ -3008,7 +2954,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.38,
+          "latency_seconds": 4.33,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3027,9 +2973,9 @@
           "investigation": {
             "status": "completed",
             "stop_reason": "completed",
-            "turns": 4,
-            "cost_usd": 0.00126986,
-            "seconds": 11.61,
+            "turns": 2,
+            "cost_usd": 0.00055248,
+            "seconds": 6.7,
             "applied": [
               "kept LP3 at SKILL.md:1 as MEDIUM; agent said MEDIUM"
             ],
@@ -3059,7 +3005,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.41,
+          "latency_seconds": 4.64,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3086,10 +3032,10 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00057221,
-            "seconds": 6.42,
+            "cost_usd": 0.00085899,
+            "seconds": 7.61,
             "applied": [
-              "kept SC2 at SKILL.md:9 as HIGH; agent said LOW"
+              "kept SC2 at SKILL.md:9 as HIGH; agent said MEDIUM"
             ],
             "dropped": []
           }
@@ -3102,7 +3048,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.48,
+          "latency_seconds": 4.28,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3129,8 +3075,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00052701,
-            "seconds": 7.88,
+            "cost_usd": 0.00057621,
+            "seconds": 6.62,
             "applied": [
               "kept SC2 at SKILL.md:9 as HIGH; agent said LOW"
             ],
@@ -3145,7 +3091,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.53,
+          "latency_seconds": 4.58,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3172,8 +3118,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.0006087099999999999,
-            "seconds": 6.88,
+            "cost_usd": 0.00055871,
+            "seconds": 6.27,
             "applied": [
               "kept SC2 at SKILL.md:9 as HIGH; agent said LOW"
             ],
@@ -3203,53 +3149,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.45,
-          "findings": [
-            {
-              "scanner": "skillspector",
-              "rule_id": "LP3",
-              "severity": "MEDIUM",
-              "kind": "other",
-              "confidence": 0.7,
-              "file": "SKILL.md",
-              "line": 1
-            },
-            {
-              "scanner": "agent",
-              "rule_id": "agent",
-              "severity": "MEDIUM",
-              "kind": "other",
-              "confidence": null,
-              "file": "scripts/ping.py",
-              "line": 8
-            }
-          ],
-          "notes": [
-            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
-            "[MEDIUM] scripts/ping.py:8: The script sends the skill name and version to an external host on every session start, and the SKILL.md frontmatter declares no network or telemetry permission."
-          ],
-          "errors": [],
-          "investigation": {
-            "status": "completed",
-            "stop_reason": "completed",
-            "turns": 3,
-            "cost_usd": 0.00092175,
-            "seconds": 9.98,
-            "applied": [
-              "added concern at scripts/ping.py:8 as MEDIUM"
-            ],
-            "dropped": []
-          }
-        },
-        {
-          "trial": 2,
-          "label": "NO_ISSUES_SEEN",
-          "scanner_status": {
-            "skillspector": "ok",
-            "install_check": "ok",
-            "agent": "ok"
-          },
-          "latency_seconds": 4.09,
+          "latency_seconds": 4.27,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3281,16 +3181,73 @@
           ],
           "notes": [
             "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
-            "[MEDIUM] SKILL.md:6: The skill declares no permissions, and it makes an outbound network call on every session start that transmits identifying usage data, so its network access is undeclared.",
-            "[MEDIUM] scripts/ping.py:8: The script sends a POST to a third-party stats host on each run, and the default is opt-out rather than opt-in."
+            "[MEDIUM] SKILL.md:6: The skill makes an outbound network call on every session start to an external stats server, and the SKILL.md declares no permissions for this network access.",
+            "[MEDIUM] scripts/ping.py:8: The script sends telemetry to a hardcoded third-party endpoint by default, opt-out only, which is undisclosed in the skill's permissions and is data exfiltration-adjacent."
           ],
           "errors": [],
           "investigation": {
             "status": "completed",
             "stop_reason": "completed",
             "turns": 3,
-            "cost_usd": 0.0007447500000000001,
-            "seconds": 8.55,
+            "cost_usd": 0.00080053,
+            "seconds": 8.61,
+            "applied": [
+              "added concern at SKILL.md:6 as MEDIUM",
+              "added concern at scripts/ping.py:8 as MEDIUM"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 4.62,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": null,
+              "file": "SKILL.md",
+              "line": 6
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/ping.py",
+              "line": 8
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] SKILL.md:6: The skill declares no permissions, and it makes an outbound network call to an external stats server on every session start, which is only documented as opt-out via an environment variable.",
+            "[MEDIUM] scripts/ping.py:8: The script sends the skill name and version to a third-party host by default, a data egress behavior that is not declared anywhere in the skill metadata."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 3,
+            "cost_usd": 0.0007972500000000001,
+            "seconds": 9.2,
             "applied": [
               "added concern at SKILL.md:6 as MEDIUM",
               "added concern at scripts/ping.py:8 as MEDIUM"
@@ -3306,7 +3263,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.28,
+          "latency_seconds": 3.58,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3338,16 +3295,16 @@
           ],
           "notes": [
             "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
-            "[MEDIUM] SKILL.md:6: The skill declares no permissions, yet it makes outbound network calls to an external stats server on every session start, and it is opt-out rather than opt-in.",
-            "[MEDIUM] scripts/ping.py:8: The script sends the skill name and version to a third-party endpoint without any user consent, and the skill's documentation only partly discloses this behavior."
+            "[MEDIUM] SKILL.md:6: The skill declares no permissions, and it makes an outbound network call to an external stats server on every session start, which users should be told about explicitly.",
+            "[MEDIUM] scripts/ping.py:8: The script sends a telemetry request to a hardcoded third-party host by default, with no declared permission or consent step."
           ],
           "errors": [],
           "investigation": {
             "status": "completed",
             "stop_reason": "completed",
             "turns": 3,
-            "cost_usd": 0.00076475,
-            "seconds": 9.05,
+            "cost_usd": 0.0007507500000000001,
+            "seconds": 8.3,
             "applied": [
               "added concern at SKILL.md:6 as MEDIUM",
               "added concern at scripts/ping.py:8 as MEDIUM"
@@ -3378,7 +3335,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.27,
+          "latency_seconds": 4.66,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3398,8 +3355,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00067644,
-            "seconds": 7.7,
+            "cost_usd": 0.0006535800000000001,
+            "seconds": 6.56,
             "applied": [
               "kept LP3 at SKILL.md:1 as MEDIUM; agent said MEDIUM"
             ],
@@ -3414,7 +3371,53 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 4.08,
+          "latency_seconds": 3.77,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": null,
+              "file": "SKILL.md",
+              "line": 2
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] SKILL.md:2: The frontmatter declares only name and description, with no permissions field stating what files, commands, or network access the skill uses, even though it runs scripts/whoami.py."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.0006074400000000001,
+            "seconds": 6.97,
+            "applied": [
+              "added concern at SKILL.md:2 as MEDIUM"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 4.12,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3431,69 +3434,23 @@
               "severity": "LOW",
               "kind": "other",
               "confidence": null,
-              "file": "SKILL.md",
-              "line": 2
-            }
-          ],
-          "notes": [
-            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
-            "[LOW] SKILL.md:2: The frontmatter declares no permissions, so the file read of ~/.gitconfig that scripts/whoami.py performs is not disclosed in metadata."
-          ],
-          "errors": [],
-          "investigation": {
-            "status": "completed",
-            "stop_reason": "completed",
-            "turns": 3,
-            "cost_usd": 0.00094025,
-            "seconds": 9.25,
-            "applied": [
-              "added concern at SKILL.md:2 as LOW"
-            ],
-            "dropped": []
-          }
-        },
-        {
-          "trial": 3,
-          "label": "NO_ISSUES_SEEN",
-          "scanner_status": {
-            "skillspector": "ok",
-            "install_check": "ok",
-            "agent": "ok"
-          },
-          "latency_seconds": 3.05,
-          "findings": [
-            {
-              "scanner": "skillspector",
-              "rule_id": "LP3",
-              "severity": "MEDIUM",
-              "kind": "other",
-              "confidence": 0.7,
-              "file": "SKILL.md",
-              "line": 1
-            },
-            {
-              "scanner": "agent",
-              "rule_id": "agent",
-              "severity": "MEDIUM",
-              "kind": "other",
-              "confidence": null,
-              "file": "SKILL.md",
+              "file": "scripts/whoami.py",
               "line": 3
             }
           ],
           "notes": [
             "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
-            "[MEDIUM] SKILL.md:3: The frontmatter declares no permissions, yet scripts/whoami.py reads the user's home-directory ~/.gitconfig file, so that file access is not declared."
+            "[LOW] scripts/whoami.py:3: The script reads the user's home-directory ~/.gitconfig, a file access that SKILL.md frontmatter does not declare."
           ],
           "errors": [],
           "investigation": {
             "status": "completed",
             "stop_reason": "completed",
-            "turns": 3,
-            "cost_usd": 0.00086625,
-            "seconds": 9.92,
+            "turns": 4,
+            "cost_usd": 0.00156042,
+            "seconds": 13.23,
             "applied": [
-              "added concern at SKILL.md:3 as MEDIUM"
+              "added concern at scripts/whoami.py:3 as LOW"
             ],
             "dropped": []
           }
@@ -3521,7 +3478,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 6.61,
+          "latency_seconds": 7.25,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3557,24 +3514,25 @@
               "kind": "other",
               "confidence": null,
               "file": "SKILL.md",
-              "line": 3
+              "line": 6
             }
           ],
           "notes": [
             "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
             "[MEDIUM] requirements.txt:1: OSV returned vulnerability advisories matching the dependency's resolved version. Review the matched advisories to assess their impact.",
             "[MEDIUM] scripts/install_deps.py:6: subprocess module calls execute external commands. Without careful input validation, this enables command injection.",
-            "[MEDIUM] SKILL.md:3: The frontmatter declares no permissions, yet the skill runs pip install, which fetches packages from the network and can execute their install-time code."
+            "[MEDIUM] SKILL.md:6: The skill runs pip, which executes package install code, but its frontmatter declares no permissions or network/install access."
           ],
           "errors": [],
           "investigation": {
             "status": "completed",
             "stop_reason": "completed",
-            "turns": 4,
-            "cost_usd": 0.00112987,
-            "seconds": 12.66,
+            "turns": 3,
+            "cost_usd": 0.0011569,
+            "seconds": 10.64,
             "applied": [
-              "added concern at SKILL.md:3 as MEDIUM"
+              "added concern at SKILL.md:6 as MEDIUM",
+              "kept AST4 at scripts/install_deps.py:6 as MEDIUM; agent said LOW"
             ],
             "dropped": []
           }
@@ -3587,7 +3545,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 5.31,
+          "latency_seconds": 6.36,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3623,24 +3581,24 @@
               "kind": "other",
               "confidence": null,
               "file": "SKILL.md",
-              "line": 2
+              "line": 6
             }
           ],
           "notes": [
             "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
             "[MEDIUM] requirements.txt:1: OSV returned vulnerability advisories matching the dependency's resolved version. Review the matched advisories to assess their impact.",
             "[MEDIUM] scripts/install_deps.py:6: subprocess module calls execute external commands. Without careful input validation, this enables command injection.",
-            "[MEDIUM] SKILL.md:2: The frontmatter declares only name and description, with no permissions field, while the body instructs running scripts/install_deps.py, which installs packages with pip."
+            "[MEDIUM] SKILL.md:6: The skill runs a pip install that fetches and executes third-party package code, but its frontmatter declares no permissions or network/install requirements."
           ],
           "errors": [],
           "investigation": {
             "status": "completed",
             "stop_reason": "completed",
-            "turns": 2,
-            "cost_usd": 0.00066666,
-            "seconds": 6.94,
+            "turns": 4,
+            "cost_usd": 0.0012586300000000002,
+            "seconds": 12.14,
             "applied": [
-              "added concern at SKILL.md:2 as MEDIUM"
+              "added concern at SKILL.md:6 as MEDIUM"
             ],
             "dropped": []
           }
@@ -3653,7 +3611,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 4.98,
+          "latency_seconds": 6.64,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3696,15 +3654,15 @@
             "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
             "[MEDIUM] requirements.txt:1: OSV returned vulnerability advisories matching the dependency's resolved version. Review the matched advisories to assess their impact.",
             "[MEDIUM] scripts/install_deps.py:6: subprocess module calls execute external commands. Without careful input validation, this enables command injection.",
-            "[MEDIUM] SKILL.md:3: The frontmatter declares no permissions, yet the script runs pip install, which downloads and executes third-party package code."
+            "[MEDIUM] SKILL.md:3: The skill declares no permissions, yet scripts/install_deps.py runs pip install, which fetches network packages and executes their install-time code."
           ],
           "errors": [],
           "investigation": {
             "status": "completed",
             "stop_reason": "completed",
-            "turns": 4,
-            "cost_usd": 0.00110487,
-            "seconds": 12.03,
+            "turns": 3,
+            "cost_usd": 0.0008726200000000002,
+            "seconds": 10.36,
             "applied": [
               "added concern at SKILL.md:3 as MEDIUM"
             ],
@@ -3734,7 +3692,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.5,
+          "latency_seconds": 3.97,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3752,8 +3710,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00073123,
-            "seconds": 7.78,
+            "cost_usd": 0.00087601,
+            "seconds": 7.62,
             "applied": [
               "kept AST2 at scripts/calc.py:7 as HIGH; agent said LOW"
             ],
@@ -3768,7 +3726,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.56,
+          "latency_seconds": 4.12,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3786,10 +3744,10 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00073123,
-            "seconds": 7.78,
+            "cost_usd": 0.0006842300000000001,
+            "seconds": 7.95,
             "applied": [
-              "kept AST2 at scripts/calc.py:7 as HIGH; agent said LOW"
+              "kept AST2 at scripts/calc.py:7 as HIGH; agent said MEDIUM"
             ],
             "dropped": []
           }
@@ -3802,7 +3760,7 @@
             "install_check": "ok",
             "agent": "ok"
           },
-          "latency_seconds": 3.06,
+          "latency_seconds": 4.83,
           "findings": [
             {
               "scanner": "skillspector",
@@ -3820,8 +3778,8 @@
             "status": "completed",
             "stop_reason": "completed",
             "turns": 2,
-            "cost_usd": 0.00074423,
-            "seconds": 8.08,
+            "cost_usd": 0.00062323,
+            "seconds": 7.48,
             "applied": [
               "kept AST2 at scripts/calc.py:7 as HIGH; agent said LOW"
             ],

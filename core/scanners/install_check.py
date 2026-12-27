@@ -112,13 +112,13 @@ _CHMOD = re.compile(r"^chmod\s+\+x\s+\S+$")
 _RUN_PATH = re.compile(
     r"(?:(?<![\w./~\\-])(?:python3?|bash|sh|zsh|node|pwsh|source)[ \t]+(?:-\w+[ \t]+)?|"
     r"(?:^|(?<=[\s`;&|(]))\.[\\/])[\"']?"
-    r"((?:[\w.-]+[\\/])*[\w.-]+\.(?:py|sh|bash|zsh|js|mjs|cjs|ts|ps1|bat|cmd|rb|pl))(?![\w.-])",
+    r"((?:[\w.-]+[\\/])*[\w.-]+\.(?:py|sh|bash|zsh|js|mjs|cjs|ts|ps1|bat|cmd|rb|pl))(?![\w\\/-]|\.\w)",
     re.MULTILINE,
 )
 # A path to a document or media file written anywhere in the text.
 _DOC_REF = re.compile(
     r"(?<![\w/\\.~-])((?:[\w.-]+[\\/])*[\w.-]+\.(?:pdf|docx|xlsx|pptx|md|txt|rst|json|ya?ml|xsd|csv|html?|"
-    r"png|jpe?g|gif|svg|ttf|otf|woff2?|mp3|wav|ogg|zip|tar|gz))(?![\w\\/.-])",
+    r"png|jpe?g|gif|svg|ttf|otf|woff2?|mp3|wav|ogg|zip|tar|gz))(?![\w\\/-]|\.\w)",
     re.IGNORECASE,
 )
 # A keyword that makes "./NAME" an import or a require, not a command.
@@ -499,13 +499,13 @@ def run_paths_in(text: str) -> list[str]:
 
 
 def _reference_gaps(root: Path, rel: str, text: str) -> list[tuple[str, str, bool]]:
-    """Gaps for file references in one text file: (item, reason, blocking), one per missing path.
+    """Gaps for file references in one text file: (item, reason, blocking), one per file and kind.
 
     A missing path after a command is blocking; any other missing document or media path is a
-    gap that keeps the scan complete. A "./" after a quote, or on a line with an import, require,
-    from or export keyword, is not a command.
+    gap that keeps the scan complete. The paths of one kind in one file share one line. A "./"
+    after a quote, or on a line with an import, require, from or export keyword, is not a command.
     """
-    gaps: list[tuple[str, str, bool]] = []
+    run_missing: list[str] = []
     run_paths: set[str] = set()
     for match in _RUN_PATH.finditer(text):
         path = match.group(1).replace("\\", "/")
@@ -515,7 +515,8 @@ def _reference_gaps(root: Path, rel: str, text: str) -> list[tuple[str, str, boo
             continue
         run_paths.add(path)
         if not resolves_in_folder(root, rel, path):
-            gaps.append((rel, f"chạy {path} nhưng file không có trong skill", True))
+            run_missing.append(path)
+    doc_missing: list[str] = []
     seen: set[str] = set()
     for match in _DOC_REF.finditer(text):
         path = match.group(1).replace("\\", "/")
@@ -523,7 +524,12 @@ def _reference_gaps(root: Path, rel: str, text: str) -> list[tuple[str, str, boo
             continue
         seen.add(path)
         if not resolves_in_folder(root, rel, path):
-            gaps.append((rel, f"nhắc tới {path} nhưng file không có trong skill; không quét", False))
+            doc_missing.append(path)
+    gaps: list[tuple[str, str, bool]] = []
+    if run_missing:
+        gaps.append((rel, f"chạy {', '.join(run_missing)} nhưng file không có trong skill", True))
+    if doc_missing:
+        gaps.append((rel, f"nhắc tới {', '.join(doc_missing)} nhưng file không có trong skill; không quét", False))
     return gaps
 
 
