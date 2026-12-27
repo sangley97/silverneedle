@@ -16,3 +16,6 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
+
+# Local run data (events DB, per-run files)
+runs/

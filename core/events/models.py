@@ -1,0 +1,149 @@
+"""Event types written to the run log.
+
+Each event type has one Pydantic model. Writing an event whose data does not
+match its model raises at write time, so a bad event never reaches SQLite.
+
+The log never stores file contents, full prompts or secrets. Summaries are
+capped at SUMMARY_MAX chars and carry paths and counts, not bodies.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+SCHEMA_VERSION = 1
+SUMMARY_MAX = 200
+
+Summary = Field(max_length=SUMMARY_MAX)
+
+
+class _Data(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class RunCreated(_Data):
+    source_url: str = Summary
+    commit: str | None = Field(default=None, max_length=64)
+    kind: Literal["skill", "plugin", "repo"]
+
+
+class RunResumed(_Data):
+    from_step: str = Field(max_length=64)
+    from_turn: int | None = Field(default=None, ge=0)
+
+
+class RunFinished(_Data):
+    status: Literal["done", "failed", "stopped"]
+    reason: str = Summary
+
+
+class StepStarted(_Data):
+    step: str = Field(max_length=64)
+
+
+class StepFinished(_Data):
+    step: str = Field(max_length=64)
+    status: Literal["done", "failed", "skipped"]
+    duration_ms: int = Field(ge=0)
+
+
+class ScannerFinished(_Data):
+    scanner: str = Field(max_length=64)
+    version: str = Field(max_length=64)
+    status: Literal["ok", "error", "timeout"]
+    duration_ms: int = Field(ge=0)
+    scanned_count: int = Field(ge=0)
+    gaps: list[str] = Field(default_factory=list, max_length=200)
+
+
+class FindingAdded(_Data):
+    scanner: str = Field(max_length=64)
+    rule_id: str = Field(max_length=128)
+    severity: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL", "UNKNOWN"]
+    kind: str = Field(max_length=64)
+    tier: Literal["block", "review", "note"]
+    file: str | None = Field(default=None, max_length=SUMMARY_MAX)
+    line: int | None = Field(default=None, ge=1)
+
+
+class ModelCalled(_Data):
+    model: str = Field(max_length=128)
+    input_tokens: int = Field(ge=0)
+    cache_read_tokens: int = Field(ge=0)
+    cache_write_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+    duration_ms: int = Field(ge=0)
+    attempt: int = Field(ge=1)
+
+
+class AgentFinished(_Data):
+    agent: str = Field(max_length=64)
+    stop_reason: Literal[
+        "done", "max_turns", "max_tokens", "max_time", "repeated_call", "error"
+    ]
+    turns: int = Field(ge=0)
+
+
+class ToolFinished(_Data):
+    tool: str = Field(max_length=64)
+    args_summary: str = Summary
+    status: Literal["ok", "error"]
+    duration_ms: int = Field(ge=0)
+
+
+class ToolBlocked(_Data):
+    tool: str = Field(max_length=64)
+    args_summary: str = Summary
+    rule: str = Field(max_length=128)
+
+
+class ApprovalRequested(_Data):
+    approval_id: str = Field(max_length=64)
+    action: str = Field(max_length=64)
+    reason: str = Summary
+
+
+class ApprovalResolved(_Data):
+    approval_id: str = Field(max_length=64)
+    action: str = Field(max_length=64)
+    reason: str = Summary
+    decision: Literal["approve", "deny"]
+
+
+class CheckpointSaved(_Data):
+    step: str = Field(max_length=64)
+    turn: int | None = Field(default=None, ge=0)
+    path: str = Field(max_length=SUMMARY_MAX)
+
+
+class VerdictDecided(_Data):
+    label: str = Field(max_length=64)
+    scanned: int = Field(ge=0)
+    not_scanned: int = Field(ge=0)
+    errors: int = Field(ge=0)
+
+
+# Registry: event type -> data model. The store refuses any type not listed here.
+EVENT_MODELS: dict[str, type[_Data]] = {
+    "run.created": RunCreated,
+    "run.resumed": RunResumed,
+    "run.finished": RunFinished,
+    "step.started": StepStarted,
+    "step.finished": StepFinished,
+    "scanner.finished": ScannerFinished,
+    "finding.added": FindingAdded,
+    "model.called": ModelCalled,
+    "agent.finished": AgentFinished,
+    "tool.finished": ToolFinished,
+    "tool.blocked": ToolBlocked,
+    "approval.requested": ApprovalRequested,
+    "approval.resolved": ApprovalResolved,
+    "checkpoint.saved": CheckpointSaved,
+    "verdict.decided": VerdictDecided,
+}
+
+EVENT_TYPES = tuple(EVENT_MODELS)
+
+__all__ = ["EVENT_MODELS", "EVENT_TYPES", "SCHEMA_VERSION", "SUMMARY_MAX"]

@@ -7,6 +7,15 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# Local API (apps/api). Pinned exactly; install into a venv outside the repo.
+api = [
+    "fastapi==0.168.5",
+    "starlette==1.11.2",
+    "pydantic==2.14.4",
+    "uvicorn==0.38.0",
+]
+# Used by tests/test_api.py (FastAPI TestClient).
+api-test = ["httpx==0.28.1", "pytest==8.4.2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
