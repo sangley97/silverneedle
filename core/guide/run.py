@@ -20,14 +20,17 @@ import json
 import random
 import shutil
 import time
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from core.guide.brief import Brief, GuideResult, GuideInput
 from core.guide.loop import AgentOutcome, run_agent
 from core.guide.schema import (
+    DRAFT_EXAMPLE,
+    REVIEW_EXAMPLE,
     SECTIONS,
     Draft,
     Point,
@@ -42,18 +45,35 @@ from core.harness.tools import ReadOnlyTools, ToolError
 
 WRITER_FILE = "guide-writer.md"
 REVIEWER_FILE = "reviewer.md"
-WRITER_LIMITS = Limits(max_turns=12, max_seconds=300.0, max_tokens=300_000)
-REVIEWER_LIMITS = Limits(max_turns=8, max_seconds=240.0, max_tokens=200_000)
+# Two corrections after a rejected reply, not one: the first correction often only fixes one key.
+WRITER_LIMITS = Limits(max_turns=12, max_seconds=300.0, max_tokens=300_000, max_format_retries=2)
+REVIEWER_LIMITS = Limits(max_turns=8, max_seconds=240.0, max_tokens=200_000, max_format_retries=2)
 
-# Words that judge the project. They are removed from the guide, because the label decides safety.
-JUDGEMENT_WORDS = ("an toàn", "không có rủi ro", "không nguy hiểm", "đáng tin", "không độc hại")
+# Words that judge the project: they are removed from the guide, because the label decides safety.
+# Matching ignores case and accents, so "vô hại" and "vo hai" both match.
+JUDGEMENT_WORDS = (
+    "an toan", "khong co rui ro", "khong nguy hiem", "dang tin", "tin cay", "khong doc hai",
+    "vo hai", "yen tam", "da duoc kiem dinh", "safe", "harmless", "trusted",
+)
 
 SCHEMA_VERSION = 1
+# Bump when the way a result is produced changes (the rules that decide what a reader sees).
+RULES_VERSION = 2
+MIN_QUOTE_CHARS = 8
+
+
+def _plain(text: str) -> str:
+    """Lowercase, accents removed, đ mapped to d."""
+    decomposed = unicodedata.normalize("NFKD", text.replace("đ", "d").replace("Đ", "D"))
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
+
+
+_PLAIN_WORDS = tuple(_plain(word) for word in JUDGEMENT_WORDS)
 
 
 def is_judgement(text: str) -> bool:
-    lowered = text.lower()
-    return any(word in lowered for word in JUDGEMENT_WORDS)
+    plain = _plain(text)
+    return any(word in plain for word in _PLAIN_WORDS)
 
 
 def draft_gate(tools: ReadOnlyTools) -> Callable[[Any], str | None]:
@@ -84,9 +104,13 @@ def _citation_problem(tools: ReadOnlyTools, file: str, line: int, quote: str) ->
     if line > len(lines):
         return f"{file} has {len(lines)} lines, so line {line} does not exist"
     needle = quote.strip()
+    text = lines[line - 1].strip()
+    # A quote must be long enough to find its line again. A line shorter than that must be quoted whole.
+    if len(needle) < min(MIN_QUOTE_CHARS, len(text)):
+        return f"the quote is too short: at least {min(MIN_QUOTE_CHARS, len(text))} characters, or the whole line"
     if needle and needle in lines[line - 1]:
         return None
-    elsewhere = [n for n, text in enumerate(lines, start=1) if needle and needle in text]
+    elsewhere = [n for n, text_ in enumerate(lines, start=1) if needle and needle in text_]
     if elsewhere:
         where = ", ".join(str(n) for n in elsewhere[:5])
         return f"the quote is on line {where} of {file}, not line {line}"
@@ -128,11 +152,29 @@ def _escape(text: str, tag: str) -> str:
     return text.replace(f"</{tag}", f"<\\/{tag}")
 
 
+class Hooks(Protocol):
+    """Wraps the model and the tools of one agent. The workflow passes its observer, which records
+    each call and checks the stop flag before it; tests and the default pass nothing."""
+
+    def wrap_model(self, model: ModelCaller, actor: str) -> ModelCaller: ...
+
+    def wrap_tools(self, tools: ReadOnlyTools, actor: str) -> ReadOnlyTools: ...
+
+
+class _NoHooks:
+    def wrap_model(self, model: ModelCaller, actor: str) -> ModelCaller:
+        return model
+
+    def wrap_tools(self, tools: ReadOnlyTools, actor: str) -> ReadOnlyTools:
+        return tools
+
+
 def write_guide(
     inp: GuideInput,
     run_dir: Path,
     model: ModelCaller,
     *,
+    hooks: Hooks | None = None,
     writer_limits: Limits = WRITER_LIMITS,
     reviewer_limits: Limits = REVIEWER_LIMITS,
     clock: Callable[[], float] = time.monotonic,
@@ -140,21 +182,22 @@ def write_guide(
     rng: random.Random | None = None,
 ) -> GuideResult:
     """Run writer, filter and reviewer. Never changes the label; returns what the page should show."""
+    hooks = hooks or _NoHooks()
     writer = load_agent_prompt(AGENT_DIR / WRITER_FILE)
     reviewer = load_agent_prompt(AGENT_DIR / REVIEWER_FILE)
-    guide_dir = run_dir
-    guide_dir.mkdir(parents=True, exist_ok=True)
-    tools = ReadOnlyTools(inp.source)
-    provenance = {"model_requested": DEFAULT_MODEL}
+    run_dir.mkdir(parents=True, exist_ok=True)
+    checked = ReadOnlyTools(inp.source)
+    provenance = {"model_requested": DEFAULT_MODEL, "rules_version": RULES_VERSION}
 
-    _write_brief(guide_dir / "brief-writer.json", Brief(
+    _write_brief(run_dir / "brief-writer.json", Brief(
         agent=writer.name, goal=writer_task(inp), kind=inp.kind, commit=inp.commit,
         scope=inp.scope, tools=writer.tools, output="guide-draft-v1",
     ))
     draft_run = run_agent(
-        "guide-writer", writer, tools, model, writer_task(inp), parse_draft_reply, draft_gate(tools),
-        writer_limits, clock=clock, sleep=sleep, rng=rng,
-        trace_path=guide_dir / "trace.jsonl", provenance=provenance,
+        "guide-writer", writer, hooks.wrap_tools(ReadOnlyTools(inp.source), "agent:guide-writer"),
+        hooks.wrap_model(model, "agent:guide-writer"), writer_task(inp), parse_draft_reply,
+        draft_gate(checked), writer_limits, example=DRAFT_EXAMPLE,
+        clock=clock, sleep=sleep, rng=rng, trace_path=run_dir / "trace.jsonl", provenance=provenance,
     )
     agents = {"writer": _agent_row(draft_run)}
     if not draft_run.completed:
@@ -162,7 +205,8 @@ def write_guide(
                        agents=agents)
 
     draft: Draft = draft_run.report
-    checks: list[dict[str, Any]] = [{"name": "citations_checked", "passed": True, "detail": "mọi trích dẫn khớp file và dòng"}]
+    checks: list[dict[str, Any]] = [{"name": "citations_checked", "passed": True,
+                                     "detail": "mọi trích dẫn khớp file, dòng và có đủ độ dài"}]
     points = [p for p in draft.points if not is_judgement(p.text)]
     unknown = [u for u in draft.unknown if not is_judgement(u)]
     removed_wording = len(draft.points) - len(points) + len(draft.unknown) - len(unknown)
@@ -172,14 +216,15 @@ def write_guide(
         return _result(inp, "failed", "không có ý nào đủ căn cứ để đưa vào hướng dẫn", unknown=unknown,
                        checks=checks, agents=agents)
 
-    _write_brief(guide_dir / "brief-reviewer.json", Brief(
+    _write_brief(run_dir / "brief-reviewer.json", Brief(
         agent=reviewer.name, goal="Mark each drafted point supported or not by its cited lines.",
         kind=inp.kind, commit=inp.commit, scope=inp.scope, tools=reviewer.tools, output="guide-review-v1",
     ))
     review_run = run_agent(
-        "reviewer", reviewer, tools, model, reviewer_task(list(points)), parse_review_reply,
-        review_gate(len(points)), reviewer_limits, clock=clock, sleep=sleep, rng=rng,
-        trace_path=guide_dir / "trace.jsonl", provenance=provenance,
+        "reviewer", reviewer, hooks.wrap_tools(ReadOnlyTools(inp.source), "agent:reviewer"),
+        hooks.wrap_model(model, "agent:reviewer"), reviewer_task(list(points)), parse_review_reply,
+        review_gate(len(points)), reviewer_limits, example=REVIEW_EXAMPLE,
+        clock=clock, sleep=sleep, rng=rng, trace_path=run_dir / "trace.jsonl", provenance=provenance,
     )
     agents["reviewer"] = _agent_row(review_run)
     if not review_run.completed:
@@ -218,6 +263,7 @@ def _result(
         })
     return GuideResult(
         schema_version=SCHEMA_VERSION,
+        rules_version=RULES_VERSION,
         status=status,
         reason=reason,
         commit=inp.commit,
@@ -242,16 +288,21 @@ def record_guide(run_dir: Path, result: GuideResult) -> None:
     tmp.replace(run_dir / "result.json")
 
 
-def real_guide(inp: GuideInput, run_dir: Path) -> GuideResult:
+def skipped_guide(inp: GuideInput, reason: str) -> GuideResult:
+    return _result(inp, "skipped", reason)
+
+
+def real_guide(inp: GuideInput, run_dir: Path, observer: Hooks | None = None) -> GuideResult:
     """Run the guide with the local claude CLI. Without the CLI the step is skipped, with the reason."""
     if shutil.which("claude") is None:
-        return _result(inp, "skipped", "chưa cài claude CLI, nên chưa viết hướng dẫn")
+        return skipped_guide(inp, "chưa cài claude CLI, nên chưa viết hướng dẫn")
     model = ClaudeCli(model=DEFAULT_MODEL)
-    return write_guide(inp, run_dir, model)
+    return write_guide(inp, run_dir, model, hooks=observer)
 
 
 __all__ = [
     "JUDGEMENT_WORDS",
+    "RULES_VERSION",
     "SCHEMA_VERSION",
     "is_judgement",
     "real_guide",

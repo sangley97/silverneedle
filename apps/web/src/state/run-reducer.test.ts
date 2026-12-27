@@ -165,4 +165,14 @@ describe("skills list and scan start", () => {
     ]);
     expect(state.findings[0].note).toBe(note);
   });
+
+  it("note mà agent chuyển thì hiện lý do của agent", () => {
+    const state = apply([
+      ev(1, "finding.added", { scanner: "skillspector", rule_id: "PE3", severity: "MEDIUM", kind: "credential_access",
+        tier: "note", file: "a.sh", line: 2, note: "PE3 (MEDIUM): ..." }, "scanner:skillspector"),
+      ev(2, "finding.raised", { scanner: "skillspector", rule_id: "PE3", file: "a.sh", line: 2, from_severity: "MEDIUM",
+        to_severity: "HIGH", from_tier: "note", to_tier: "note", reason: "đọc khoá SSH trong cùng hàm" }, "agent:investigator"),
+    ]);
+    expect(state.findings[0].note).toBe("Agent đánh giá: đọc khoá SSH trong cùng hàm");
+  });
 });

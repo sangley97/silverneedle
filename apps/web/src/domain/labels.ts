@@ -48,4 +48,13 @@ export const STEP_TEXT: Record<string, string> = {
 };
 
 // "guide" (hướng dẫn) chưa có trong workflow; không hiện như một bước.
-export const STEP_ORDER = ["fetch", "scan", "investigate", "verdict"] as const;
+export const STEP_ORDER = ["fetch", "scan", "investigate", "verdict", "guide"] as const;
+
+// Mẫu gốc: NOT_SCANNED_ALWAYS trong core/workflow/check.py. Các dòng này luôn có trong "Chưa quét" của mọi repo,
+// nên không phải lý do vì sao kết luận là Chưa đủ thông tin.
+export const NOT_SCANNED_ALWAYS = [
+  "chạy thử: không chạy mã của dự án",
+  "thư viện phụ thuộc: không cài và không quét",
+  "file nhị phân: không đọc nội dung",
+  "lịch sử commit: không quét",
+] as const;

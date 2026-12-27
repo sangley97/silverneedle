@@ -10,6 +10,8 @@ You cannot run commands. Reply with exactly one JSON object and nothing else. Th
 {"action":"read_file","path":"<relative file path>"}
 {"action":"grep","text":"<literal text, 2 to 200 characters>","path":"<relative directory or file, default .>"}
 {"action":"report","summary":"<two sentences at most, Vietnamese>","verdicts":[{"index":<integer, the point number>,"supported":true|false,"reason":"<short Vietnamese phrase>"}]}
+One complete example of a valid report (the content is only an illustration):
+{"action":"report","summary":"Ý được hỗ trợ.","verdicts":[{"index":1,"supported":true,"reason":"đúng dòng"}]}
 Rules:
 - Give exactly one verdict for every point number in the draft.
 - supported is true only when the cited lines say what the point says. A quote that matches but says something different is not support.

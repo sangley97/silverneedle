@@ -73,11 +73,13 @@ export function RunPage() {
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="space-y-4">
           <p className="text-sm text-[var(--soft)]">
-            {running
-              ? "Bạn có thể rời trang; lượt vẫn chạy."
-              : state.status === "done"
-                ? "Đã xong. Mở kết quả để xem nhãn."
-                : "Lượt không còn chạy."}
+            {state.verdict
+              ? `Đã có kết luận: ${state.verdict.label}. ${running ? "Hướng dẫn vẫn đang được viết." : "Mở kết quả để xem nhãn."}`
+              : running
+                ? "Bạn có thể rời trang; lượt vẫn chạy."
+                : state.status === "done"
+                  ? "Đã xong. Mở kết quả để xem nhãn."
+                  : "Lượt không còn chạy."}
           </p>
           <StepsList steps={state.steps} />
 
@@ -96,7 +98,7 @@ export function RunPage() {
             <Button variant="danger" onClick={stop} disabled={!running}>
               Dừng
             </Button>
-            {state.status === "done" && (
+            {state.verdict && (
               <Link
                 to={`/runs/${runId}/result`}
                 className="inline-flex items-center rounded-md bg-[var(--blue)] px-4 py-2 text-sm font-semibold text-white"

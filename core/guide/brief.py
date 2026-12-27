@@ -52,6 +52,7 @@ class Brief:
 @dataclass
 class GuideResult:
     schema_version: int
+    rules_version: int
     status: str  # done, failed or skipped
     reason: str  # shown to the reader when there is no guide
     commit: str | None
@@ -65,6 +66,7 @@ class GuideResult:
     def to_dict(self) -> dict[str, Any]:
         return {
             "schema_version": self.schema_version,
+            "rules_version": self.rules_version,
             "status": self.status,
             "reason": self.reason,
             "commit": self.commit,

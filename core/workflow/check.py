@@ -24,7 +24,7 @@ from pathlib import Path
 from core.events import EventStore
 from core.events.store import ConflictError
 from core.guide.brief import GuideInput, GuideResult
-from core.guide.run import real_guide, record_guide
+from core.guide.run import RULES_VERSION, real_guide, record_guide
 from core.harness.agent import AgentPromptError, load_agent_prompt
 from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli, ModelError, ModelReply
 from core.harness.escalation import escalate
@@ -54,7 +54,7 @@ NOT_SCANNED_ALWAYS = (
 
 Fetcher = Callable[[str, Path], SourceInfo]
 Investigator = Callable[[Warning, Path, Path, "Observer"], Investigation | None]
-GuideRunner = Callable[[GuideInput, Path], GuideResult]
+GuideRunner = Callable[[GuideInput, Path, "Observer"], GuideResult]
 LFS_NOTE_LIMIT = 20
 MAX_CONCURRENT_RUNS = 2  # more runs than this wait in a queue; a queued run writes nothing until it starts
 QUEUE_POLL_SECONDS = 0.5
@@ -277,13 +277,15 @@ def _check(
 
 def _run_guide(em: "_Emitter", guide: GuideRunner, inp: GuideInput, guide_dir: Path) -> None:
     started = time.monotonic()
+    observer = Observer(em)
     em.step_started("guide")
     try:
-        result = guide(inp, guide_dir)
+        result = guide(inp, guide_dir, observer)
     except ConflictError:
         raise
     except Exception as exc:  # a guide failure is recorded and does not touch the label
-        result = GuideResult(schema_version=1, status="failed", reason=f"lỗi nội bộ: {type(exc).__name__}",
+        result = GuideResult(schema_version=1, rules_version=RULES_VERSION, status="failed",
+                             reason=f"lỗi nội bộ: {type(exc).__name__}",
                              commit=inp.commit, kind=inp.kind, scope=inp.scope)
     record_guide(guide_dir, result)
     for name, row in result.agents.items():
@@ -330,22 +332,23 @@ def _lfs_notes(pointers: tuple[str, ...]) -> list[str]:
 
 
 class Observer:
-    """Writes model.called and tool.finished during the investigation, one event per call."""
+    """Writes model.called and tool.finished for an agent, one event per call. The stop check runs before each call."""
 
     def __init__(self, em: "_Emitter") -> None:
         self.em = em
 
-    def wrap_model(self, model: Any) -> "_RecordedModel":
-        return _RecordedModel(model, self.em)
+    def wrap_model(self, model: Any, actor: str = "agent:investigator") -> "_RecordedModel":
+        return _RecordedModel(model, self.em, actor)
 
-    def wrap_tools(self, tools: Any) -> "_RecordedTools":
-        return _RecordedTools(tools, self.em)
+    def wrap_tools(self, tools: Any, actor: str = "agent:investigator") -> "_RecordedTools":
+        return _RecordedTools(tools, self.em, actor)
 
 
 class _RecordedModel:
-    def __init__(self, inner: Any, em: "_Emitter") -> None:
+    def __init__(self, inner: Any, em: "_Emitter", actor: str = "agent:investigator") -> None:
         self._inner = inner
         self._em = em
+        self._actor = actor
         self._failed = 0  # failed attempts since the last reply; the next reply is attempt failed+1
 
     def ask(self, prompt: str, system: str, timeout: float) -> ModelReply:
@@ -367,7 +370,7 @@ class _RecordedModel:
                 "duration_ms": int(reply.seconds * 1000),
                 "attempt": self._failed + 1,
             },
-            actor="agent:investigator",
+            actor=self._actor,
         )
         self._failed = 0
         return reply
@@ -377,9 +380,10 @@ class _RecordedModel:
 
 
 class _RecordedTools:
-    def __init__(self, inner: Any, em: "_Emitter") -> None:
+    def __init__(self, inner: Any, em: "_Emitter", actor: str = "agent:investigator") -> None:
         self._inner = inner
         self._em = em
+        self._actor = actor
 
     def list_files(self, path: str = ".") -> str:
         return self._run("list_files", f"thư mục {path}", lambda: self._inner.list_files(path))
@@ -405,7 +409,7 @@ class _RecordedTools:
         self._em.event(
             "tool.finished",
             {"tool": tool, "args_summary": _short(summary), "status": status, "duration_ms": _ms(started)},
-            actor="agent:investigator",
+            actor=self._actor,
         )
 
     def __getattr__(self, name: str) -> Any:

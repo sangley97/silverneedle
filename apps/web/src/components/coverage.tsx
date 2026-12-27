@@ -1,5 +1,7 @@
 import { groupCounts, type FindingInfo, type ScannerInfo } from "@/state/run-reducer";
 import { formatLocation } from "@/lib/location";
+import { insufficientReasons } from "@/domain/reasons";
+import type { LabelKey } from "@/domain/labels";
 
 function FindingList({ items }: { items: FindingInfo[] }) {
   return (
@@ -39,10 +41,14 @@ export function Coverage({
   scanners,
   notScanned,
   findings,
+  label,
+  errors,
 }: {
   scanners: ScannerInfo[];
   notScanned: string[];
   findings: FindingInfo[];
+  label: LabelKey | null;
+  errors: string[];
 }) {
   const reasons = findings.filter((f) => f.tier === "block" || f.tier === "review");
   const notes = findings.filter((f) => f.tier === "note");
@@ -53,7 +59,16 @@ export function Coverage({
     <div className="space-y-5 text-sm">
       <section aria-labelledby="cov-reasons">
         <h3 id="cov-reasons" className="font-bold">Vì sao ra nhãn này</h3>
-        {reasons.length === 0 ? (
+        {label === "INSUFFICIENT" ? (
+          <>
+            <p>Chưa đủ để kết luận vì:</p>
+            <ul className="mt-1 list-disc pl-5">
+              {insufficientReasons(errors, notScanned).map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          </>
+        ) : reasons.length === 0 ? (
           <p className="text-[var(--muted)]">Không có phát hiện nào làm đổi nhãn.</p>
         ) : (
           <FindingList items={reasons} />

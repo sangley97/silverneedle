@@ -297,12 +297,16 @@ def test_note_sentence_says_what_the_finding_is_and_why_the_label_is_unchanged()
     # The case seen on a real repo: HIGH credential read below the confidence threshold.
     low = _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", rule="PE3", confidence=0.45)
     assert explain_note(low) == (
-        "PE3 (HIGH) có thể đọc khoá hoặc file thông tin đăng nhập; "
-        "không đổi nhãn vì độ tin cậy 0,45 thấp hơn ngưỡng 0,7."
+        "PE3 (HIGH): code đọc file thông tin đăng nhập, như khoá SSH hoặc thông tin AWS. "
+        "Không đổi nhãn vì độ tin cậy 0,45 thấp hơn ngưỡng 0,7."
     )
     # A MEDIUM finding of a kind that only counts at HIGH: the reason is the severity.
     medium = _finding(kind=KIND_OTHER, severity="MEDIUM", rule="X9", confidence=None)
-    assert explain_note(medium) == "X9 (MEDIUM) một mẫu khác; không đổi nhãn vì mức MEDIUM của loại này không đủ để đổi nhãn."
+    assert explain_note(medium) == "X9 (MEDIUM): một mẫu khác. Không đổi nhãn vì mức MEDIUM của loại này không đủ để đổi nhãn."
+    # Each of the five rules has its own sentence, not the generic one.
+    for rule, kind in [("LP3", KIND_OTHER), ("AS3", KIND_OTHER), ("RP1", KIND_OTHER), ("EA2", KIND_OTHER), ("PE3", KIND_CREDENTIAL_ACCESS)]:
+        text = explain_note(_finding(kind=kind, severity="MEDIUM", rule=rule, confidence=None))
+        assert text.startswith(f"{rule} (MEDIUM): ") and "một mẫu khác" not in text
 
 
 def test_note_text_is_written_only_for_notes():

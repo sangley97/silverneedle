@@ -224,7 +224,9 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
       const text = `Agent nâng ${d.rule_id} từ ${d.from_severity} lên ${d.to_severity}${where ? ` ở ${where}` : ""}: ${d.reason}`;
       if (idx < 0) return line(text, tone);
       const findings = base.findings.slice();
-      findings[idx] = { ...findings[idx], severity: d.to_severity, tier: d.to_tier };
+      // A note the agent moved shows the agent's own reason, so the reader sees who decided and why.
+      const note = d.to_tier === "note" ? `Agent đánh giá: ${d.reason}` : null;
+      findings[idx] = { ...findings[idx], severity: d.to_severity, tier: d.to_tier, note };
       return { ...line(text, tone), findings };
     }
     case "finding.added": {

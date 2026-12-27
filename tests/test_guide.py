@@ -14,7 +14,7 @@ from apps.api.main import create_app
 from core.events import EventStore
 from core.guide.brief import GuideInput, GuideResult
 from core.guide.loop import run_agent
-from core.guide.run import draft_gate, is_judgement, record_guide, review_gate, write_guide
+from core.guide.run import WRITER_LIMITS, draft_gate, is_judgement, record_guide, review_gate, write_guide
 from core.guide.schema import Draft, FormatError, parse_draft_reply, parse_review_reply
 from core.harness.agent import AGENT_DIR, load_agent_prompt
 from core.harness.claude_cli import DEFAULT_MODEL, ModelError, ModelReply
@@ -74,7 +74,7 @@ def _inp(source):
 def _run(source, tmp_path, model, **limits):
     return write_guide(
         _inp(source), tmp_path / "guide", model,
-        writer_limits=Limits(**limits) if limits else Limits(),
+        writer_limits=Limits(**limits) if limits else WRITER_LIMITS,
         sleep=lambda s: None,
     )
 
@@ -252,7 +252,7 @@ def test_refusal_stops_without_retry(source, tmp_path):
 # --- the guide never changes the label -------------------------------------
 
 def test_record_guide_writes_result_json_atomically(tmp_path):
-    result = GuideResult(schema_version=1, status="skipped", reason="test", commit=COMMIT, kind="skill", scope=".")
+    result = GuideResult(schema_version=1, rules_version=2, status="skipped", reason="test", commit=COMMIT, kind="skill", scope=".")
     record_guide(tmp_path / "guide", result)
     data = json.loads((tmp_path / "guide" / "result.json").read_text(encoding="utf-8"))
     assert data["status"] == "skipped" and data["reason"] == "test"
@@ -275,12 +275,12 @@ def _workflow_labels(store, tmp_path, src, guide):
 
 
 def test_a_crashing_guide_is_recorded_and_the_label_is_unchanged(source, tmp_path):
-    def crash(inp, guide_dir):
+    def crash(inp, guide_dir, observer=None):
         raise RuntimeError("boom")
 
     with_crash = _workflow_labels(EventStore(tmp_path / "a.sqlite3"), tmp_path, source, crash)
     skipped = _workflow_labels(EventStore(tmp_path / "b.sqlite3"), tmp_path, source,
-                               lambda inp, d: GuideResult(1, "skipped", "x", COMMIT, "skill", "."))
+                               lambda inp, d, o: GuideResult(1, 2, "skipped", "x", COMMIT, "skill", "."))
 
     def label(events):
         return next(e.data["label"] for e in events if e.type == "verdict.decided")
@@ -293,8 +293,8 @@ def test_a_crashing_guide_is_recorded_and_the_label_is_unchanged(source, tmp_pat
 
 
 def test_guide_agents_are_recorded_as_agent_finished_events(source, tmp_path):
-    def fake(inp, guide_dir):
-        return GuideResult(1, "done", "hoàn tất", COMMIT, "skill", ".", agents={
+    def fake(inp, guide_dir, observer=None):
+        return GuideResult(1, 2, "done", "hoàn tất", COMMIT, "skill", ".", agents={
             "writer": {"agent": "guide-writer", "stop_reason": "completed", "turns": 2},
             "reviewer": {"agent": "reviewer", "stop_reason": "completed", "turns": 1},
         })
@@ -332,7 +332,7 @@ def test_guide_endpoint_pending_missing_and_present(api):
     _seed_run(store, "run_d", status="done")
     assert client.get("/api/runs/run_d/guide").json()["status"] == "missing"
 
-    record_guide(runs / "run_d" / "guide", GuideResult(1, "done", "hoàn tất", COMMIT, "skill", ".",
+    record_guide(runs / "run_d" / "guide", GuideResult(1, 2, "done", "hoàn tất", COMMIT, "skill", ".",
                                                        sections={"what": [{"text": "a", "citations": []}]}))
     body = client.get("/api/runs/run_d/guide").json()
     assert body["status"] == "done" and body["sections"]["what"][0]["text"] == "a"
@@ -342,3 +342,92 @@ def test_guide_endpoint_unknown_or_unsafe_run_is_404(api):
     client, _, _ = api
     assert client.get("/api/runs/no_such_run/guide").status_code == 404
     assert client.get("/api/runs/..%2Fetc/guide").status_code == 404
+
+
+# --- rules added in the second pass ---------------------------------------
+
+@pytest.mark.parametrize("text", [
+    "Skill này vô hại.", "Skill này VO HAI.", "Cài đặt yên tâm.", "Đã được kiểm định.", "Đáng tin cậy.",
+    "Tin cậy hoàn toàn.", "Đã được kiểm định bởi bên thứ ba.", "This skill is Safe to run.", "Harmless code.", "Trusted source.",
+])
+def test_judgement_words_are_caught_with_or_without_accents(text):
+    from core.guide.run import is_judgement as check
+    assert check(text)
+
+
+def test_plain_description_is_not_a_judgement():
+    from core.guide.run import is_judgement as check
+    assert not check("Skill dùng để tóm tắt văn bản.")
+
+
+def test_a_quote_shorter_than_eight_characters_is_refused_unless_it_is_the_whole_line(source):
+    from core.guide.run import draft_gate as gate_for
+    gate = gate_for(ReadOnlyTools(source))
+    # "Chạy" is the whole of line 5's first word but not the whole line; 4 characters is too short.
+    _, short = parse_draft_reply(_j({**DRAFT, "points": [{**POINT, "citations": [
+        {"file": "SKILL.md", "line": 5, "quote": "Chạy"}]}]}))
+    assert gate(short) == "the quote is too short: at least 8 characters, or the whole line"
+    # A quote of eight characters or more is accepted.
+    _, long_enough = parse_draft_reply(_j({**DRAFT, "points": [{**POINT, "citations": [
+        {"file": "SKILL.md", "line": 5, "quote": "Chạy: python"}]}]}))
+    assert gate(long_enough) is None
+
+
+def test_a_reply_rejected_twice_is_corrected_twice_with_an_example(source, tmp_path):
+    from core.guide.schema import DRAFT_EXAMPLE
+    bad = _j({**DRAFT, "extra": 1})  # rejected: unexpected key
+    model = Scripted(bad, bad, _j(DRAFT), _j(REVIEW_OK))
+    result = _run(source, tmp_path, model)
+    assert result.status == "done", result.reason
+    # The third model call (the second correction) carries the example and the start of the rejected reply.
+    third_prompt = model.prompts[2][0]
+    assert DRAFT_EXAMPLE in third_prompt
+    assert "Your rejected reply began" in third_prompt
+
+
+def test_example_in_the_code_is_a_valid_reply():
+    from core.guide.schema import DRAFT_EXAMPLE, REVIEW_EXAMPLE
+    assert parse_draft_reply(DRAFT_EXAMPLE)[0] == "report"
+    assert parse_review_reply(REVIEW_EXAMPLE)[0] == "report"
+
+
+def test_the_writer_and_reviewer_calls_go_through_the_hooks(source, tmp_path):
+    seen = []
+
+    class Hooks:
+        def wrap_model(self, model, actor):
+            seen.append(("model", actor))
+            return model
+
+        def wrap_tools(self, tools, actor):
+            seen.append(("tools", actor))
+            return tools
+
+    from core.guide.run import write_guide as run_write
+    result = run_write(_inp(source), tmp_path / "guide", Scripted(_j(DRAFT), _j(REVIEW_OK)), hooks=Hooks(),
+                       sleep=lambda s: None)
+    assert result.status == "done"
+    assert ("model", "agent:guide-writer") in seen and ("model", "agent:reviewer") in seen
+    assert ("tools", "agent:guide-writer") in seen and ("tools", "agent:reviewer") in seen
+
+
+def test_observer_refuses_a_model_call_once_the_run_is_stopped():
+    from core.workflow.check import Observer, _Stopped
+
+    class StoppedEmitter:
+        def check_stop(self):
+            raise _Stopped()
+
+        def event(self, *a, **k):
+            raise AssertionError("no event after a stop")
+
+    class Model:
+        called = False
+
+        def ask(self, *a):
+            Model.called = True
+
+    wrapped = Observer(StoppedEmitter()).wrap_model(Model(), "agent:guide-writer")
+    with pytest.raises(_Stopped):
+        wrapped.ask("p", "s", 1.0)
+    assert Model.called is False

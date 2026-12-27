@@ -21,7 +21,8 @@ export function ResultPage() {
     );
   }
 
-  if (state.status === "running") {
+  // Kết luận đã có thì xem được ngay, dù bước hướng dẫn còn đang chạy.
+  if (state.status === "running" && !state.verdict) {
     return (
       <>
         <Alert tone="info">
@@ -57,7 +58,7 @@ export function ResultPage() {
           <h1 className="text-3xl font-extrabold">Kết quả kiểm tra</h1>
           <p className="mono text-[var(--soft)]">{state.sourceUrl}</p>
           {state.commit && <SkillList sourceUrl={state.sourceUrl} commit={state.commit} skills={state.skills} total={state.skillsTotal} />}
-          <GuideView guide={guide.guide} error={guide.error} />
+          <GuideView guide={guide.guide} error={guide.error} label={label} />
           <div>
             <label htmlFor="qa" className="mb-1 block font-bold">Hỏi thêm về skill này</label>
             <input
@@ -89,6 +90,8 @@ export function ResultPage() {
             scanners={state.scanners}
             notScanned={v?.notScanned ?? []}
             findings={state.findings}
+            label={label}
+            errors={v?.errors ?? []}
           />
           {v && v.errors.length > 0 && (
             <Alert tone="bad">Lỗi khi quét: {v.errors.join("; ")}</Alert>

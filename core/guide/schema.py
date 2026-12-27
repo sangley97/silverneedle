@@ -22,6 +22,17 @@ SECTION_TITLES = {
     "cautions": "Giới hạn và lưu ý",
 }
 
+# A complete, valid reply. Sent back to the model after a rejected reply, so it can copy the shape.
+DRAFT_EXAMPLE = (
+    '{"action":"report","summary":"Skill tóm tắt văn bản.","points":[{"section":"what",'
+    '"text":"Skill dùng để tóm tắt văn bản.","citations":[{"file":"SKILL.md","line":3,'
+    '"quote":"Dùng để tóm tắt văn bản."}]}],"unknown":["Không rõ cách cài đặt."]}'
+)
+REVIEW_EXAMPLE = (
+    '{"action":"report","summary":"Ý được hỗ trợ.","verdicts":[{"index":1,"supported":true,'
+    '"reason":"đúng dòng"}]}'
+)
+
 MAX_POINTS = 25
 MAX_CITATIONS = 3
 MAX_TEXT_CHARS = 300

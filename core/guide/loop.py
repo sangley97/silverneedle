@@ -27,6 +27,7 @@ from core.harness.tools import ReadOnlyTools, ToolError
 
 MAX_PROMPT_CHARS = 60_000
 MAX_OBSERVATION_CHARS = 4_000
+REJECTED_CUT_CHARS = 300
 MAX_TASK_CHARS = 20_000
 _TOOL_TAG = "tool_output"
 
@@ -62,6 +63,7 @@ def run_agent(
     gate: Gate,
     limits: Limits,
     *,
+    example: str | None = None,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
     rng: random.Random | None = None,
@@ -161,9 +163,14 @@ def run_agent(
             trace.append(row)
             if format_errors > limits.max_format_retries:
                 return finish(cause, problem)
+            # Send back the start of the rejected reply and one complete valid example, so the model
+            # can copy the whole shape instead of repeating the same mistake.
+            cut = reply.text.strip()[:REJECTED_CUT_CHARS]
+            hint = f" One complete valid example: {example}" if example else ""
             history.append((
                 "(reply rejected)",
-                f"ERROR: {problem}. Reply with exactly one JSON object that fits the schema.",
+                f"ERROR: {problem}. Your rejected reply began: {cut!r}. "
+                f"Reply with exactly one complete JSON object that fits the schema, with all points in one report.{hint}",
             ))
             continue
 

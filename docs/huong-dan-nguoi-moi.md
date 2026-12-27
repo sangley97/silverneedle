@@ -49,7 +49,7 @@ Có bốn nhãn. Không có nhãn "an toàn" (nguồn: [core/verdict/verdict.py]
 |---|---|
 | **Không nên cài** | Có dấu hiệu nghiêm trọng: gói đã được báo là độc hại; hoặc lệnh tải về rồi chạy nằm trong file code (script, mã nguồn), có file và dòng cụ thể; hoặc có việc gửi dữ liệu ra ngoài nằm sát chỗ đọc thông tin đăng nhập. |
 | **Cần xem kỹ** | Có cảnh báo cần người đọc xem trước khi cài, ví dụ lệnh tải rồi chạy trong file hướng dẫn, script cài đặt, hoặc phát hiện mức cao đủ tin cậy. Nhãn này không có nghĩa là dự án độc hại. |
-| **Chưa đủ thông tin** | Không đủ dữ liệu để kết luận: máy quét lỗi hoặc hết giờ, phạm vi quét thiếu, hoặc ngôn ngữ chính chưa được hỗ trợ. Kết quả này không bao giờ được hiểu là "không có vấn đề". |
+| **Chưa đủ thông tin** | Không đủ dữ liệu để kết luận: máy quét lỗi hoặc hết giờ, agent điều tra dừng giữa chừng, phạm vi quét thiếu, hoặc ngôn ngữ chính chưa được hỗ trợ. Kết quả này không bao giờ được hiểu là "không có vấn đề". |
 | **Chưa thấy vấn đề trong phần đã quét** | Không có cảnh báo nào trong phần đã quét, và phần đó được quét đủ. Đây chỉ là câu nói về phần đã quét. Phần chưa quét vẫn có thể có vấn đề. |
 
 Nhãn quyết định bằng code từ kết quả máy quét. Mô hình ngôn ngữ chỉ có thể nâng mức cảnh báo, không hạ được (nguồn: [CLAUDE.md](../CLAUDE.md), [docs/brief.md](brief.md)).
@@ -76,7 +76,7 @@ Kết quả gắn với một commit. Nếu repo có commit mới hơn, trang k�
 
 ## 7. Tính năng đặc biệt
 
-- **Link thư mục.** Link dạng `/tree/<nhánh>/<thư mục>` chỉ quét thư mục đó. Phần còn lại của repo không được đọc (nguồn: comment trong [core/workflow/check.py](../core/workflow/check.py)). Lưu ý: trong bản này, danh sách "chưa quét" chưa tự liệt kê phần còn lại của repo. Bạn cần tự nhớ điều đó khi đọc kết quả.
+- **Link thư mục.** Link dạng `/tree/<nhánh>/<thư mục>` chỉ quét thư mục đó. Phần còn lại của repo không được đọc (nguồn: comment trong [core/workflow/check.py](../core/workflow/check.py)). Khi đó, danh sách "chưa quét" có thêm một dòng "chỉ quét thư mục <thư mục>; phần còn lại của repo chưa xem" (nguồn: [core/workflow/check.py](../core/workflow/check.py)).
 - **Nút Dừng.** Khi lượt đang chạy, trang chạy có nút Dừng (nguồn: [apps/web/src/pages/run-page.tsx](../apps/web/src/pages/run-page.tsx)).
 - **Nhật ký sự kiện.** Mỗi lượt ghi lại các bước, máy quét và phát hiện. Nhật ký không ghi nội dung file hay bí mật (nguồn: [docs/events-api.md](events-api.md)).
 - **Chỉ nghe trên máy bạn.** API chỉ mở ở 127.0.0.1 (nguồn: [docs/events-api.md](events-api.md)).

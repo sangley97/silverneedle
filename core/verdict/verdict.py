@@ -211,16 +211,32 @@ KIND_TEXT = {
 }
 
 
+# Rule-specific meaning for the SkillSpector rules that most often reach a reader as notes. Written
+# from SkillSpector's own rule descriptions (pattern names in its PATTERN defaults). A rule without an
+# entry falls back to the sentence for its kind.
+RULE_TEXT = {
+    "LP3": "skill không khai báo quyền công cụ trong manifest, nhưng code dùng các khả năng có thể phát hiện, nên ý định của skill khó kiểm tra",
+    "AS3": "skill liệt kê hoặc đọc các skill khác đã cài trên máy, kể cả file SKILL.md của chúng",
+    "RP1": "máy chủ MCP hoặc gói được gọi mà không ghim phiên bản hay digest, nên nội dung có thể đổi mà không ai biết",
+    "EA2": "skill có thể tự ra quyết định tác động lớn, như xoá dữ liệu hoặc giao dịch, mà không hỏi người dùng xác nhận",
+    "PE3": "code đọc file thông tin đăng nhập, như khoá SSH hoặc thông tin AWS",
+}
+
+
 def explain_note(finding: Finding) -> str:
-    """One Vietnamese sentence for a note: what the finding is, and why it does not change the label."""
+    """One Vietnamese sentence for a note: what the finding is, and why it does not change the label.
+
+    The reason is taken from the finding's own numbers (confidence, severity), so it is always true
+    for that finding. It is never a guess about the project.
+    """
     severity = finding.severity if finding.severity in _SEVERITY_RANK else "UNKNOWN"
-    what = KIND_TEXT.get(finding.kind, KIND_TEXT[KIND_OTHER])
+    what = RULE_TEXT.get(finding.rule_id) or KIND_TEXT.get(finding.kind, KIND_TEXT[KIND_OTHER])
     if _rank(finding) >= _SEVERITY_RANK["HIGH"] and finding.confidence is not None and not _confident(finding):
         confidence = f"{finding.confidence:.2f}".replace(".", ",")
         why = f"độ tin cậy {confidence} thấp hơn ngưỡng {str(CONFIDENCE_MIN).replace('.', ',')}"
     else:
         why = f"mức {severity} của loại này không đủ để đổi nhãn"
-    return f"{finding.rule_id} ({severity}) {what}; không đổi nhãn vì {why}."
+    return f"{finding.rule_id} ({severity}): {what}. Không đổi nhãn vì {why}."
 
 
 def _scanned_line(result: ScanResult) -> str:

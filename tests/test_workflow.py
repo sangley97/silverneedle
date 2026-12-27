@@ -47,7 +47,7 @@ def _skill(root, script=None):
     return root
 
 
-def _skip_guide(inp: GuideInput, guide_dir) -> GuideResult:
+def _skip_guide(inp: GuideInput, guide_dir, observer=None) -> GuideResult:
     """Keeps these tests off the real claude CLI. The guide step is tested in tests/test_guide.py."""
     return GuideResult(schema_version=1, status="skipped", reason="test", commit=inp.commit, kind=inp.kind, scope=inp.scope)
 
@@ -371,6 +371,35 @@ def test_model_and_tool_calls_are_logged_one_by_one(store, tmp_path):
     ]
     assert all(e.actor == "agent:investigator" for e in tools)
     assert all(e.data["args_summary"] for e in tools)
+
+
+def test_guide_model_and_tool_calls_are_logged_with_guide_actor(store, tmp_path):
+    class FakeModel:
+        model = "claude-test"
+
+        def ask(self, prompt, system, timeout):
+            return ModelReply(text="{}", stop_reason="end_turn", input_tokens=4, output_tokens=2, cost_usd=0.0,
+                              seconds=0.1, models_used=["claude-test"], cache_read_tokens=0, cache_write_tokens=0)
+
+    def guide(inp, guide_dir, observer):
+        observer.wrap_model(FakeModel(), "agent:guide-writer").ask("p", "s", 10.0)
+        observer.wrap_tools(ReadOnlyTools(inp.source), "agent:guide-writer").list_files(".")
+        observer.wrap_model(FakeModel(), "agent:reviewer").ask("p", "s", 10.0)
+        return GuideResult(schema_version=1, rules_version=2, status="skipped", reason="test",
+                           commit=inp.commit, kind=inp.kind, scope=inp.scope)
+
+    src = _skill(tmp_path / "src")
+    ref = _new_run(store)
+    run_check(
+        store, ref, runs_dir=tmp_path / "runs", fetch=_fetch_from(src),
+        scanners=[InstallCheckScanner(), FakeSkillSpector()],
+        investigator=lambda *a: None, guide=guide,
+    )
+    events = store.run_events("run_w")
+    models = [e.actor for e in events if e.type == "model.called"]
+    assert models == ["agent:guide-writer", "agent:reviewer"]
+    tools = [e for e in events if e.type == "tool.finished"]
+    assert [(e.actor, e.data["tool"]) for e in tools] == [("agent:guide-writer", "list_files")]
 
 
 def test_git_runs_with_clean_config_and_no_secrets(tmp_path, monkeypatch):
