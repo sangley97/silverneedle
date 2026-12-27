@@ -86,18 +86,19 @@ SCHEMA_VERSION = 1
 # 3: replies that stay invalid keep their valid points; read_file reads in chunks with start_line.
 # 4: the brief the agent reads is rendered from the Brief object (input, output shape, stop rule); the
 #    citation error names the keys a citation may have.
-RULES_VERSION = 4
+# 5: read_file says when one line is cut at the chunk size, so the agents know the rest of the line is unread.
+RULES_VERSION = 5
 MIN_QUOTE_CHARS = 8
 
 
-def _plain(text: str) -> str:
+def plain_text(text: str) -> str:
     """Lowercase, accents removed, đ mapped to d."""
     decomposed = unicodedata.normalize("NFKD", text.replace("đ", "d").replace("Đ", "D"))
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
 
 
 def _judgement_pattern(word: str) -> re.Pattern[str]:
-    plain = _plain(word)
+    plain = plain_text(word)
     if plain.isascii() and plain.replace(" ", "").isalpha() and " " not in plain:
         return re.compile(rf"\b{re.escape(plain)}\b")
     return re.compile(re.escape(plain))
@@ -107,7 +108,7 @@ _JUDGEMENT_PATTERNS = tuple(_judgement_pattern(word) for word in JUDGEMENT_WORDS
 
 
 def is_judgement(text: str) -> bool:
-    plain = _plain(text)
+    plain = plain_text(text)
     return any(pattern.search(plain) for pattern in _JUDGEMENT_PATTERNS)
 
 

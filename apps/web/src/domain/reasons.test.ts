@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_REASON_LINES, summarizeReasons } from "@/domain/reasons";
+import { describeGaps, MAX_REASON_LINES, summarizeReasons } from "@/domain/reasons";
 
 const LP = "skillspector: scripts/file.py: Without declared permissions the skill's intent is opaque.";
 
@@ -42,5 +42,38 @@ describe("summarizeReasons", () => {
     const out = summarizeReasons(lines);
     expect(out).toHaveLength(MAX_REASON_LINES + 1);
     expect(out[MAX_REASON_LINES]).toBe("và 3 lý do khác");
+  });
+});
+
+describe("describeGaps", () => {
+  it("phân tích chạy chưa đầy đủ, dù có dấu hai chấm hay không, hiện câu tiếng Việt", () => {
+    const lines = [
+      "skillspector: analyzer static_patterns_tool_misuse: status degraded",
+      "skillspector: analyzer semantic_x: status: failed",
+    ];
+    const out = describeGaps(lines);
+    expect(out).toEqual([
+      {
+        text: "Một phân tích của máy quét chạy chưa đầy đủ",
+        count: 2,
+        originals: lines,
+      },
+    ]);
+  });
+
+  it("dòng không có câu tiếng Việt giữ nguyên chữ, và câu gốc luôn có trong danh sách", () => {
+    const out = describeGaps(["skillspector: x.md: some unusual text", "chạy thử: không chạy mã của dự án"]);
+    expect(out.map((g) => g.text)).toEqual(["skillspector: x.md: some unusual text", "chạy thử: không chạy mã của dự án"]);
+    expect(out[0].originals).toEqual(["skillspector: x.md: some unusual text"]);
+  });
+
+  it("gom các dòng cùng một câu tiếng Việt và đếm", () => {
+    const out = describeGaps([
+      "skillspector: big.bin: size_limit reached",
+      "skillspector: other.bin: too large",
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0].text).toBe("File quá lớn để máy quét đọc hết");
+    expect(out[0].count).toBe(2);
   });
 });

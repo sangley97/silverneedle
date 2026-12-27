@@ -1,6 +1,6 @@
-import { groupCounts, type FindingInfo, type ScannerInfo } from "@/state/run-reducer";
+import type { FindingInfo, ScannerInfo } from "@/state/run-reducer";
 import { formatLocation } from "@/lib/location";
-import { insufficientReasons, summarizeReasons } from "@/domain/reasons";
+import { describeGaps, insufficientReasons, summarizeReasons } from "@/domain/reasons";
 import type { LabelKey } from "@/domain/labels";
 
 function FindingList({ items }: { items: FindingInfo[] }) {
@@ -54,7 +54,8 @@ export function Coverage({
   const notes = findings.filter((f) => f.tier === "note");
   // The verdict's list already holds every scanner gap (prefixed with the scanner name). Use it alone
   // when it exists; the per-scanner gaps are only a fallback for a run that stopped before its verdict.
-  const gaps = groupCounts(notScanned.length > 0 ? notScanned : scanners.flatMap((s) => s.gaps));
+  // Each line is shown in Vietnamese; the scanner's own words stay in an expandable part under it.
+  const gaps = describeGaps(notScanned.length > 0 ? notScanned : scanners.flatMap((s) => s.gaps));
   return (
     <div className="space-y-5 text-sm">
       <section aria-labelledby="cov-reasons">
@@ -100,6 +101,16 @@ export function Coverage({
               <li key={g.text}>
                 {g.text}
                 {g.count > 1 && <span className="ml-1 text-[var(--muted)]">× {g.count}</span>}
+                {g.originals.some((o) => o !== g.text) && (
+                  <details className="mt-0.5 text-xs text-[var(--muted)]">
+                    <summary className="cursor-pointer">Câu gốc của máy quét</summary>
+                    <ul className="mono mt-1 list-disc pl-4">
+                      {g.originals.map((o) => (
+                        <li key={o}>{o}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </li>
             ))}
           </ul>

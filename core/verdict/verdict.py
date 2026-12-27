@@ -53,6 +53,7 @@ class Label(str, Enum):
 
 
 CONFIDENCE_MIN = 0.7
+AGENT_SCANNER = "agent"  # the scanner name of a concern the investigating agent added
 PAIR_WINDOW = 3  # lines; a curl command often wraps onto the next line with a backslash
 # A download-and-run line in one of these files is text for a reader (a README example),
 # not code that a machine runs, so it needs review rather than a block.
@@ -241,13 +242,18 @@ def explain_note(finding: Finding) -> str:
     for that finding. It is never a guess about the project.
     """
     severity = finding.severity if finding.severity in _SEVERITY_RANK else "UNKNOWN"
+    if finding.scanner == AGENT_SCANNER and finding.message.strip():
+        # An agent-added concern: the agent's own Vietnamese sentence is the meaning, not a generic kind.
+        return f"Agent ({severity}): {finding.message.strip().rstrip('.')}. Không đổi nhãn vì {_why_no_change(finding, severity)}."
     what = RULE_TEXT.get(finding.rule_id) or KIND_TEXT.get(finding.kind, KIND_TEXT[KIND_OTHER])
+    return f"{finding.rule_id} ({severity}): {what}. Không đổi nhãn vì {_why_no_change(finding, severity)}."
+
+
+def _why_no_change(finding: Finding, severity: str) -> str:
     if _rank(finding) >= _SEVERITY_RANK["HIGH"] and finding.confidence is not None and not _confident(finding):
         confidence = f"{finding.confidence:.2f}".replace(".", ",")
-        why = f"độ tin cậy {confidence} thấp hơn ngưỡng {str(CONFIDENCE_MIN).replace('.', ',')}"
-    else:
-        why = f"mức {severity} của loại này không đủ để đổi nhãn"
-    return f"{finding.rule_id} ({severity}): {what}. Không đổi nhãn vì {why}."
+        return f"độ tin cậy {confidence} thấp hơn ngưỡng {str(CONFIDENCE_MIN).replace('.', ',')}"
+    return f"mức {severity} của loại này không đủ để đổi nhãn"
 
 
 def explain_reason(finding: Finding) -> str:

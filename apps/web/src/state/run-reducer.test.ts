@@ -173,7 +173,7 @@ describe("skills list and scan start", () => {
       ev(2, "finding.raised", { scanner: "skillspector", rule_id: "PE3", file: "a.sh", line: 2, from_severity: "MEDIUM",
         to_severity: "HIGH", from_tier: "note", to_tier: "note", reason: "đọc khoá SSH trong cùng hàm" }, "agent:investigator"),
     ]);
-    expect(state.findings[0].note).toBe("Agent đánh giá: đọc khoá SSH trong cùng hàm");
+    expect(state.findings[0].note).toBe("đọc khoá SSH trong cùng hàm");
   });
 
   it("agent của bước viết hướng dẫn dừng không đổi thanh trạng thái của agent điều tra", () => {
@@ -198,6 +198,6 @@ describe("skills list and scan start", () => {
       ev(2, "finding.raised", { scanner: "skillspector", rule_id: "PE3", file: "a.sh", line: 2, from_severity: "HIGH",
         to_severity: "HIGH", from_tier: "block", to_tier: "block", reason: "đọc khoá SSH" }, "agent:investigator"),
     ]);
-    expect(state.findings[0].note).toBe("Agent đánh giá: đọc khoá SSH");
+    expect(state.findings[0].note).toBe("đọc khoá SSH");
   });
 });

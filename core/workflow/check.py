@@ -316,11 +316,17 @@ def _record_raised(em: "_Emitter", before: list[Finding], after: list[Finding], 
         new_tier = tier_of(new, after)
         if _sev(old) == _sev(new) and old_tier == new_tier:
             continue
-        reason = next(
-            (f"agent: {a.message}" for a in agent_findings if a.file == new.file and a.line == new.line),
-            "agent đánh giá lại mức cảnh báo",
-        )
-        em.finding_raised(old, new, old_tier, new_tier, reason)
+        message = next((a.message for a in agent_findings if a.file == new.file and a.line == new.line), None)
+        em.finding_raised(old, new, old_tier, new_tier, _raised_reason(new, after, message))
+
+
+def _raised_reason(finding: Finding, findings: list[Finding], message: str | None) -> str:
+    """The sentence a reader sees for a raised finding: the Vietnamese rule sentence first, then what the agent
+    wrote. The agent's message is a second line of meaning; the rule sentence is never replaced by it."""
+    sentence = _note_text(finding, findings) or "Agent đánh giá lại mức cảnh báo."
+    if not message or not message.strip():
+        return sentence
+    return _short(f"{sentence} Agent ghi: {message.strip()}")
 
 
 def _sev(finding: Finding) -> str:
