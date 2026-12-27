@@ -5,7 +5,7 @@ import { StepsList } from "@/components/steps-list";
 import { EventLog } from "@/components/event-log";
 import { ApprovalCard } from "@/components/approval-card";
 import { useRun } from "@/state/use-run";
-import { pendingApprovals } from "@/state/run-reducer";
+import { isQueued, pendingApprovals } from "@/state/run-reducer";
 import { STOP_REASON_TEXT } from "@/domain/labels";
 
 const LINK_TEXT = {
@@ -113,7 +113,7 @@ export function RunPage() {
               {LINK_TEXT[link]} · seq {state.lastSeq}
             </span>
           </div>
-          <EventLog lines={state.log} />
+          <EventLog lines={state.log} waiting={isQueued(state)} />
         </section>
       </div>
     </>

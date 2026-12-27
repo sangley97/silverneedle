@@ -30,7 +30,7 @@ Quy tắc trạng thái, kiểm tra và ghi nằm trong cùng một giao dịch 
 | run.created | source_url, commit (có thể trống khi tạo), kind (skill, plugin, repo) |
 | run.resumed | from_step, from_turn. Chỉ hợp lệ khi lượt đang `failed` hoặc `stopped`; mở lại lượt về `running` |
 | run.finished | status (done, failed, stopped), reason |
-| source.fetched | commit (40 ký tự hex, commit thật đã tải và quét), files, total_bytes. Ghi sau bước tải; snapshot lấy `commit` từ đây |
+| source.fetched | commit (40 ký tự hex, commit thật đã tải và quét), files, total_bytes, skills (thư mục có SKILL.md). Ghi sau bước tải; snapshot lấy `commit` từ đây |
 | step.started | step |
 | step.finished | step, status (done, failed, skipped), duration_ms |
 | scanner.finished | scanner, version, status (ok, error, timeout), duration_ms, scanned_count, gaps (mỗi dòng tối đa 200 ký tự) |
@@ -94,11 +94,12 @@ Các phiên bản được ghim trong `pyproject.toml`. Chạy: `python -m apps.
 - Repo không tải được hoặc vượt trần: `run.finished` với `status=failed` và lý do tiếng Việt.
 - Lỗi bất ngờ: `run.finished failed` với `lỗi nội bộ: <tên lớp lỗi>`, không có đường dẫn hay traceback.
 - Người dùng bấm dừng trước: workflow thoát ngay ở lần ghi kế tiếp, không ghi thêm gì.
-- Link thư mục `/tree/<nhánh>/<thư mục>`: chỉ quét thư mục đó. Repo có nhiều `SKILL.md` (không có ở gốc): quét một skill (nông nhất, rồi theo tên), các skill còn lại ghi vào "chưa quét". Không có `SKILL.md` nào thì quét cả repo.
+- Link repo: luôn quét cả repo, kể cả repo có nhiều skill. `source.fetched` có `skills` (các thư mục có `SKILL.md`, `.` là gốc); trang kết quả liệt kê chúng, mỗi skill có nút "Kiểm tra skill này" mở lượt mới với link `/tree/<commit>/<thư mục>`.
+- Link thư mục `/tree/<commit hoặc nhánh>/<thư mục>`: chỉ quét thư mục đó; "chưa quét" ghi rõ phần còn lại của repo chưa xem. Commit trong link được tải riêng (`git fetch --depth 1 <commit>`), không qua `clone --branch`.
 - Dừng: kiểm tra trạng thái trước mỗi lần gọi model, mỗi lần gọi công cụ, trước mỗi máy quét; máy quét đang chạy được dừng ngay (cây tiến trình bị kết thúc). Một lần gọi `claude` đang chạy chỉ dừng khi nó hết thời gian.
-- Tối đa 2 lượt chạy cùng lúc; lượt thứ ba trở đi chờ trong hàng đợi (không ghi sự kiện nào cho tới khi bắt đầu). Dừng khi đang chờ thì không ghi gì thêm.
+- Tối đa 2 lượt chạy cùng lúc; lượt thứ ba trở đi chờ trong hàng đợi. Khi chờ, giao diện hiện "Đang chờ tới lượt" (suy ra từ việc chưa có bước nào, không thêm loại sự kiện). Dừng khi đang chờ thì không ghi gì thêm.
 - Xong (kể cả lỗi): xóa `runs/<run_id>/source`. Giữ nhật ký sự kiện và `runs/<run_id>/agent/trace.jsonl`.
-- Khi API khởi động: mọi lượt còn `running` được ghi `run.finished failed` với lý do "API khởi động lại khi lượt đang chạy" (actor `system`).
+- API giữ cổng trước (`bind_port`), rồi mới chạy startup. Bản thứ hai không giữ được cổng thì dừng ngay và không đụng tới lượt nào. Khi giữ được cổng, mọi lượt còn `running` được ghi `run.finished failed` với lý do "API khởi động lại khi lượt đang chạy" (actor `system`), và xóa `source` còn sót của lượt đó.
 - Test dùng `create_app(store, start=None)` để không chạy workflow nền.
 - Chưa có: chạy tiếp sau lỗi (A02), hỏi đáp, hướng dẫn, duyệt từ UI (agent chưa xin duyệt ghi).
 

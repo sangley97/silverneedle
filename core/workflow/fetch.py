@@ -153,25 +153,10 @@ def fetch_source(
 
 
 def _clone_and_measure(url: str, link: RepoLink, dest: Path, timeout: float, env: dict[str, str]) -> SourceInfo:
-    branch = ["--branch", link.ref] if link.ref else []
-    try:
-        proc = subprocess.run(
-            ["git", *GIT_OPTIONS, "clone", "--depth", "1", "--single-branch", "--no-tags", "--quiet",
-             *branch, url, str(dest)],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-            check=False,
-            env=env,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise FetchError(f"tải repo quá {timeout:g} giây") from exc
-    except FileNotFoundError as exc:
-        raise FetchError("không tìm thấy git trên máy") from exc
-    if proc.returncode != 0:
-        raise FetchError(_clone_error(proc.stderr))
+    if link.ref and _COMMIT.match(link.ref):
+        _fetch_commit(url, link.ref, dest, timeout, env)
+    else:
+        _clone_branch(url, link, dest, timeout, env)
 
     head = subprocess.run(
         ["git", *GIT_OPTIONS, "-C", str(dest), "rev-parse", "HEAD"],
@@ -189,6 +174,59 @@ def _clone_and_measure(url: str, link: RepoLink, dest: Path, timeout: float, env
     files, total, pointers = _measure(dest)
     return SourceInfo(commit=commit, files=files, total_bytes=total,
                       lfs_pointers=tuple(pointers), subdir=link.subdir)
+
+
+def _git(args: list[str], dest: Path, timeout: float, env: dict[str, str]) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(
+            ["git", *GIT_OPTIONS, "-C", str(dest), *args],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=timeout, check=False, env=env,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise FetchError(f"tải repo quá {timeout:g} giây") from exc
+    except FileNotFoundError as exc:
+        raise FetchError("không tìm thấy git trên máy") from exc
+
+
+def _clone_branch(url: str, link: RepoLink, dest: Path, timeout: float, env: dict[str, str]) -> None:
+    """Default branch, or a branch/tag name: one shallow clone."""
+    branch = ["--branch", link.ref] if link.ref else []
+    try:
+        proc = subprocess.run(
+            ["git", *GIT_OPTIONS, "clone", "--depth", "1", "--single-branch", "--no-tags", "--quiet",
+             *branch, url, str(dest)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=timeout, check=False, env=env,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise FetchError(f"tải repo quá {timeout:g} giây") from exc
+    except FileNotFoundError as exc:
+        raise FetchError("không tìm thấy git trên máy") from exc
+    if proc.returncode != 0:
+        raise FetchError(_clone_error(proc.stderr))
+
+
+def _fetch_commit(url: str, sha: str, dest: Path, timeout: float, env: dict[str, str]) -> None:
+    """A commit given in the link: git clone --branch does not take a SHA, so fetch that one commit
+    at depth 1 into an empty repository and check it out."""
+    try:
+        proc = subprocess.run(
+            ["git", *GIT_OPTIONS, "init", "--quiet", str(dest)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False, env=env,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise FetchError(f"tải repo quá {timeout:g} giây") from exc
+    except FileNotFoundError as exc:
+        raise FetchError("không tìm thấy git trên máy") from exc
+    if proc.returncode != 0:
+        raise FetchError("git không tạo được thư mục tải")
+    fetched = _git(["fetch", "--depth", "1", "--quiet", "--no-tags", url, sha], dest, timeout, env)
+    if fetched.returncode != 0:
+        raise FetchError(_clone_error(fetched.stderr))
+    checked = _git(["checkout", "--quiet", "FETCH_HEAD"], dest, timeout, env)
+    if checked.returncode != 0:
+        raise FetchError("không đọc được commit trong link")
 
 
 def _check_subdir(root: Path, subdir: str) -> None:

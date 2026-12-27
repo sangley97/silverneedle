@@ -1,6 +1,7 @@
 """Check workflow with a fake download. No network: fetch is replaced or pointed at a local repo."""
 
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -13,7 +14,7 @@ from core.scanners.base import Coverage, ScanResult, STATUS_ERROR, STATUS_OK
 from core.scanners.install_check import InstallCheckScanner
 from core.workflow import fetch as fetch_mod
 from core.scanners.base import run_command
-from core.workflow.check import MAX_CONCURRENT_RUNS, NOT_SCANNED_ALWAYS, RunRef, choose_scan_target, run_check
+from core.workflow.check import MAX_CONCURRENT_RUNS, NOT_SCANNED_ALWAYS, RunRef, list_skills, run_check
 from core.workflow.fetch import FetchError, SourceInfo, _check_subdir, fetch_source, parse_github_url
 
 TRACE = "0123456789abcdef0123456789abcdef"
@@ -441,28 +442,31 @@ def test_tree_link_scans_only_that_folder(store, tmp_path):
     verdict = _data(events, "verdict.decided")[0]
     assert verdict["label"] == "Chưa thấy vấn đề trong phần đã quét"
     assert _data(events, "finding.added") == []
+    assert "chỉ quét thư mục pkg/skill-a; phần còn lại của repo chưa xem" in verdict["not_scanned"]
 
 
-def test_choose_scan_target_prefers_root_then_shallowest_skill(tmp_path):
+def test_list_skills_is_shallowest_first_and_root_is_dot(tmp_path):
     _skill(tmp_path / "deep" / "x")
     _skill(tmp_path / "b")
     _skill(tmp_path / "a")
-    target, notes = choose_scan_target(tmp_path, None)
-    assert target == tmp_path / "a"
-    assert notes == ["repo có 3 skill; chỉ quét a, chưa quét: b, deep/x"]
-
-    _skill(tmp_path)  # a SKILL.md at the root wins: the whole repo is the skill
-    assert choose_scan_target(tmp_path, None) == (tmp_path, [])
+    assert list_skills(tmp_path) == ["a", "b", "deep/x"]
+    _skill(tmp_path)
+    assert list_skills(tmp_path)[0] == "."  # the root is listed first; nested skills are still listed
 
 
-def test_multi_skill_root_scans_one_skill_and_lists_the_rest(store, tmp_path):
+def test_multi_skill_repo_scans_the_whole_repo_and_lists_every_skill(store, tmp_path):
     src = tmp_path / "src"
-    _skill(src / "clean")
-    _skill(src / "risky", script=RISKY)
+    _skill(src / "skills" / "a")
+    _skill(src / "skills" / "b", script=RISKY)
+    (src / "hooks").mkdir(parents=True)
+    (src / "hooks" / "install.sh").write_text(RISKY, encoding="utf-8")
+    (src / "package.json").write_text('{"scripts": {"postinstall": "node setup.js"}}', encoding="utf-8")
     events = _run(store, tmp_path, src, skill=FakeSkillSpector(STATUS_OK))
+    assert _data(events, "source.fetched")[0]["skills"] == ["skills/a", "skills/b"]
     verdict = _data(events, "verdict.decided")[0]
-    assert verdict["label"] == "Chưa thấy vấn đề trong phần đã quét"
-    assert "repo có 2 skill; chỉ quét clean, chưa quét: risky" in verdict["not_scanned"]
+    assert verdict["label"] == "Không nên cài"
+    files = [d["file"] for d in _data(events, "finding.added")]
+    assert any(f and f.endswith("setup.sh") for f in files) and any(f and f.endswith("install.sh") for f in files)
 
 
 def test_subfolder_check_cannot_follow_a_symlink_out_of_the_checkout(tmp_path):
@@ -582,19 +586,51 @@ def test_queued_run_stopped_while_waiting_writes_nothing_more(tmp_path):
     slots.release()
 
 
-def test_api_marks_orphaned_running_runs_failed_at_startup(tmp_path):
-    pytest.importorskip("fastapi")
-    from apps.api.main import ORPHAN_REASON, create_app
-
-    store = EventStore(tmp_path / "events.sqlite3")
-    store.append(run_id="run_o", type="run.created", actor="user",
+def _running_run_with_source(store, runs_dir, run_id="run_o"):
+    store.append(run_id=run_id, type="run.created", actor="user",
                  data={"source_url": "https://github.com/vi--du/tom-tat", "commit": None, "kind": "skill"},
                  trace_id=TRACE, span_id="0123456789abcdef")
-    create_app(store=store, start=None)
+    (runs_dir / run_id / "source").mkdir(parents=True)
+    (runs_dir / run_id / "source" / "SKILL.md").write_text("# leftover", encoding="utf-8")
+
+
+def test_startup_marks_orphaned_runs_failed_and_deletes_their_source(tmp_path, monkeypatch):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from apps.api.main import ORPHAN_REASON, create_app
+
+    runs_dir = tmp_path / "runs"
+    monkeypatch.setenv("SILVERNEEDLE_RUNS", str(runs_dir))
+    store = EventStore(tmp_path / "events.sqlite3")
+    _running_run_with_source(store, runs_dir)
+    with TestClient(create_app(store=store, start=None)):  # lifespan runs on enter
+        pass
     events = store.run_events("run_o")
     assert store.run_status("run_o") == "failed"
     assert events[-1].data == {"status": "failed", "reason": ORPHAN_REASON}
     assert events[-1].actor == "system"
+    assert not (runs_dir / "run_o" / "source").exists()
+
+
+def test_second_copy_that_cannot_bind_marks_nothing(tmp_path, monkeypatch):
+    pytest.importorskip("fastapi")
+    from apps.api.main import PortBusy, create_app, serve
+
+    runs_dir = tmp_path / "runs"
+    monkeypatch.setenv("SILVERNEEDLE_RUNS", str(runs_dir))
+    store = EventStore(tmp_path / "events.sqlite3")
+    _running_run_with_source(store, runs_dir)
+    held = socket.socket(socket.AF_INET, socket.SOCK_STREAM)  # the first copy holds the port
+    held.bind(("127.0.0.1", 0))
+    held.listen(1)
+    try:
+        with pytest.raises(PortBusy):
+            serve(held.getsockname()[1], create_app(store=store, start=None))
+    finally:
+        held.close()
+    assert store.run_status("run_o") == "running"
+    assert (runs_dir / "run_o" / "source" / "SKILL.md").is_file()
 
 
 def test_api_refuses_a_bad_folder_link_with_422(tmp_path):
@@ -665,3 +701,24 @@ def test_repo_that_asks_for_login_gets_the_not_found_message():
         assert _clone_error(stderr) == not_found
     assert "không tìm thấy repo" in not_found
 
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+def test_tree_link_with_a_commit_downloads_that_commit(tmp_path):
+    origin = _skill(tmp_path / "origin")
+    (origin / "pkg").mkdir()
+    (origin / "pkg" / "SKILL.md").write_text("# pkg", encoding="utf-8")
+    git_env = {**__import__("os").environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid", "HOME": str(tmp_path)}
+    subprocess.run(["git", "init", "-q", str(origin)], check=True)
+    subprocess.run(["git", "-C", str(origin), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(origin), "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init"],
+                   check=True, env=git_env)
+    sha = subprocess.run(["git", "-C", str(origin), "rev-parse", "HEAD"], check=True,
+                         capture_output=True, text=True).stdout.strip()
+    link = f"https://github.com/vi--du/tom-tat/tree/{sha}/pkg"
+    info = fetch_source(link, tmp_path / "dest", allow_protocols="file", clone_url=str(origin))
+    assert info.commit == sha
+    assert info.subdir == "pkg"
+    assert (tmp_path / "dest" / "pkg" / "SKILL.md").is_file()
+    assert not (tmp_path / "dest" / ".git").exists()

@@ -15,8 +15,11 @@ import asyncio
 import os
 import re
 import secrets
+import socket
+import sys
 import threading
 import uuid
+from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any, Literal
@@ -31,7 +34,7 @@ from starlette.concurrency import run_in_threadpool
 from core.events import Event, EventError, EventStore
 from core.events.store import MAX_SEQ, ConflictError, NotFoundError
 from core.workflow.check import RunRef, run_check
-from core.workflow.fetch import parse_github_url
+from core.workflow.fetch import parse_github_url, remove_tree
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("SILVERNEEDLE_PORT", "8765"))
@@ -144,12 +147,48 @@ def _snapshot(events: list[Event]) -> dict[str, Any] | None:
     }
 
 
+class PortBusy(RuntimeError):
+    """The port is held by another program, or by another copy of the API."""
+
+
+def bind_port(port: int) -> socket.socket:
+    """Hold the port before any startup work. Without SO_REUSEADDR, a second copy cannot bind it on Windows."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.bind((HOST, port))
+    except OSError as exc:
+        sock.close()
+        raise PortBusy(f"cổng {port} đang được dùng") from exc
+    return sock
+
+
+def serve(port: int, app: FastAPI) -> None:
+    """Bind the port first, then run the server on that socket. A copy that cannot bind stops here,
+    before the lifespan runs, so it never touches runs that belong to the copy that holds the port."""
+    import uvicorn
+
+    sock = bind_port(port)
+    uvicorn.Server(uvicorn.Config(app, host=HOST, port=port)).run(sockets=[sock])
+
+
+def _mark_orphans(store: EventStore, runs_dir: Path) -> None:
+    """Runs still "running" when this API starts have no worker: fail them and delete their leftover source."""
+    for run_id in store.fail_orphaned_runs(ORPHAN_REASON):
+        remove_tree(runs_dir / run_id / "source")
+
+
 def create_app(store: EventStore | None = None, start: StartWorkflow | None = _start_in_background) -> FastAPI:
     """`start` runs the check for a new run. Pass None to create runs without running them (tests)."""
-    app = FastAPI(title="SilverNeedle API", version="0.1.0")
+    runs_dir = Path(os.environ.get("SILVERNEEDLE_RUNS", DEFAULT_RUNS_DIR))
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        # Runs at startup of a server that holds the port (serve() binds before it starts).
+        await run_in_threadpool(_mark_orphans, app.state.store, runs_dir)
+        yield
+
+    app = FastAPI(title="SilverNeedle API", version="0.1.0", lifespan=lifespan)
     app.state.store = store or EventStore(os.environ.get("SILVERNEEDLE_DB", DEFAULT_DB))
-    # A run that is still "running" at startup has no worker in this process: fail it so it is not stuck.
-    app.state.store.fail_orphaned_runs(ORPHAN_REASON)
 
     def get_store(request: Request) -> EventStore:
         return request.app.state.store
@@ -270,9 +309,15 @@ async def _stream(store: EventStore, run_id: str, after: int) -> AsyncIterator[S
 
 
 def main() -> None:
-    import uvicorn
-
-    uvicorn.run("apps.api.main:create_app", factory=True, host=HOST, port=PORT)
+    try:
+        serve(PORT, create_app())
+    except PortBusy:
+        print(
+            f"Cổng {PORT} đang được dùng, API không khởi động. Nếu đó là SilverNeedle đã chạy, "
+            "mở trang của nó; nếu là chương trình khác, đóng nó hoặc đặt SILVERNEEDLE_PORT.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
 
 if __name__ == "__main__":

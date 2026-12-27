@@ -54,6 +54,9 @@ class SourceFetched(_Data):
     commit: str = Field(min_length=7, max_length=64)
     files: int = Field(ge=0)
     total_bytes: int = Field(ge=0)
+    # Folders that hold a SKILL.md, relative to the repo root ("." is the root). Shown on the result
+    # page so each skill can be checked on its own. Empty for a folder link.
+    skills: list[str] = Field(default_factory=list, max_length=100)
 
 
 class ScannerFinished(_Data):

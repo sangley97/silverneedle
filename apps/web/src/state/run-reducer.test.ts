@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SilverNeedleEvent } from "@/domain/types";
-import { groupCounts, initialRunState, runReducer, type RunState } from "./run-reducer";
+import { groupCounts, initialRunState, isQueued, runReducer, type RunState } from "./run-reducer";
 import { labelKeyFromText, LABELS } from "@/domain/labels";
 
 const base = { run_id: "run_t", trace_id: "a".repeat(32), span_id: "b".repeat(16), parent_span_id: null, ts: "2026-12-27T00:00:00Z", schema_version: 1 as const };
@@ -124,5 +124,13 @@ describe("tiện ích", () => {
     expect(labelKeyFromText(LABELS.NOT_RECOMMENDED)).toBe("NOT_RECOMMENDED");
     expect(labelKeyFromText(LABELS.NO_ISSUES_SEEN)).toBe("NO_ISSUES_SEEN");
     expect(labelKeyFromText("nhãn lạ")).toBe("INSUFFICIENT");
+  });
+});
+
+describe("isQueued", () => {
+  it("lượt đang chạy chưa có bước nào là đang chờ tới lượt", () => {
+    expect(isQueued({ ...initialRunState, status: "running" })).toBe(true);
+    expect(isQueued({ ...initialRunState, status: "running", steps: { fetch: "started" } })).toBe(false);
+    expect(isQueued({ ...initialRunState, status: "done" })).toBe(false);
   });
 });

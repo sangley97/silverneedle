@@ -6,7 +6,7 @@ import { isAtBottom } from "@/lib/follow-scroll";
 
 // Dòng mới trượt vào; người dùng bật giảm chuyển động thì không trượt.
 // Khung tự cuộn xuống dòng mới nhất, trừ khi người dùng đã cuộn lên xem dòng cũ.
-export function EventLog({ lines }: { lines: LogLine[] }) {
+export function EventLog({ lines, waiting = false }: { lines: LogLine[]; waiting?: boolean }) {
   const reduce = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -29,7 +29,8 @@ export function EventLog({ lines }: { lines: LogLine[] }) {
       aria-live="polite"
       aria-label="Diễn biến"
     >
-      {lines.length === 0 && <p className="text-[var(--muted)]">Chưa có sự kiện nào.</p>}
+      {waiting && <p className="text-[var(--muted)]">Đang chờ tới lượt…</p>}
+      {lines.length === 0 && !waiting && <p className="text-[var(--muted)]">Chưa có sự kiện nào.</p>}
       <AnimatePresence initial={false}>
         {lines.map((l) => (
           <motion.div

@@ -50,6 +50,8 @@ export interface RunState {
   kind: "skill" | "plugin" | "repo" | null;
   commit: string | null;
   latestCommit: string | null;
+  // Folders with a SKILL.md in the repo ("." is the root). Empty for a folder link.
+  skills: string[];
   status: RunStatus;
   finishReason: string | null;
   lastSeq: number;
@@ -70,12 +72,18 @@ export interface RunState {
 
 export const LOG_LIMIT = 300;
 
+// Lượt đang chạy mà chưa có bước nào bắt đầu: nó đang chờ tới lượt (tối đa 2 lượt chạy cùng lúc).
+export function isQueued(state: RunState): boolean {
+  return state.status === "running" && Object.keys(state.steps).length === 0;
+}
+
 export const initialRunState: RunState = {
   runId: null,
   sourceUrl: "",
   kind: null,
   commit: null,
   latestCommit: null,
+  skills: [],
   status: "running",
   finishReason: null,
   lastSeq: 0,
@@ -148,6 +156,7 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
       return {
         ...line(`Đã tải repo ở commit ${e.data.commit.slice(0, 12)}: ${e.data.files} file`),
         commit: e.data.commit,
+        skills: e.data.skills ?? [],
       };
     case "run.resumed":
       // Chạy tiếp mở lại lượt đã thất bại hoặc đã dừng: trạng thái quay về đang chạy.

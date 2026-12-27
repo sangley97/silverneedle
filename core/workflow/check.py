@@ -142,24 +142,10 @@ def _acquire_slot(gate: threading.BoundedSemaphore, em: "_Emitter") -> bool:
     return True
 
 
-def choose_scan_target(source: Path, subdir: str | None) -> tuple[Path, list[str]]:
-    """The folder to scan, and notes about the rest.
-
-    A link to a folder (/tree/<ref>/<dir>) scans that folder. Otherwise: a repo whose root has
-    SKILL.md is scanned as a whole; a repo with several SKILL.md files scans one of them, the
-    shallowest and then the first by name, and lists the others as not scanned. Without any
-    SKILL.md the whole repo is scanned, as before.
-    """
-    if subdir is not None:
-        return source / subdir, []
-    folders = _skill_folders(source)
-    if not folders or folders[0] == ".":
-        return source, []
-    chosen, others = folders[0], folders[1:]
-    shown = ", ".join(others[:SKILL_NOTE_LIMIT])
-    more = f" và {len(others) - SKILL_NOTE_LIMIT} nữa" if len(others) > SKILL_NOTE_LIMIT else ""
-    note = f"repo có {len(folders)} skill; chỉ quét {chosen}, chưa quét: {shown}{more}"
-    return source / chosen, [note]
+def list_skills(source: Path) -> list[str]:
+    """Folders that hold a regular SKILL.md, relative to the checkout ("." is the root), shallowest first.
+    Only listed: the whole repo is always scanned, and each listed skill has its own check link."""
+    return _skill_folders(source)
 
 
 def _skill_folders(source: Path) -> list[str]:
@@ -197,11 +183,16 @@ def _check(
         em.step_finished("fetch", "failed", started)
         em.finish("failed", str(exc))
         return
-    em.event("source.fetched", {"commit": info.commit, "files": info.files, "total_bytes": info.total_bytes})
+    # A link to a folder (/tree/<ref>/<dir>) scans only that folder. A repo link always scans the whole
+    # repo, even when it holds several skills; the result page lists the skills for separate checks.
+    scan_root = source / info.subdir if info.subdir else source
+    skills = [] if info.subdir else list_skills(source)
+    em.event("source.fetched", {"commit": info.commit, "files": info.files, "total_bytes": info.total_bytes,
+                                "skills": skills})
     em.step_finished("fetch", "done", started)
     notes.extend(_lfs_notes(info.lfs_pointers))
-    scan_root, skill_notes = choose_scan_target(source, info.subdir)
-    notes.extend(skill_notes)
+    if info.subdir:
+        notes.append(f"chỉ quét thư mục {info.subdir}; phần còn lại của repo chưa xem")
 
     # 2. scan
     started = time.monotonic()
