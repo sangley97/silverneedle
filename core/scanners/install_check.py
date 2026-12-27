@@ -74,7 +74,7 @@ from core.scanners.base import (
     Scanner,
 )
 
-RULES_VERSION = "rules-6"
+RULES_VERSION = "rules-7"
 MAX_BYTES = 2 * 1024 * 1024
 MAX_COMMAND_CHARS = 4096
 LIFECYCLE_KEYS = ("preinstall", "install", "postinstall", "prepare")
@@ -106,17 +106,23 @@ _OUTPUT = re.compile(r"(?:(?:-o|-O|--output)\s+|(?<![\d&])>\s*)[\"']?([^\s\"'&;|
 _OR_OR_GROUP = re.compile(r"\|\||[(){}]")
 _SINGLE_PIPE = re.compile(r"(?<!\|)\|(?!\|)")
 _CHMOD = re.compile(r"^chmod\s+\+x\s+\S+$")
-# A path that a command runs: after an interpreter or shell name, or written as ./NAME.
+# A path that a command runs: after a shell or interpreter name (optionally with one flag),
+# or written as ./NAME at the start of a line or after a shell separator. A "./" after a quote
+# is an import or require, not a command. Both slash kinds are accepted.
 _RUN_PATH = re.compile(
-    r"(?<![\w./~-])(?:(?:python3?|bash|sh|zsh|node|pwsh|source)\s+(?:-\w+\s+)?|\./)[\"']?"
-    r"((?:[\w.-]+/)*[\w.-]+\.(?:py|sh|bash|zsh|js|mjs|cjs|ts|ps1|bat|cmd|rb|pl))(?![\w.-])"
+    r"(?:(?<![\w./~\\-])(?:python3?|bash|sh|zsh|node|pwsh|source)[ \t]+(?:-\w+[ \t]+)?|"
+    r"(?:^|(?<=[\s`;&|(]))\.[\\/])[\"']?"
+    r"((?:[\w.-]+[\\/])*[\w.-]+\.(?:py|sh|bash|zsh|js|mjs|cjs|ts|ps1|bat|cmd|rb|pl))(?![\w.-])",
+    re.MULTILINE,
 )
 # A path to a document or media file written anywhere in the text.
 _DOC_REF = re.compile(
-    r"(?<![\w/.~-])((?:[\w.-]+/)*[\w.-]+\.(?:pdf|docx|xlsx|pptx|md|txt|rst|json|ya?ml|xsd|csv|html?|"
-    r"png|jpe?g|gif|svg|ttf|otf|woff2?|mp3|wav|ogg|zip|tar|gz))(?![\w/.-])",
+    r"(?<![\w/\\.~-])((?:[\w.-]+[\\/])*[\w.-]+\.(?:pdf|docx|xlsx|pptx|md|txt|rst|json|ya?ml|xsd|csv|html?|"
+    r"png|jpe?g|gif|svg|ttf|otf|woff2?|mp3|wav|ogg|zip|tar|gz))(?![\w\\/.-])",
     re.IGNORECASE,
 )
+# A keyword that makes "./NAME" an import or a require, not a command.
+_MODULE_KEYWORD = re.compile(r"\b(?:import|require|from|export)\b")
 # Printable runs of ASCII, as `strings` would print them.
 _READABLE_RUN = re.compile(rb"[\x20-\x7e\t]{4,}")
 
@@ -446,35 +452,57 @@ def _has_download_form(text: str) -> bool:
     return False
 
 
-def _inside_folder(root: Path, rel_path: str) -> bool:
-    """True when rel_path names an existing file inside the scanned folder (not through a link out)."""
-    try:
-        resolved = (root / rel_path).resolve(strict=True)
-    except (OSError, ValueError):
-        return False
-    return resolved.is_file() and resolved.is_relative_to(root)
+def _resolves_in_folder(root: Path, source_rel: str, path: str) -> bool:
+    """True when path names an existing file inside the scanned folder, found from the referencing file.
+
+    The search starts in the folder of the file that holds the reference and goes up, one folder
+    at a time, to the scanned folder itself (root). It never leaves root; a link out is not followed.
+    """
+    relative = path.replace("\\", "/")
+    folder = Path(source_rel).parent
+    while True:
+        try:
+            resolved = (root / folder / relative).resolve(strict=True)
+        except (OSError, ValueError):
+            resolved = None
+        if resolved is not None and resolved.is_file() and resolved.is_relative_to(root):
+            return True
+        if folder == Path("."):
+            return False
+        folder = folder.parent
 
 
 def _reference_gaps(root: Path, rel: str, text: str) -> list[tuple[str, str, bool]]:
-    """Gaps for file references in one text file: (item, reason, blocking), one per missing path."""
+    """Gaps for file references in one text file: (item, reason, blocking), one per missing path.
+
+    A missing path after a command is blocking; any other missing document or media path is a
+    gap that keeps the scan complete. A "./" after a quote, or on a line with an import, require,
+    from or export keyword, is not a command.
+    """
     gaps: list[tuple[str, str, bool]] = []
     run_paths: set[str] = set()
     for match in _RUN_PATH.finditer(text):
-        path = match.group(1)
+        path = match.group(1).replace("\\", "/")
         if path in run_paths:
             continue
+        if match.group(0).startswith(".") and _MODULE_KEYWORD.search(_line_before(text, match.start())):
+            continue
         run_paths.add(path)
-        if not _inside_folder(root, path):
+        if not _resolves_in_folder(root, rel, path):
             gaps.append((rel, f"chạy {path} nhưng file không có trong skill", True))
     seen: set[str] = set()
     for match in _DOC_REF.finditer(text):
-        path = match.group(1)
+        path = match.group(1).replace("\\", "/")
         if path in run_paths or path in seen:
             continue
         seen.add(path)
-        if not _inside_folder(root, path):
+        if not _resolves_in_folder(root, rel, path):
             gaps.append((rel, f"nhắc tới {path} nhưng file không có trong skill; không quét", False))
     return gaps
+
+
+def _line_before(text: str, index: int) -> str:
+    return text[text.rfind("\n", 0, index) + 1 : index]
 
 
 def _logical_lines(text: str):

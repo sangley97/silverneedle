@@ -567,4 +567,86 @@ def test_node_modules_is_a_gap_and_pulls_the_label(tmp_path):
 def test_rules_version_is_bumped_for_this_change():
     from core.scanners.install_check import RULES_VERSION
 
-    assert RULES_VERSION == "rules-6"
+    assert RULES_VERSION == "rules-7"
+
+
+# --- references are resolved from the referencing file upward (rules-7) -------------
+
+def test_script_next_to_the_referencing_file_is_found(tmp_path):
+    _write(tmp_path, "skills/pdf/SKILL.md", "---\nname: pdf\n---\nRun `python scripts/fill.py`.\n")
+    _write(tmp_path, "skills/pdf/scripts/fill.py", "print('fill')\n")
+    result = _scan(tmp_path)
+    assert result.coverage.complete is True
+    assert decide([result]).label is Label.NO_ISSUES_SEEN
+
+
+def test_readme_in_a_subfolder_finds_a_script_in_a_parent_folder(tmp_path):
+    _write(tmp_path, "pkg/docs/README.md", "Run `python scripts/run.py` from the pkg folder.\n")
+    _write(tmp_path, "pkg/scripts/run.py", "print('run')\n")
+    result = _scan(tmp_path)
+    assert result.coverage.complete is True
+    assert decide([result]).label is Label.NO_ISSUES_SEEN
+
+
+def test_script_that_names_itself_in_its_own_text_is_found(tmp_path):
+    _write(tmp_path, "tools/run.py", "# usage: python tools/run.py --help\nprint('x')\n")
+    result = _scan(tmp_path)
+    assert result.coverage.complete is True
+    assert decide([result]).label is Label.NO_ISSUES_SEEN
+
+
+def test_missing_script_in_a_long_skill_still_pulls_the_label(tmp_path):
+    prose = "".join(f"Paragraph {i} about the workflow and its steps.\n" for i in range(400))
+    _write(tmp_path, "skills/long/SKILL.md", prose + "Finally run `python scripts/missing.py`.\n")
+    _write(tmp_path, "skills/long/scripts/other.py", "print('other')\n")
+    result = _scan(tmp_path)
+    assert result.coverage.complete is False
+    assert decide([result]).label is Label.INSUFFICIENT
+    assert "scripts/missing.py" in result.coverage.gaps[0].reason
+
+
+def test_missing_script_named_in_a_subfolder_readme_pulls_the_label(tmp_path):
+    _write(tmp_path, "pkg/README.md", "Run `python scripts/none.py`.\n")
+    assert decide([_scan(tmp_path)]).label is Label.INSUFFICIENT
+
+
+def test_placeholder_script_names_still_pull_the_label(tmp_path):
+    _write(tmp_path, "SKILL.md", "Then run `python your_server.py` or `python my_script.py`.\n")
+    result = _scan(tmp_path)
+    assert result.coverage.complete is False
+    assert decide([result]).label is Label.INSUFFICIENT
+
+
+def test_import_of_a_module_is_not_a_command_whether_it_exists_or_not(tmp_path):
+    _write(tmp_path, "lib/budget-summary.mjs", "import { a } from './display-labels.mjs';\nexport const b = a;\n")
+    result = _scan(tmp_path)
+    assert result.coverage.complete is True
+    assert decide([result]).label is Label.NO_ISSUES_SEEN
+    _write(tmp_path, "lib/display-labels.mjs", "export const a = 1;\n")
+    assert _scan(tmp_path).coverage.complete is True
+
+
+def test_require_with_dot_slash_is_not_a_command(tmp_path):
+    _write(tmp_path, "lib/x.js", "const y = require('./missing-helper.js');\n")
+    assert _scan(tmp_path).coverage.complete is True
+
+
+def test_backslash_script_path_that_exists_is_found(tmp_path):
+    _write(tmp_path, "SKILL.md", "Run `python scripts\\fill.py`.\n")
+    _write(tmp_path, "scripts/fill.py", "print('fill')\n")
+    assert decide([_scan(tmp_path)]).label is Label.NO_ISSUES_SEEN
+
+
+def test_backslash_script_path_that_is_missing_pulls_the_label(tmp_path):
+    _write(tmp_path, "SKILL.md", "Run `python scripts\\missing.py`.\n")
+    result = _scan(tmp_path)
+    assert result.coverage.complete is False
+    assert decide([result]).label is Label.INSUFFICIENT
+
+
+def test_existing_script_outside_the_scanned_folder_still_pulls(tmp_path):
+    _write(tmp_path, "outside.py", "print('outside')\n")
+    _write(tmp_path, "skill/SKILL.md", "Run `python ../outside.py`.\n")
+    result = _scan(tmp_path / "skill")
+    assert result.coverage.complete is False
+    assert decide([result]).label is Label.INSUFFICIENT
