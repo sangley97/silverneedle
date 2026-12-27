@@ -567,7 +567,7 @@ def test_node_modules_is_a_gap_and_pulls_the_label(tmp_path):
 def test_rules_version_is_bumped_for_this_change():
     from core.scanners.install_check import RULES_VERSION
 
-    assert RULES_VERSION == "rules-8"
+    assert RULES_VERSION == "rules-9"
 
 
 # --- references are resolved from the referencing file upward (rules-7) -------------
@@ -666,3 +666,22 @@ def test_reference_at_the_end_of_a_sentence_is_still_checked(tmp_path):
     result = _scan(tmp_path)
     assert any("form.pdf" in g.reason for g in result.coverage.gaps)
     assert any("tool.py" in g.reason for g in result.coverage.gaps)
+
+
+def test_dot_slash_script_after_ordinary_words_is_still_a_command(tmp_path):
+    for index, sentence in enumerate([
+        "Copy it from the repo and then run `./install.sh`\n",
+        "After download from the site, run ./install.sh now.\n",
+        "export KEY=1 && ./setup.sh\n",
+        "Then run `./install.sh`\n",
+    ]):
+        folder = tmp_path / str(index)
+        _write(folder, "SKILL.md", sentence)
+        assert decide([_scan(folder)]).label is Label.INSUFFICIENT, sentence
+
+
+def test_module_paths_after_require_from_and_import_are_not_commands(tmp_path):
+    _write(tmp_path, "lib/a.js", "const b = require(`./missing-one.js`);\nimport c from './missing-two.mjs';\n")
+    result = _scan(tmp_path)
+    assert result.coverage.complete is True
+    assert decide([result]).label is Label.NO_ISSUES_SEEN

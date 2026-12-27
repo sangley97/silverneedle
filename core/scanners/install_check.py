@@ -74,7 +74,7 @@ from core.scanners.base import (
     Scanner,
 )
 
-RULES_VERSION = "rules-8"
+RULES_VERSION = "rules-9"
 MAX_BYTES = 2 * 1024 * 1024
 MAX_COMMAND_CHARS = 4096
 LIFECYCLE_KEYS = ("preinstall", "install", "postinstall", "prepare")
@@ -121,8 +121,9 @@ _DOC_REF = re.compile(
     r"png|jpe?g|gif|svg|ttf|otf|woff2?|mp3|wav|ogg|zip|tar|gz))(?![\w\\/-]|\.\w)",
     re.IGNORECASE,
 )
-# A keyword that makes "./NAME" an import or a require, not a command.
-_MODULE_KEYWORD = re.compile(r"\b(?:import|require|from|export)\b")
+# Text just before a "./NAME" that makes it an import or a require, not a command:
+# require( or from or import, then an optional quote or backtick, at the end of the text before it.
+_MODULE_PREFIX = re.compile(r"(?:\brequire\s*\(|\bfrom\s+|\bimport\s+)[\"'`]?$")
 # Printable runs of ASCII, as `strings` would print them.
 _READABLE_RUN = re.compile(rb"[\x20-\x7e\t]{4,}")
 
@@ -503,7 +504,7 @@ def _reference_gaps(root: Path, rel: str, text: str) -> list[tuple[str, str, boo
 
     A missing path after a command is blocking; any other missing document or media path is a
     gap that keeps the scan complete. The paths of one kind in one file share one line. A "./"
-    after a quote, or on a line with an import, require, from or export keyword, is not a command.
+    that follows require(, from or import (with an optional quote) is a module path, not a command.
     """
     run_missing: list[str] = []
     run_paths: set[str] = set()
@@ -511,7 +512,7 @@ def _reference_gaps(root: Path, rel: str, text: str) -> list[tuple[str, str, boo
         path = match.group(1).replace("\\", "/")
         if path in run_paths:
             continue
-        if match.group(0).startswith(".") and _MODULE_KEYWORD.search(_line_before(text, match.start())):
+        if match.group(0).startswith(".") and _MODULE_PREFIX.search(_line_before(text, match.start())):
             continue
         run_paths.add(path)
         if not resolves_in_folder(root, rel, path):
