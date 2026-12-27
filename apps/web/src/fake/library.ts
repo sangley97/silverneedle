@@ -16,8 +16,3 @@ export const FAKE_LIBRARY: LibraryRow[] = [
   { goal: "Tải video", skill: "vi--du/tai-video-demo", kind: "skill", label: "NOT_RECOMMENDED", checkedOn: "2026-12-25" },
 ];
 
-export const EXAMPLE_LINKS = [
-  "https://github.com/vi--du/tom-tat-nhanh-skill",
-  "https://github.com/vi--du/tai-video-demo",
-  "https://github.com/vi--du/kiem-thu-mau",
-];

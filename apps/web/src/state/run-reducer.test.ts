@@ -53,6 +53,26 @@ describe("runReducer", () => {
   });
 });
 
+describe("agent nâng mức phát hiện", () => {
+  it("đổi tier và mức của phát hiện đã có, và ghi dòng nhật ký", () => {
+    const s = apply([
+      ev(1, "finding.added", { scanner: "skillspector", rule_id: "EA2", severity: "MEDIUM", kind: "other", tier: "note", file: "SKILL.md", line: 1 }, "scanner:skillspector"),
+      ev(2, "finding.raised", { scanner: "skillspector", rule_id: "EA2", file: "SKILL.md", line: 1, from_severity: "MEDIUM", to_severity: "HIGH", from_tier: "note", to_tier: "review", reason: "agent: đọc biến môi trường" }, "agent:investigator"),
+    ]);
+    expect(s.findings[0].tier).toBe("review");
+    expect(s.findings[0].severity).toBe("HIGH");
+    expect(s.log.at(-1)?.text).toContain("Agent nâng EA2 từ MEDIUM lên HIGH");
+  });
+
+  it("không có phát hiện khớp thì vẫn ghi dòng nhật ký, không thêm phát hiện", () => {
+    const s = apply([
+      ev(1, "finding.raised", { scanner: "skillspector", rule_id: "EA9", file: null, line: null, from_severity: "LOW", to_severity: "HIGH", from_tier: "note", to_tier: "note", reason: "x" }, "agent:investigator"),
+    ]);
+    expect(s.findings).toHaveLength(0);
+    expect(s.log).toHaveLength(1);
+  });
+});
+
 describe("chạy tiếp sau khi đã dừng", () => {
   it("finished, resumed, finished phát lại đúng thứ tự và trạng thái đúng từng bước", () => {
     const events = [

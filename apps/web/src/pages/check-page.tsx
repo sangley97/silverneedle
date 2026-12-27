@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { createRun } from "@/api/client";
-import { EXAMPLE_LINKS } from "@/fake/library";
+import { EXAMPLE_LINKS } from "@/lib/examples";
 import { checkUrl } from "@/lib/check-url";
 
 export function CheckPage() {

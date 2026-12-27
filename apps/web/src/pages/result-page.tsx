@@ -88,6 +88,9 @@ export function ResultPage() {
           {v && v.errors.length > 0 && (
             <Alert tone="bad">Lỗi khi quét: {v.errors.join("; ")}</Alert>
           )}
+          {!label && state.status === "failed" && state.finishReason && (
+            <Alert tone="bad">Lượt thất bại: {state.finishReason}</Alert>
+          )}
           <p className="mono text-[var(--muted)]">commit {state.commit ?? "không rõ"}</p>
         </aside>
       </div>

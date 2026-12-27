@@ -10,6 +10,7 @@ export type EventType =
   | "step.finished"
   | "scanner.finished"
   | "finding.added"
+  | "finding.raised"
   | "model.called"
   | "agent.finished"
   | "tool.finished"
@@ -48,6 +49,17 @@ export interface EventData {
     duration_ms: number;
     scanned_count: number;
     gaps: string[];
+  };
+  "finding.raised": {
+    scanner: string;
+    rule_id: string;
+    file: string | null;
+    line: number | null;
+    from_severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN";
+    to_severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN";
+    from_tier: "block" | "review" | "note";
+    to_tier: "block" | "review" | "note";
+    reason: string;
   };
   "finding.added": {
     scanner: string;

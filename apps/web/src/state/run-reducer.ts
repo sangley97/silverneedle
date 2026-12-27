@@ -128,6 +128,11 @@ export function runReducer(state: RunState, action: RunAction): RunState {
 }
 
 // Sự kiện có seq <= lastSeq đã áp dụng rồi (do phát lại khi nối lại) nên bỏ qua.
+function findLastIndex<T>(items: T[], pred: (item: T) => boolean): number {
+  for (let i = items.length - 1; i >= 0; i--) if (pred(items[i])) return i;
+  return -1;
+}
+
 function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
   if (e.seq <= state.lastSeq) return state;
   const base: RunState = { ...state, lastSeq: e.seq };
@@ -186,6 +191,18 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
         ...line(`Máy quét ${e.data.scanner} ${e.data.status === "ok" ? "xong" : "không hoàn tất"}: ${e.data.scanned_count} file`, e.data.status === "ok" ? "normal" : "warn"),
         scanners: [...base.scanners, info],
       };
+    }
+    case "finding.raised": {
+      // The agent changed an existing finding. Update the matching entry, the newest one first.
+      const d = e.data;
+      const idx = findLastIndex(base.findings, (f) => f.scanner === d.scanner && f.ruleId === d.rule_id && f.file === d.file && f.line === d.line);
+      const tone: Tone = d.to_tier === "block" ? "bad" : d.to_tier === "review" ? "warn" : "normal";
+      const where = formatLocation(d.file, d.line);
+      const text = `Agent nâng ${d.rule_id} từ ${d.from_severity} lên ${d.to_severity}${where ? ` ở ${where}` : ""}: ${d.reason}`;
+      if (idx < 0) return line(text, tone);
+      const findings = base.findings.slice();
+      findings[idx] = { ...findings[idx], severity: d.to_severity, tier: d.to_tier };
+      return { ...line(text, tone), findings };
     }
     case "finding.added": {
       const tone: Tone = e.data.tier === "block" ? "bad" : e.data.tier === "review" ? "warn" : "normal";

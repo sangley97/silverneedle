@@ -47,6 +47,11 @@ export function RunPage() {
         </span>
       </div>
       <p className="mono mb-4 text-[var(--soft)]">{state.sourceUrl || "…"}</p>
+      {(state.status === "failed" || state.status === "stopped") && state.finishReason && (
+        <Alert tone="bad" role="status" className="mb-4">
+          Lý do: {state.finishReason}
+        </Alert>
+      )}
 
       {link === "reconnecting" && (
         <Alert tone="warn" role="status" className="mb-4">
