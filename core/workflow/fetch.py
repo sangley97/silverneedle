@@ -3,6 +3,11 @@
 The download only copies files. Nothing from the repository is run: git clone does not
 run hooks, and the checkout is not built, installed or executed afterwards.
 
+git runs with its own clean environment, not the user's: no global or system config, no
+credential helper, no askpass, no prompt, no Git LFS download, no template or hooks path.
+Only https is allowed for the transport. A checkout that still holds Git LFS pointers is
+reported as not scanned by the caller (SourceInfo.lfs_pointers).
+
 Limits: the clone must finish within CLONE_TIMEOUT seconds, and the checkout must stay
 within MAX_FILES files and MAX_BYTES bytes. Past a limit the download is refused with a
 FetchError that says which limit was hit.
@@ -15,15 +20,26 @@ import re
 import shutil
 import stat
 import subprocess
-from dataclasses import dataclass
+import tempfile
+from dataclasses import dataclass, field
 from pathlib import Path
 
 CLONE_TIMEOUT = 120.0
 MAX_FILES = 5000
 MAX_BYTES = 100 * 1024 * 1024
+LFS_POINTER_PREFIX = b"version https://git-lfs.github.com/spec/v1"
+LFS_POINTER_MAX_BYTES = 1024
 
 _GITHUB_REPO = re.compile(r"^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 _COMMIT = re.compile(r"^[0-9a-f]{40}$")
+
+# Options given on every git command line. Empty values turn the feature off.
+GIT_OPTIONS = (
+    "-c", "credential.helper=",
+    "-c", "core.symlinks=false",
+    "-c", "init.templateDir=",
+    "-c", "core.hooksPath=",
+)
 
 
 class FetchError(Exception):
@@ -35,6 +51,7 @@ class SourceInfo:
     commit: str
     files: int
     total_bytes: int
+    lfs_pointers: tuple[str, ...] = field(default_factory=tuple)
 
 
 def clone_url(source_url: str) -> str:
@@ -45,14 +62,53 @@ def clone_url(source_url: str) -> str:
     return f"https://github.com/{owner}/{repo}.git"
 
 
-def fetch_source(source_url: str, dest: Path, timeout: float = CLONE_TIMEOUT) -> SourceInfo:
-    """Clone the default branch (depth 1) into dest, drop .git, and measure the checkout."""
+def git_env(config_home: Path, allow_protocols: str = "https") -> dict[str, str]:
+    """A fresh environment for git. Nothing from the user's shell is passed on, so no token or
+    credential variable can reach git. config_home is an empty directory that the caller owns."""
+    empty_config = config_home / "empty.gitconfig"
+    empty_config.write_text("", encoding="utf-8")
+    env = {
+        "PATH": os.environ.get("PATH", ""),
+        "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
+        "HOME": str(config_home),
+        "USERPROFILE": str(config_home),
+        "GIT_CONFIG_GLOBAL": str(empty_config),
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_TERMINAL_PROMPT": "0",
+        "GIT_ASKPASS": "",
+        "SSH_ASKPASS": "",
+        "GCM_INTERACTIVE": "never",
+        "GIT_LFS_SKIP_SMUDGE": "1",
+        "GIT_ALLOW_PROTOCOL": allow_protocols,
+    }
+    return env
+
+
+def fetch_source(
+    source_url: str,
+    dest: Path,
+    timeout: float = CLONE_TIMEOUT,
+    *,
+    allow_protocols: str = "https",
+) -> SourceInfo:
+    """Clone the default branch (depth 1) into dest, drop .git, and measure the checkout.
+
+    allow_protocols is only changed by tests (they clone a local repository); the app always uses https.
+    """
     url = clone_url(source_url)
     dest.mkdir(parents=True, exist_ok=True)
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+    config_home = Path(tempfile.mkdtemp(prefix="sn-git-"))
+    try:
+        env = git_env(config_home, allow_protocols)
+        return _clone_and_measure(url, dest, timeout, env)
+    finally:
+        shutil.rmtree(config_home, ignore_errors=True)
+
+
+def _clone_and_measure(url: str, dest: Path, timeout: float, env: dict[str, str]) -> SourceInfo:
     try:
         proc = subprocess.run(
-            ["git", "clone", "--depth", "1", "--single-branch", "--no-tags", "--quiet", url, str(dest)],
+            ["git", *GIT_OPTIONS, "clone", "--depth", "1", "--single-branch", "--no-tags", "--quiet", url, str(dest)],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -69,16 +125,18 @@ def fetch_source(source_url: str, dest: Path, timeout: float = CLONE_TIMEOUT) ->
         raise FetchError(_clone_error(proc.stderr))
 
     head = subprocess.run(
-        ["git", "-C", str(dest), "rev-parse", "HEAD"],
+        ["git", *GIT_OPTIONS, "-C", str(dest), "rev-parse", "HEAD"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, check=False, env=env,
     )
     commit = head.stdout.strip()
     if head.returncode != 0 or not _COMMIT.match(commit):
         raise FetchError("không đọc được commit của repo")
 
-    shutil.rmtree(dest / ".git", onerror=_make_writable)
-    files, total = _measure(dest)
-    return SourceInfo(commit=commit, files=files, total_bytes=total)
+    git_dir = dest / ".git"
+    if git_dir.exists():
+        shutil.rmtree(git_dir, onerror=_make_writable)
+    files, total, pointers = _measure(dest)
+    return SourceInfo(commit=commit, files=files, total_bytes=total, lfs_pointers=tuple(pointers))
 
 
 def _clone_error(stderr: str) -> str:
@@ -90,10 +148,12 @@ def _clone_error(stderr: str) -> str:
     return "git không tải được repo"
 
 
-def _measure(root: Path) -> tuple[int, int]:
-    """Count files and bytes without following symlinks; stop as soon as a limit is passed."""
+def _measure(root: Path) -> tuple[int, int, list[str]]:
+    """Count files and bytes without following symlinks; stop as soon as a limit is passed.
+    Also list the small files that are still Git LFS pointers (their real content was not downloaded)."""
     files = 0
     total = 0
+    pointers: list[str] = []
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         dirnames.sort()
         for name in filenames:
@@ -109,7 +169,17 @@ def _measure(root: Path) -> tuple[int, int]:
                 total += st.st_size
                 if total > MAX_BYTES:
                     raise FetchError(f"repo lớn hơn {MAX_BYTES // (1024 * 1024)} MB, vượt trần của bản này")
-    return files, total
+                if st.st_size <= LFS_POINTER_MAX_BYTES and _is_lfs_pointer(path):
+                    pointers.append(path.relative_to(root).as_posix())
+    return files, total, pointers
+
+
+def _is_lfs_pointer(path: Path) -> bool:
+    try:
+        with path.open("rb") as fh:
+            return fh.read(len(LFS_POINTER_PREFIX)) == LFS_POINTER_PREFIX
+    except OSError:
+        return False
 
 
 def _make_writable(func, path, _exc_info) -> None:

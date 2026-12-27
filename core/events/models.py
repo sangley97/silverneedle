@@ -77,6 +77,20 @@ class FindingAdded(_Data):
     line: int | None = Field(default=None, ge=1)
 
 
+class FindingRaised(_Data):
+    """The agent raised an existing finding, or the new severity changed its tier. Replaces the old view."""
+
+    scanner: str = Field(max_length=64)
+    rule_id: str = Field(max_length=128)
+    file: str | None = Field(default=None, max_length=SUMMARY_MAX)
+    line: int | None = Field(default=None, ge=1)
+    from_severity: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL", "UNKNOWN"]
+    to_severity: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL", "UNKNOWN"]
+    from_tier: Literal["block", "review", "note"]
+    to_tier: Literal["block", "review", "note"]
+    reason: str = Summary
+
+
 class ModelCalled(_Data):
     model: str = Field(max_length=128)
     input_tokens: int = Field(ge=0)
@@ -160,6 +174,7 @@ EVENT_MODELS: dict[str, type[_Data]] = {
     "source.fetched": SourceFetched,
     "scanner.finished": ScannerFinished,
     "finding.added": FindingAdded,
+    "finding.raised": FindingRaised,
     "model.called": ModelCalled,
     "agent.finished": AgentFinished,
     "tool.finished": ToolFinished,

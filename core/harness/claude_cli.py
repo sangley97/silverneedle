@@ -42,11 +42,14 @@ class ModelError(Exception):
 class ModelReply:
     text: str
     stop_reason: str | None  # API stop_reason as reported in the claude -p JSON output
+    # input_tokens is the total: uncached plus cache reads and cache writes.
     input_tokens: int
     output_tokens: int
     cost_usd: float | None
     seconds: float
     models_used: list[str] = field(default_factory=list)
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
 
 
 class ClaudeCli:
@@ -131,8 +134,9 @@ class ClaudeCli:
         if not isinstance(data, dict) or data.get("is_error"):
             raise ModelError("claude reported an error")
         usage = data.get("usage") or {}
-        input_tokens = sum(int(usage.get(k) or 0) for k in (
-            "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+        cache_write = int(usage.get("cache_creation_input_tokens") or 0)
+        cache_read = int(usage.get("cache_read_input_tokens") or 0)
+        input_tokens = int(usage.get("input_tokens") or 0) + cache_write + cache_read
         output_tokens = int(usage.get("output_tokens") or 0)
         cost = data.get("total_cost_usd")
         return ModelReply(
@@ -143,4 +147,6 @@ class ClaudeCli:
             cost_usd=float(cost) if isinstance(cost, (int, float)) else None,
             seconds=seconds,
             models_used=sorted((data.get("modelUsage") or {}).keys()),
+            cache_read_tokens=cache_read,
+            cache_write_tokens=cache_write,
         )

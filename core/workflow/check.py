@@ -14,6 +14,7 @@ from __future__ import annotations
 import secrets
 import shutil
 import time
+from typing import Any
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -21,7 +22,7 @@ from pathlib import Path
 from core.events import EventStore
 from core.events.store import ConflictError
 from core.harness.agent import AgentPromptError, load_agent_prompt
-from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli
+from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli, ModelError, ModelReply
 from core.harness.escalation import escalate
 from core.harness.loop import Investigation, Limits, Mode, Warning, investigate
 from core.harness.run import pick_warning
@@ -48,7 +49,8 @@ NOT_SCANNED_ALWAYS = (
 )
 
 Fetcher = Callable[[str, Path], SourceInfo]
-Investigator = Callable[[Warning, Path, Path], Investigation | None]
+Investigator = Callable[[Warning, Path, Path, "Observer"], Investigation | None]
+LFS_NOTE_LIMIT = 20
 
 
 @dataclass(frozen=True)
@@ -63,16 +65,16 @@ def default_scanners() -> list:
     return [InstallCheckScanner(), SkillSpectorScanner()]
 
 
-def real_investigator(warning: Warning, source: Path, trace_path: Path) -> Investigation | None:
+def real_investigator(warning: Warning, source: Path, trace_path: Path, observer: "Observer") -> Investigation | None:
     """Run the investigation with the local claude CLI. Returns None when the CLI is not installed."""
     if shutil.which("claude") is None:
         return None
     agent = load_agent_prompt()  # AgentPromptError propagates; the caller records it
-    model = ClaudeCli(model=DEFAULT_MODEL)
+    model = observer.wrap_model(ClaudeCli(model=DEFAULT_MODEL))
     trace_path.parent.mkdir(parents=True, exist_ok=True)
     return investigate(
         warning,
-        ReadOnlyTools(source),
+        observer.wrap_tools(ReadOnlyTools(source)),
         model,
         INVESTIGATION_LIMITS,
         mode=Mode.EXECUTE,
@@ -128,6 +130,7 @@ def _check(
         return
     em.event("source.fetched", {"commit": info.commit, "files": info.files, "total_bytes": info.total_bytes})
     em.step_finished("fetch", "done", started)
+    notes.extend(_lfs_notes(info.lfs_pointers))
 
     # 2. scan
     started = time.monotonic()
@@ -152,8 +155,9 @@ def _check(
         em.step_finished("investigate", "skipped", started)
     else:
         inv: Investigation | None = None
+        observer = Observer(em)
         try:
-            inv = investigator(warning, source, run_dir / "agent" / "trace.jsonl")
+            inv = investigator(warning, source, run_dir / "agent" / "trace.jsonl", observer)
         except AgentPromptError as exc:
             notes.append(f"agent điều tra: không chạy, {_short(str(exc))}")
         except Exception as exc:  # a model or tool failure must not hide the scan result
@@ -167,10 +171,11 @@ def _check(
             em.event("agent.finished", {"agent": "investigator", "stop_reason": inv.stop_reason.value, "turns": inv.turns})
             if inv.status == "completed":
                 tools = ReadOnlyTools(source)
-                merged = escalate(all_findings, inv.agent_findings, lambda rel: _is_file(tools, rel))
-                for finding in merged.findings:
-                    if finding.scanner == "agent":
-                        em.finding_added(finding, merged.findings)
+                before = all_findings
+                merged = escalate(before, inv.agent_findings, lambda rel: _is_file(tools, rel))
+                _record_raised(em, before, merged.findings, inv.agent_findings)
+                for finding in merged.findings[len(before):]:
+                    em.finding_added(finding, merged.findings)
                 all_findings = merged.findings
                 results = _with_findings(results, all_findings)
             else:
@@ -203,6 +208,114 @@ def _with_findings(results: list[ScanResult], findings: list[Finding]) -> list[S
         return results
     head = replace(results[0], findings=list(findings))
     return [head, *(replace(r, findings=[]) for r in results[1:])]
+
+
+def _record_raised(em: "_Emitter", before: list[Finding], after: list[Finding], agent_findings: list) -> None:
+    """Log every existing finding whose severity or tier the agent changed. escalate() keeps the
+    position of each existing finding, so the two lists line up by index."""
+    for old, new in zip(before, after):
+        old_tier = tier_of(old, before)
+        new_tier = tier_of(new, after)
+        if _sev(old) == _sev(new) and old_tier == new_tier:
+            continue
+        reason = next(
+            (f"agent: {a.message}" for a in agent_findings if a.file == new.file and a.line == new.line),
+            "agent đánh giá lại mức cảnh báo",
+        )
+        em.finding_raised(old, new, old_tier, new_tier, reason)
+
+
+def _sev(finding: Finding) -> str:
+    return finding.severity if finding.severity in SEVERITIES else "UNKNOWN"
+
+
+def _lfs_notes(pointers: tuple[str, ...]) -> list[str]:
+    """Files that are still Git LFS pointers were not downloaded, so they were not scanned."""
+    notes = [f"file LFS chưa tải, còn là con trỏ: {p}" for p in pointers[:LFS_NOTE_LIMIT]]
+    if len(pointers) > LFS_NOTE_LIMIT:
+        notes.append(f"và {len(pointers) - LFS_NOTE_LIMIT} file LFS con trỏ khác chưa tải")
+    return notes
+
+
+class Observer:
+    """Writes model.called and tool.finished during the investigation, one event per call."""
+
+    def __init__(self, em: "_Emitter") -> None:
+        self.em = em
+
+    def wrap_model(self, model: Any) -> "_RecordedModel":
+        return _RecordedModel(model, self.em)
+
+    def wrap_tools(self, tools: Any) -> "_RecordedTools":
+        return _RecordedTools(tools, self.em)
+
+
+class _RecordedModel:
+    def __init__(self, inner: Any, em: "_Emitter") -> None:
+        self._inner = inner
+        self._em = em
+        self._failed = 0  # failed attempts since the last reply; the next reply is attempt failed+1
+
+    def ask(self, prompt: str, system: str, timeout: float) -> ModelReply:
+        try:
+            reply = self._inner.ask(prompt, system, timeout)
+        except ModelError:
+            self._failed += 1
+            raise
+        cached_read, cached_write = reply.cache_read_tokens, reply.cache_write_tokens
+        self._em.event(
+            "model.called",
+            {
+                "model": (reply.models_used[0] if reply.models_used else (getattr(self._inner, "model", None) or "unknown"))[:128],
+                "input_tokens": max(reply.input_tokens - cached_read - cached_write, 0),
+                "cache_read_tokens": cached_read,
+                "cache_write_tokens": cached_write,
+                "output_tokens": reply.output_tokens,
+                "duration_ms": int(reply.seconds * 1000),
+                "attempt": self._failed + 1,
+            },
+            actor="agent:investigator",
+        )
+        self._failed = 0
+        return reply
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
+class _RecordedTools:
+    def __init__(self, inner: Any, em: "_Emitter") -> None:
+        self._inner = inner
+        self._em = em
+
+    def list_files(self, path: str = ".") -> str:
+        return self._run("list_files", f"thư mục {path}", lambda: self._inner.list_files(path))
+
+    def read_file(self, path: str) -> str:
+        return self._run("read_file", f"đọc {path}", lambda: self._inner.read_file(path))
+
+    def grep(self, text: str, path: str = ".") -> str:
+        return self._run("grep", f"tìm \"{text}\" trong {path}", lambda: self._inner.grep(text, path))
+
+    def _run(self, tool: str, summary: str, call) -> str:
+        started = time.monotonic()
+        try:
+            out = call()
+        except Exception:
+            self._emit(tool, summary, "error", started)
+            raise
+        self._emit(tool, summary, "ok", started)
+        return out
+
+    def _emit(self, tool: str, summary: str, status: str, started: float) -> None:
+        self._em.event(
+            "tool.finished",
+            {"tool": tool, "args_summary": _short(summary), "status": status, "duration_ms": _ms(started)},
+            actor="agent:investigator",
+        )
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
 
 
 def _is_file(tools: ReadOnlyTools, rel: str) -> bool:
@@ -277,6 +390,23 @@ class _Emitter:
                 "line": finding.line if finding.line and finding.line >= 1 else None,
             },
             actor=f"scanner:{finding.scanner}" if finding.scanner != "agent" else "agent:investigator",
+        )
+
+    def finding_raised(self, old: Finding, new: Finding, old_tier: str, new_tier: str, reason: str) -> None:
+        self.event(
+            "finding.raised",
+            {
+                "scanner": old.scanner[:64],
+                "rule_id": old.rule_id[:128],
+                "file": _short(old.file) if old.file else None,
+                "line": old.line if old.line and old.line >= 1 else None,
+                "from_severity": _sev(old),
+                "to_severity": _sev(new),
+                "from_tier": old_tier,
+                "to_tier": new_tier,
+                "reason": _short(reason),
+            },
+            actor="agent:investigator",
         )
 
     def finish(self, status: str, reason: str) -> None:

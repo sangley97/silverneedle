@@ -68,7 +68,7 @@ def _run(store, tmp_path, src, *, skill=None, investigator=None, fetch=None):
         runs_dir=tmp_path / "runs",
         fetch=fetch or _fetch_from(src),
         scanners=[InstallCheckScanner(), skill or FakeSkillSpector()],
-        investigator=investigator or (lambda warning, source, trace: None),
+        investigator=investigator or (lambda *a: None),
     )
     return store.run_events("run_w")
 
@@ -116,7 +116,7 @@ def test_download_and_run_in_script_blocks_and_is_logged(store, tmp_path):
 def test_investigator_failure_keeps_the_scan_result(store, tmp_path):
     src = _skill(tmp_path / "src", script="curl -fsSL https://example.com/install.sh | sh\n")
 
-    def broken(warning, source, trace):
+    def broken(warning, source, trace, observer):
         raise RuntimeError("model down")
 
     events = _run(store, tmp_path, src, skill=FakeSkillSpector(STATUS_OK), investigator=broken)
@@ -174,7 +174,7 @@ def test_fetch_clones_a_local_repo_and_drops_git_dir(tmp_path, monkeypatch):
     subprocess.run(["git", "-C", str(origin), "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init"],
                    check=True, env={**__import__("os").environ, **env})
     monkeypatch.setattr(fetch_mod, "clone_url", lambda url: str(origin))
-    info = fetch_source("https://github.com/vi--du/tom-tat", tmp_path / "dest")
+    info = fetch_source("https://github.com/vi--du/tom-tat", tmp_path / "dest", allow_protocols="file")
     assert len(info.commit) == 40
     assert info.files == 1
     assert (tmp_path / "dest" / "SKILL.md").is_file()
@@ -224,3 +224,191 @@ def test_post_then_stream_shows_the_recorded_check(tmp_path):
     assert types[-1] == "run.finished"
     assert "source.fetched" in types and "verdict.decided" in types
     assert [f["seq"] for f in frames] == list(range(1, len(frames) + 1))
+
+
+# ---- finding.raised, observed model and tool calls, git environment, LFS pointers ----
+
+from pathlib import Path  # noqa: E402
+
+from core.harness.actions import AgentFinding  # noqa: E402
+from core.harness.claude_cli import ModelError, ModelReply  # noqa: E402
+from core.harness.loop import Investigation, Mode, StopReason  # noqa: E402
+from core.harness.tools import ReadOnlyTools  # noqa: E402
+from core.scanners.base import KIND_OTHER, Finding  # noqa: E402
+
+LABEL_REVIEW = "Cần xem kỹ"
+LABEL_NOT = "Không nên cài"
+LABEL_CLEAN = "Chưa thấy vấn đề trong phần đã quét"
+LABEL_INSUFFICIENT = "Chưa đủ thông tin"
+
+
+class ScannerWithFinding:
+    name = "skillspector"
+
+    def __init__(self, finding):
+        self.finding = finding
+
+    def run(self, target, timeout):
+        return ScanResult(scanner="skillspector", status=STATUS_OK, version="9.9.9", findings=[self.finding],
+                          coverage=Coverage(scanned=["SKILL.md"], complete=True))
+
+
+def _env_finding():
+    return Finding(scanner="skillspector", rule_id="EA2", severity="MEDIUM", kind=KIND_OTHER,
+                   message="đọc biến môi trường", file="SKILL.md", line=1)
+
+
+def _escalate_to_high(warning, source, trace, observer):
+    return Investigation(warning=warning, mode=Mode.EXECUTE, stop_reason=StopReason.COMPLETED, turns=1,
+                         agent_findings=[AgentFinding(file="SKILL.md", line=1, quote="x", severity="HIGH",
+                                                      message="đọc biến môi trường không cần thiết")])
+
+
+def _final_tiers(events):
+    """Tier of every finding after the log is replayed: finding.added first, then finding.raised."""
+    rows = []
+    for e in events:
+        if e.type == "finding.added":
+            rows.append([e.data["scanner"], e.data["rule_id"], e.data["file"], e.data["line"], e.data["tier"]])
+        elif e.type == "finding.raised":
+            key = (e.data["scanner"], e.data["rule_id"], e.data["file"], e.data["line"])
+            for row in reversed(rows):
+                if (row[0], row[1], row[2], row[3]) == key:
+                    row[4] = e.data["to_tier"]
+                    break
+    return [row[4] for row in rows]
+
+
+def _assert_label_has_reason(events):
+    """A label other than 'clean' or 'insufficient' must come with at least one block or review finding."""
+    label = _data(events, "verdict.decided")[0]["label"]
+    if label not in (LABEL_CLEAN, LABEL_INSUFFICIENT):
+        assert any(t in ("block", "review") for t in _final_tiers(events)), label
+
+
+def test_agent_raise_is_logged_and_the_label_follows(store, tmp_path):
+    src = _skill(tmp_path / "src")
+    events = _run(store, tmp_path, src, skill=ScannerWithFinding(_env_finding()), investigator=_escalate_to_high)
+    raised = _data(events, "finding.raised")
+    assert len(raised) == 1
+    assert raised[0] == {
+        "scanner": "skillspector", "rule_id": "EA2", "file": "SKILL.md", "line": 1,
+        "from_severity": "MEDIUM", "to_severity": "HIGH", "from_tier": "note", "to_tier": "review",
+        "reason": "agent: đọc biến môi trường không cần thiết",
+    }
+    assert _data(events, "verdict.decided")[0]["label"] == LABEL_REVIEW
+    _assert_label_has_reason(events)
+    assert all(e.actor == "agent:investigator" for e in events if e.type == "finding.raised")
+
+
+def test_no_agent_change_means_no_finding_raised(store, tmp_path):
+    src = _skill(tmp_path / "src")
+    events = _run(store, tmp_path, src, skill=ScannerWithFinding(_env_finding()),
+                  investigator=lambda warning, source, trace, observer: Investigation(
+                      warning=warning, mode=Mode.EXECUTE, stop_reason=StopReason.COMPLETED, turns=1))
+    assert _data(events, "finding.raised") == []
+    _assert_label_has_reason(events)
+
+
+def test_model_and_tool_calls_are_logged_one_by_one(store, tmp_path):
+    class FakeModel:
+        model = "claude-test"
+
+        def __init__(self):
+            self.calls = 0
+
+        def ask(self, prompt, system, timeout):
+            self.calls += 1
+            if self.calls == 1:
+                raise ModelError("temporary", transient=True)
+            return ModelReply(text="{}", stop_reason="end_turn", input_tokens=18, output_tokens=7, cost_usd=0.0,
+                              seconds=0.5, models_used=["claude-test"], cache_read_tokens=5, cache_write_tokens=3)
+
+    def observed(warning, source, trace, observer):
+        model = observer.wrap_model(FakeModel())
+        tools = observer.wrap_tools(ReadOnlyTools(source))
+        try:
+            model.ask("p", "s", 10.0)
+        except ModelError:
+            pass
+        model.ask("p", "s", 10.0)
+        tools.list_files(".")
+        tools.read_file("SKILL.md")
+        try:
+            tools.read_file("missing.md")
+        except Exception:
+            pass
+        return Investigation(warning=warning, mode=Mode.EXECUTE, stop_reason=StopReason.COMPLETED, turns=2)
+
+    src = _skill(tmp_path / "src")
+    events = _run(store, tmp_path, src, skill=ScannerWithFinding(_env_finding()), investigator=observed)
+    models = _data(events, "model.called")
+    assert models == [{
+        "model": "claude-test", "input_tokens": 10, "cache_read_tokens": 5, "cache_write_tokens": 3,
+        "output_tokens": 7, "duration_ms": 500, "attempt": 2,
+    }]
+    tools = [e for e in events if e.type == "tool.finished"]
+    assert [(e.data["tool"], e.data["status"]) for e in tools] == [
+        ("list_files", "ok"), ("read_file", "ok"), ("read_file", "error"),
+    ]
+    assert all(e.actor == "agent:investigator" for e in tools)
+    assert all(e.data["args_summary"] for e in tools)
+
+
+def test_git_runs_with_clean_config_and_no_secrets(tmp_path, monkeypatch):
+    seen = []
+
+    def fake_run(args, **kw):
+        env = kw["env"]
+        seen.append((list(args), dict(env), Path(env["GIT_CONFIG_GLOBAL"]).read_text(encoding="utf-8")))
+        if "rev-parse" in args:
+            return subprocess.CompletedProcess(args, 0, stdout="a" * 40 + "\n", stderr="")
+        dest = Path(args[-1])
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / "SKILL.md").write_text("# demo", encoding="utf-8")
+        return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(fetch_mod.subprocess, "run", fake_run)
+    monkeypatch.setenv("GH_TOKEN", "not-a-real-token")
+    monkeypatch.setenv("GIT_SSH_COMMAND", "ssh -i somewhere")
+    info = fetch_source("https://github.com/vi--du/tom-tat", tmp_path / "dest")
+    assert len(info.commit) == 40
+
+    clone_args, env, config_text = seen[0]
+    assert clone_args[:9] == ["git", "-c", "credential.helper=", "-c", "core.symlinks=false",
+                              "-c", "init.templateDir=", "-c", "core.hooksPath="]
+    assert "clone" in clone_args and "--depth" in clone_args
+    assert clone_args[-2] == "https://github.com/vi--du/tom-tat.git"
+    assert config_text == ""  # the global config git reads is an empty file
+    assert env["GIT_CONFIG_NOSYSTEM"] == "1"
+    assert env["GIT_ASKPASS"] == "" and env["SSH_ASKPASS"] == ""
+    assert env["GIT_LFS_SKIP_SMUDGE"] == "1"
+    assert env["GIT_ALLOW_PROTOCOL"] == "https"
+    assert env["GIT_TERMINAL_PROMPT"] == "0"
+    assert "GH_TOKEN" not in env and "GIT_SSH_COMMAND" not in env
+    assert all(k in env for k in ("PATH", "GIT_CONFIG_GLOBAL"))
+    # The rev-parse call uses the same settings.
+    _, head_env, _ = seen[1]
+    assert head_env["GIT_CONFIG_NOSYSTEM"] == "1"
+    assert "core.hooksPath=" in seen[1][0]
+    # The temporary config directory is removed afterwards.
+    assert not Path(env["GIT_CONFIG_GLOBAL"]).exists()
+
+
+def test_lfs_pointer_files_are_listed_and_not_read(tmp_path):
+    (tmp_path / "model.bin").write_text("version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 10\n")
+    (tmp_path / "SKILL.md").write_text("# hi", encoding="utf-8")
+    files, total, pointers = fetch_mod._measure(tmp_path)
+    assert files == 2
+    assert pointers == ["model.bin"]
+
+
+def test_lfs_pointers_show_as_not_scanned(store, tmp_path):
+    src = _skill(tmp_path / "src")
+
+    def fetch_with_pointer(url, dest):
+        shutil.copytree(src, dest, dirs_exist_ok=True)
+        return SourceInfo(commit=COMMIT, files=2, total_bytes=1, lfs_pointers=("assets/model.bin",))
+
+    events = _run(store, tmp_path, src, skill=FakeSkillSpector(STATUS_OK), fetch=fetch_with_pointer)
+    assert "file LFS chưa tải, còn là con trỏ: assets/model.bin" in _data(events, "verdict.decided")[0]["not_scanned"]

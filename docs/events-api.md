@@ -35,9 +35,10 @@ Quy tắc trạng thái, kiểm tra và ghi nằm trong cùng một giao dịch 
 | step.finished | step, status (done, failed, skipped), duration_ms |
 | scanner.finished | scanner, version, status (ok, error, timeout), duration_ms, scanned_count, gaps (mỗi dòng tối đa 200 ký tự) |
 | finding.added | scanner, rule_id, severity, kind, tier (block, review, note), file, line |
-| model.called | model, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, duration_ms, attempt |
+| finding.raised | scanner, rule_id, file, line, from_severity, to_severity, from_tier, to_tier, reason (tóm tắt ngắn). Agent nâng một phát hiện đã có; UI đổi dòng cũ theo đây |
+| model.called | model, input_tokens (không tính cache), cache_read_tokens, cache_write_tokens, output_tokens, duration_ms, attempt. Ghi sau mỗi lần gọi thành công; attempt là số lần thử trước đó cộng một |
 | agent.finished | agent, stop_reason (12 giá trị của `StopReason` trong `core/harness/loop.py`), turns |
-| tool.finished | tool, args_summary, status, duration_ms |
+| tool.finished | tool, args_summary, status (ok, error), duration_ms. Ghi sau mỗi lần agent đọc, liệt kê hoặc tìm |
 | tool.blocked | tool, args_summary, rule |
 | approval.requested | approval_id, action, reason |
 | approval.resolved | approval_id, action, reason, decision (approve, deny) |
@@ -89,6 +90,7 @@ Các phiên bản được ghim trong `pyproject.toml`. Chạy: `python -m apps.
 
 `POST /api/runs` ghi `run.created`, rồi chạy `core.workflow.check.run_check` trên một luồng nền. Các bước: `fetch` (tải repo công khai bằng `git clone --depth 1` vào `runs/<run_id>/source`, bỏ `.git`, giới hạn 5000 file, 100 MB, 120 giây), `scan` (install_check và SkillSpector), `investigate` (chỉ khi có cảnh báo; chạy `claude` CLI nếu đã cài, không thì ghi `skipped` và nêu trong "chưa quét"), rồi `verdict.decided` và `run.finished`.
 
+- git chạy với môi trường riêng: không đọc cấu hình global và hệ thống, không dùng credential helper hay askpass, không tải file Git LFS (`GIT_LFS_SKIP_SMUDGE=1`; file còn là con trỏ được ghi vào "chưa quét"), chỉ cho giao thức https.
 - Repo không tải được hoặc vượt trần: `run.finished` với `status=failed` và lý do tiếng Việt.
 - Lỗi bất ngờ: `run.finished failed` với `lỗi nội bộ: <tên lớp lỗi>`, không có đường dẫn hay traceback.
 - Người dùng bấm dừng trước: workflow thoát ngay ở lần ghi kế tiếp, không ghi thêm gì.
