@@ -52,6 +52,9 @@ export interface RunState {
   latestCommit: string | null;
   // Folders with a SKILL.md in the repo ("." is the root). Empty for a folder link.
   skills: string[];
+  skillsTotal: number;
+  // Lúc bắt đầu quét (ms), để giao diện hiện thời gian đã chạy.
+  scanStartedAt: number | null;
   status: RunStatus;
   finishReason: string | null;
   lastSeq: number;
@@ -84,6 +87,8 @@ export const initialRunState: RunState = {
   commit: null,
   latestCommit: null,
   skills: [],
+  skillsTotal: 0,
+  scanStartedAt: null,
   status: "running",
   finishReason: null,
   lastSeq: 0,
@@ -157,6 +162,7 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
         ...line(`Đã tải repo ở commit ${e.data.commit.slice(0, 12)}: ${e.data.files} file`),
         commit: e.data.commit,
         skills: e.data.skills ?? [],
+        skillsTotal: e.data.skills_total ?? (e.data.skills ?? []).length,
       };
     case "run.resumed":
       // Chạy tiếp mở lại lượt đã thất bại hoặc đã dừng: trạng thái quay về đang chạy.
@@ -179,6 +185,7 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
       return {
         ...line(`Bắt đầu: ${STEP_TEXT[e.data.step] ?? e.data.step}`),
         steps: { ...base.steps, [e.data.step]: "started" },
+        ...(e.data.step === "scan" ? { scanStartedAt: Date.parse(e.ts) || Date.now() } : {}),
       };
     case "step.finished":
       return {

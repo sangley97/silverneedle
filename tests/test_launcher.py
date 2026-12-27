@@ -110,3 +110,16 @@ def test_no_free_port_is_an_error():
 def test_wait_returns_when_both_answer_and_false_on_timeout(ours):
     assert L.wait(ours, ours, seconds=2)
     assert not L.wait(_free_port(), _free_port(), seconds=0.6)
+
+
+def test_free_ports_are_not_probed():
+    probed = []
+    free = _free_port()
+
+    def probe(port):
+        probed.append(port)
+        return False
+
+    port, running = L.choose([free], probe, "API")
+    assert (port, running) == (free, False)
+    assert probed == []  # a free port needs no HTTP request

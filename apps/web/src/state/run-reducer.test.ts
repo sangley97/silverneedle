@@ -134,3 +134,16 @@ describe("isQueued", () => {
     expect(isQueued({ ...initialRunState, status: "done" })).toBe(false);
   });
 });
+
+describe("skills list and scan start", () => {
+  it("giữ tổng số skill và thời điểm bắt đầu quét", () => {
+    const skills = Array.from({ length: 100 }, (_, i) => `s${i}`);
+    const state = apply([
+      { ...ev(1, "source.fetched", { commit: "a".repeat(40), files: 3, total_bytes: 9, skills, skills_total: 130 }) },
+      { ...ev(2, "step.started", { step: "scan" }), ts: "2026-01-01T00:00:00+00:00" },
+    ]);
+    expect(state.skills).toHaveLength(100);
+    expect(state.skillsTotal).toBe(130);
+    expect(state.scanStartedAt).toBe(Date.parse("2026-01-01T00:00:00+00:00"));
+  });
+});

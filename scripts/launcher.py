@@ -67,8 +67,9 @@ def port_free(port: int) -> bool:
 def choose(ports: Iterable[int], answers_as_ours: Callable[[int], bool], what: str) -> tuple[int, bool]:
     """A port where our server already runs (reuse it), else the first free port. Other programs are skipped."""
     ports = list(ports)
+    # A free port is never probed: probing costs up to PROBE_TIMEOUT per port.
     for port in ports:
-        if answers_as_ours(port):
+        if not port_free(port) and answers_as_ours(port):
             return port, True
     for port in ports:
         if port_free(port):

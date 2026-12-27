@@ -22,12 +22,10 @@ if errorlevel 1 (
 )
 
 rem --- 2. Python environment. The marker file is written only after pip succeeded. ------------
-if not exist "%PY%" (
-  echo Lan dau: tao moi truong Python...
-  python -m venv .venv || goto end_fail
-)
 if not exist ".venv\.sn-installed" (
-  echo Dang cai goi Python cho API...
+  echo Dang tao moi truong Python va cai goi cho API ^(lan dau, mat vai phut^)...
+  rem --clear: a folder left by an earlier interrupted run is rebuilt, not reused.
+  python -m venv --clear .venv || goto end_fail
   "%PY%" -m pip install -q -e ".[api]" || goto end_fail
   type nul > ".venv\.sn-installed"
 )
@@ -43,6 +41,7 @@ rem --- 4. SkillSpector: use the given one, else install 2.14.0 into .skillspect
 call :skillspector
 
 rem --- 5. Ports: reuse a running SilverNeedle, skip ports used by other programs ---------------
+echo Dang tim cong trong...
 for /f "usebackq tokens=1,* delims==" %%A in (`"%PY%" scripts\launcher.py pick`) do set "%%A=%%B"
 if not defined API_PORT goto end_fail
 set "SILVERNEEDLE_PORT=%API_PORT%"
@@ -82,7 +81,7 @@ if exist ".skillspector\Scripts\skillspector.exe" if exist ".skillspector\.sn-in
   goto :eof
 )
 echo Dang cai SkillSpector 2.14.0 vao .skillspector ^(chi lan dau^)...
-if not exist ".skillspector\Scripts\python.exe" python -m venv .skillspector
+python -m venv --clear .skillspector
 if not exist ".skillspector\Scripts\python.exe" goto skillspector_failed
 ".skillspector\Scripts\python.exe" -m pip install -q skillspector==2.14.0
 if errorlevel 1 goto skillspector_failed

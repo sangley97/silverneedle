@@ -30,7 +30,7 @@ Quy tắc trạng thái, kiểm tra và ghi nằm trong cùng một giao dịch 
 | run.created | source_url, commit (có thể trống khi tạo), kind (skill, plugin, repo) |
 | run.resumed | from_step, from_turn. Chỉ hợp lệ khi lượt đang `failed` hoặc `stopped`; mở lại lượt về `running` |
 | run.finished | status (done, failed, stopped), reason |
-| source.fetched | commit (40 ký tự hex, commit thật đã tải và quét), files, total_bytes, skills (thư mục có SKILL.md). Ghi sau bước tải; snapshot lấy `commit` từ đây |
+| source.fetched | commit (40 ký tự hex, commit thật đã tải và quét), files, total_bytes, skills (tối đa 100 thư mục có SKILL.md), skills_total (tổng số). Ghi sau bước tải; snapshot lấy `commit` từ đây |
 | step.started | step |
 | step.finished | step, status (done, failed, skipped), duration_ms |
 | scanner.finished | scanner, version, status (ok, error, timeout), duration_ms, scanned_count, gaps (mỗi dòng tối đa 200 ký tự) |

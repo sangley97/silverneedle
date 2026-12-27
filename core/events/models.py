@@ -57,6 +57,8 @@ class SourceFetched(_Data):
     # Folders that hold a SKILL.md, relative to the repo root ("." is the root). Shown on the result
     # page so each skill can be checked on its own. Empty for a folder link.
     skills: list[str] = Field(default_factory=list, max_length=100)
+    # How many SKILL.md folders the repo has; `skills` keeps only the first 100 of them.
+    skills_total: int = Field(default=0, ge=0)
 
 
 class ScannerFinished(_Data):

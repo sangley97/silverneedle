@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { skillTreeUrl } from "./skill-links";
+import { isLinkableDir, skillTreeUrl } from "./skill-links";
 
 const SHA = "a".repeat(40);
+
+describe("isLinkableDir", () => {
+  it("nhận tên thư mục đúng quy tắc link", () => {
+    expect(isLinkableDir("skills/a-b_c.d")).toBe(true);
+    expect(isLinkableDir(".")).toBe(true);
+  });
+  it("từ chối dấu cách, chữ có dấu, '..' và phần rỗng", () => {
+    expect(isLinkableDir("my skill")).toBe(false);
+    expect(isLinkableDir("kỹ-năng")).toBe(false);
+    expect(isLinkableDir("a/../b")).toBe(false);
+    expect(isLinkableDir("a//b")).toBe(false);
+  });
+});
 
 describe("skillTreeUrl", () => {
   it("ghép link thư mục theo commit", () => {

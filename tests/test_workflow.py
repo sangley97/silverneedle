@@ -722,3 +722,14 @@ def test_tree_link_with_a_commit_downloads_that_commit(tmp_path):
     assert info.subdir == "pkg"
     assert (tmp_path / "dest" / "pkg" / "SKILL.md").is_file()
     assert not (tmp_path / "dest" / ".git").exists()
+
+
+def test_repo_with_130_skills_lists_100_and_counts_all(store, tmp_path):
+    src = tmp_path / "src"
+    for i in range(130):
+        _skill(src / "skills" / f"s{i:03d}")
+    events = _run(store, tmp_path, src, skill=FakeSkillSpector(STATUS_OK))
+    fetched = _data(events, "source.fetched")[0]
+    assert len(fetched["skills"]) == 100
+    assert fetched["skills_total"] == 130
+    assert events[-1].data["status"] == "done"

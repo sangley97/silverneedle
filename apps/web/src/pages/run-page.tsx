@@ -3,6 +3,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { StepsList } from "@/components/steps-list";
 import { EventLog } from "@/components/event-log";
+import { ScanHint } from "@/components/scan-hint";
 import { ApprovalCard } from "@/components/approval-card";
 import { useRun } from "@/state/use-run";
 import { isQueued, pendingApprovals } from "@/state/run-reducer";
@@ -113,6 +114,7 @@ export function RunPage() {
               {LINK_TEXT[link]} · seq {state.lastSeq}
             </span>
           </div>
+          {state.steps.scan === "started" && <ScanHint startedAt={state.scanStartedAt} />}
           <EventLog lines={state.log} waiting={isQueued(state)} />
         </section>
       </div>

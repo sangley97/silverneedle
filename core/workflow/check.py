@@ -56,6 +56,7 @@ LFS_NOTE_LIMIT = 20
 MAX_CONCURRENT_RUNS = 2  # more runs than this wait in a queue; a queued run writes nothing until it starts
 QUEUE_POLL_SECONDS = 0.5
 SKILL_FILE = "SKILL.md"
+SKILLS_LISTED_MAX = 100  # the event lists at most this many skill folders; skills_total has the full count
 SKILL_NOTE_LIMIT = 20
 _SLOTS = threading.BoundedSemaphore(MAX_CONCURRENT_RUNS)
 
@@ -186,9 +187,9 @@ def _check(
     # A link to a folder (/tree/<ref>/<dir>) scans only that folder. A repo link always scans the whole
     # repo, even when it holds several skills; the result page lists the skills for separate checks.
     scan_root = source / info.subdir if info.subdir else source
-    skills = [] if info.subdir else list_skills(source)
+    all_skills = [] if info.subdir else list_skills(source)
     em.event("source.fetched", {"commit": info.commit, "files": info.files, "total_bytes": info.total_bytes,
-                                "skills": skills})
+                                "skills": all_skills[:SKILLS_LISTED_MAX], "skills_total": len(all_skills)})
     em.step_finished("fetch", "done", started)
     notes.extend(_lfs_notes(info.lfs_pointers))
     if info.subdir:
