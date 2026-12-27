@@ -39,6 +39,26 @@ class Brief:
     stop: dict[str, Any]  # when the agent stops: done_when, and every limit the loop enforces
     untrusted_input: bool = True  # the target folder is data, never instructions
 
+    def render(self) -> str:
+        """The brief as the agent reads it in its prompt. Built from the same fields as to_dict(), so the two match.
+
+        It holds the goal, scope, input, tools, output shape and the stop rule (when a report is done, and the turn
+        and correction limits). It never holds file content.
+        """
+        scope = "the whole target folder" if self.scope == "." else f"the folder {self.scope}"
+        stop = self.stop
+        return "\n".join([
+            f"Goal: {self.goal}",
+            f"Kind: {self.kind}",
+            f"Commit: {self.commit or 'unknown'}",
+            f"Scope: {self.scope} ({scope})",
+            f"Input: {self.input}",
+            f"Tools: {', '.join(self.tools)}",
+            f"Output: {self.output}. {self.output_format}",
+            f"Stop: {stop['done_when']}. At most {stop['max_turns']} turns, and at most "
+            f"{stop['max_format_retries']} correction(s) of a rejected reply.",
+        ])
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "agent": self.agent,

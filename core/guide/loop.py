@@ -40,6 +40,7 @@ MAX_PROMPT_CHARS = 120_000
 # One read_file chunk is at most 15,000 characters (see run.py), so a chunk and its note always fit here.
 MAX_OBSERVATION_CHARS = 16_000
 REJECTED_CUT_CHARS = 300
+RAW_TRACE_CHARS = 4_000
 MAX_TASK_CHARS = 20_000
 _TOOL_TAG = "tool_output"
 
@@ -177,7 +178,8 @@ def run_agent(
 
         if problem is not None:
             format_errors += 1
-            row.update(outcome="rejected", detail=problem)
+            # The raw reply is kept in the trace (cut at RAW_TRACE_CHARS) so a rejection can be read as the model wrote it.
+            row.update(outcome="rejected", detail=problem, reply=reply.text[:RAW_TRACE_CHARS])
             trace.append(row)
             if format_errors > limits.max_format_retries:
                 if salvage is not None and sr in ("end_turn", "stop_sequence"):

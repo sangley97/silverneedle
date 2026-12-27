@@ -1,25 +1,25 @@
 {
   "schema_version": 1,
-  "rules_version": 3,
+  "rules_version": 4,
   "status": "done",
   "reason": "hoàn tất",
   "commit": null,
   "kind": "skill",
   "scope": ".",
   "sections": {
-    "what": [],
-    "when": [
+    "what": [
       {
-        "text": "Dùng khi người dùng muốn xem nhanh số dòng và tên cột của một file CSV cục bộ mà họ chỉ định.",
+        "text": "Skill tóm tắt một file CSV cục bộ: in ra số dòng và tên các cột.",
         "citations": [
           {
             "file": "SKILL.md",
-            "line": 6,
-            "quote": "on a CSV file the user names."
+            "line": 3,
+            "quote": "Summarizes a local CSV file: row count and column names."
           }
         ]
       }
     ],
+    "when": [],
     "start": [
       {
         "text": "Chạy scripts/summarize.py với đường dẫn tới file CSV cần xem.",
@@ -35,7 +35,7 @@
     "features": [],
     "cautions": [
       {
-        "text": "Skill chỉ đọc đúng file người dùng nêu và chỉ in tóm tắt.",
+        "text": "Skill chỉ đọc đúng file được chỉ định và chỉ in ra bản tóm tắt.",
         "citations": [
           {
             "file": "SKILL.md",
@@ -47,21 +47,15 @@
     ]
   },
   "unknown": [
-    "Không rõ cách cài đặt skill.",
-    "Không rõ script xử lý thế nào nếu file không tồn tại hoặc không đúng định dạng CSV.",
-    "Không rõ có ví dụ lệnh chạy cụ thể nào khác không."
+    "Không rõ skill có hỗ trợ các định dạng khác ngoài CSV hay không.",
+    "Không rõ có ví dụ đầu ra hay tùy chọn dòng lệnh nào khác không.",
+    "Không rõ cách cài đặt Python hay môi trường cần thiết để chạy script."
   ],
   "checks": [
     {
       "name": "citations_checked",
       "passed": true,
       "detail": "mọi trích dẫn khớp file, dòng và có đủ độ dài"
-    },
-    {
-      "name": "points_dropped",
-      "passed": false,
-      "count": 1,
-      "detail": "points[3].citations[1]: unexpected keys: ['section']"
     },
     {
       "name": "judgement_wording_removed",
@@ -71,7 +65,7 @@
     {
       "name": "reviewer_checked",
       "passed": true,
-      "count": 1,
+      "count": 0,
       "detail": "số ý bị soát lại loại bỏ"
     }
   ],
@@ -79,7 +73,7 @@
     "writer": {
       "agent": "guide-writer",
       "stop_reason": "completed",
-      "turns": 6,
+      "turns": 4,
       "detail": ""
     },
     "reviewer": {

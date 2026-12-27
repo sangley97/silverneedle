@@ -47,11 +47,15 @@ from core.harness.loop import Limits, ModelCaller, StopReason
 from core.harness.tools import ReadOnlyTools, ToolError
 
 WRITER_FILE = "guide-writer.md"
-WRITER_GOAL = "Write a beginner guide in Vietnamese for this {kind}, using only the files in the target folder."
+WRITER_GOAL = ("Write a beginner guide in Vietnamese for this {kind}, using only the files in the target folder. "
+               "Sections: what, when, start, features, cautions. Use unknown for anything the files do not say.")
 WRITER_INPUT = ("the target folder, read through read_file, grep and list_files; the brief carries kind, commit "
                 "and scope only, never file content")
-WRITER_OUTPUT_FORMAT = ('one JSON object: action "report" with summary, points (section, text, citations: file, '
-                        'line, quote) and unknown; or one tool action (list_files, read_file, grep)')
+WRITER_OUTPUT_FORMAT = ('one JSON object: action "report" with summary, points (section, text, citations) and unknown; '
+                        'each citation is an object with exactly the keys file, line, quote, and section and text belong '
+                        'to the point, never to a citation; a second source for one point is a second citation in '
+                        "that point's citations, and a second point is a new object in points, never inside "
+                        'citations; or one tool action (list_files, read_file, grep)')
 REVIEWER_GOAL = "Mark each drafted point supported or not by its cited lines."
 REVIEWER_INPUT = ("numbered draft points with their cited file, line and quote, sent inside draft tags; the target "
                   "folder through read_file, grep and list_files")
@@ -79,7 +83,9 @@ JUDGEMENT_WORDS = (
 SCHEMA_VERSION = 1
 # Bump when the way a result is produced changes (the rules that decide what a reader sees).
 # 3: replies that stay invalid keep their valid points; read_file reads in chunks with start_line.
-RULES_VERSION = 3
+# 4: the brief the agent reads is rendered from the Brief object (input, output shape, stop rule); the
+#    citation error names the keys a citation may have.
+RULES_VERSION = 4
 MIN_QUOTE_CHARS = 8
 
 
@@ -190,23 +196,13 @@ def review_gate(expected: int) -> Callable[[Any], str | None]:
     return gate
 
 
-def writer_task(inp: GuideInput) -> str:
-    return "\n".join([
-        f"Write a beginner guide in Vietnamese for this {inp.kind}, using only the files in the target folder.",
-        f"Kind: {inp.kind}",
-        f"Commit: {inp.commit or 'unknown'}",
-        f"Scope: {inp.scope if inp.scope != '.' else 'the whole target folder'}",
-        "Sections: what, when, start, features, cautions. Use unknown for anything the files do not say.",
-    ])
-
-
-def reviewer_task(points: list[Point]) -> str:
+def reviewer_task(brief_text: str, points: list[Point]) -> str:
     lines = ["Check each numbered point against its cited lines in the target folder."]
     for number, point in enumerate(points, start=1):
         lines.append(f"{number}. [{point.section}] {point.text}")
         for cite in point.citations:
             lines.append(f"   cites {cite.file}:{cite.line} quote: {cite.quote}")
-    return "<draft>\n" + _escape("\n".join(lines), "draft") + "\n</draft>"
+    return brief_text + "\n" + "<draft>\n" + _escape("\n".join(lines), "draft") + "\n</draft>"
 
 
 def _escape(text: str, tag: str) -> str:
@@ -250,14 +246,15 @@ def write_guide(
     checked = ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS)
     provenance = {"model_requested": DEFAULT_MODEL, "rules_version": RULES_VERSION}
 
-    _write_brief(run_dir / "brief-writer.json", Brief(
+    writer_brief = Brief(
         agent=writer.name, goal=WRITER_GOAL.format(kind=inp.kind), kind=inp.kind, commit=inp.commit,
         scope=inp.scope, tools=writer.tools, input=WRITER_INPUT, output="guide-draft-v1",
         output_format=WRITER_OUTPUT_FORMAT, stop=_stop_rule(writer_limits, WRITER_DONE_WHEN),
-    ))
+    )
+    _write_brief(run_dir / "brief-writer.json", writer_brief)
     draft_run = run_agent(
         "guide-writer", writer, hooks.wrap_tools(ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS), "agent:guide-writer"),
-        hooks.wrap_model(model, "agent:guide-writer"), writer_task(inp), parse_draft_reply,
+        hooks.wrap_model(model, "agent:guide-writer"), writer_brief.render(), parse_draft_reply,
         draft_gate(checked), writer_limits, example=DRAFT_EXAMPLE, salvage=draft_salvage(checked),
         clock=clock, sleep=sleep, rng=rng, trace_path=run_dir / "trace.jsonl", provenance=provenance,
     )
@@ -280,14 +277,16 @@ def write_guide(
         return _result(inp, "failed", "không có ý nào đủ căn cứ để đưa vào hướng dẫn", unknown=unknown,
                        checks=checks, agents=agents)
 
-    _write_brief(run_dir / "brief-reviewer.json", Brief(
+    reviewer_brief = Brief(
         agent=reviewer.name, goal=REVIEWER_GOAL, kind=inp.kind, commit=inp.commit, scope=inp.scope,
         tools=reviewer.tools, input=REVIEWER_INPUT, output="guide-review-v1",
         output_format=REVIEWER_OUTPUT_FORMAT, stop=_stop_rule(reviewer_limits, REVIEWER_DONE_WHEN),
-    ))
+    )
+    _write_brief(run_dir / "brief-reviewer.json", reviewer_brief)
     review_run = run_agent(
         "reviewer", reviewer, hooks.wrap_tools(ReadOnlyTools(inp.source), "agent:reviewer"),
-        hooks.wrap_model(model, "agent:reviewer"), reviewer_task(list(points)), parse_review_reply,
+        hooks.wrap_model(model, "agent:reviewer"), reviewer_task(reviewer_brief.render(), list(points)),
+        parse_review_reply,
         review_gate(len(points)), reviewer_limits, example=REVIEW_EXAMPLE,
         clock=clock, sleep=sleep, rng=rng, trace_path=run_dir / "trace.jsonl", provenance=provenance,
     )

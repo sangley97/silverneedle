@@ -207,8 +207,21 @@ def test_brief_gives_goal_scope_input_tools_output_and_stop_rule(source, tmp_pat
     assert writer["stop"]["max_turns"] == 7 and writer["stop"]["done_when"]
     assert reviewer["stop"]["max_turns"] == REVIEWER_LIMITS.max_turns
     assert reviewer["stop"]["max_format_retries"] == REVIEWER_LIMITS.max_format_retries
-    # The whole-folder scope is named in the prompt too, not "the whole repository".
-    assert "Scope: the whole target folder" in model.prompts[0][0]
+    # The prompt each agent gets carries the same goal, scope, input, tools, output and stop rule as its brief file.
+    writer_prompt, reviewer_prompt = model.prompts[0][0], model.prompts[1][0]
+    for brief, prompt in ((writer, writer_prompt), (reviewer, reviewer_prompt)):
+        assert "<brief>\n" in prompt and "\n</brief>" in prompt
+        block = prompt.split("<brief>\n", 1)[1].split("\n</brief>", 1)[0]
+        assert f"Goal: {brief['goal']}" in block
+        assert f"Kind: {brief['kind']}" in block
+        assert f"Commit: {brief['commit'] or 'unknown'}" in block
+        assert f"Scope: {brief['scope']} (the whole target folder)" in block
+        assert f"Input: {brief['input']}" in block
+        assert f"Tools: {', '.join(brief['tools'])}" in block
+        assert f"Output: {brief['output']}. {brief['output_format']}" in block
+        assert brief["stop"]["done_when"] in block
+        assert f"At most {brief['stop']['max_turns']} turns" in block
+        assert f"at most {brief['stop']['max_format_retries']} correction(s)" in block
 
 
 def test_reviewer_removes_a_point_it_does_not_support(source, tmp_path):
@@ -561,3 +574,9 @@ def test_english_judgement_words_match_only_whole_words():
     assert not is_judgement("The format uses safetensors files.")
     assert not is_judgement("The script has unsafe defaults.")
     assert not is_judgement("Untrusted input is read from a file.")
+
+
+def test_citation_error_says_where_the_point_keys_belong():
+    bad = {"file": "SKILL.md", "line": 6, "quote": "x" * 12, "section": "features"}
+    with pytest.raises(FormatError, match=r"unexpected keys: \['section'\]; a citation has only file, line and quote"):
+        parse_draft_reply(_j({**DRAFT, "points": [{**POINT, "citations": [bad]}]}))

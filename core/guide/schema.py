@@ -179,7 +179,11 @@ def _point(item: Any, where: str) -> Point:
 def _citation(item: Any, where: str) -> Citation:
     if not isinstance(item, dict):
         raise FormatError(f"{where}: each citation must be an object")
-    _only(item, {"file", "line", "quote"}, where)
+    extra = set(item) - {"file", "line", "quote"}
+    if extra:
+        # The point's own keys (section, text) often end up inside a citation; say where they belong.
+        raise FormatError(f"{where}: unexpected keys: {sorted(extra)}; a citation has only file, line and quote, "
+                          "and section and text belong to the point")
     line = item.get("line")
     if not isinstance(line, int) or isinstance(line, bool) or line < 1:
         raise FormatError(f"{where}.line: must be a positive integer")

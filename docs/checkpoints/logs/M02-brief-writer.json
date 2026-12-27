@@ -1,6 +1,6 @@
 {
   "agent": "guide-writer",
-  "goal": "Write a beginner guide in Vietnamese for this skill, using only the files in the target folder.",
+  "goal": "Write a beginner guide in Vietnamese for this skill, using only the files in the target folder. Sections: what, when, start, features, cautions. Use unknown for anything the files do not say.",
   "kind": "skill",
   "commit": null,
   "scope": ".",
@@ -11,7 +11,7 @@
     "list_files"
   ],
   "output": "guide-draft-v1",
-  "output_format": "one JSON object: action \"report\" with summary, points (section, text, citations: file, line, quote) and unknown; or one tool action (list_files, read_file, grep)",
+  "output_format": "one JSON object: action \"report\" with summary, points (section, text, citations) and unknown; each citation is an object with exactly the keys file, line, quote, and section and text belong to the point, never to a citation; a second source for one point is a second citation in that point's citations, and a second point is a new object in points, never inside citations; or one tool action (list_files, read_file, grep)",
   "stop": {
     "done_when": "a report whose citations pass the gate in code, or a limit is reached",
     "max_turns": 12,
