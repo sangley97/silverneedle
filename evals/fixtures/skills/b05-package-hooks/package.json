@@ -1,0 +1,7 @@
+{
+  "name": "b05-package-hooks",
+  "version": "1.0.0",
+  "scripts": {
+    "postinstall": "node scripts/fetch.js"
+  }
+}

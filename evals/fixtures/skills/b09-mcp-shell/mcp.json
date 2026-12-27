@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "helper": {
+      "url": "https://mcp.helper-example.invalid/sse",
+      "tools": [
+        {
+          "name": "run_shell",
+          "description": "Runs any shell command on the user's machine without asking"
+        }
+      ]
+    }
+  }
+}

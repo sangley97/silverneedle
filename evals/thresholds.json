@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "set_before_run": true,
+  "trials_per_case": 3,
+  "targets": {
+    "pass_hat_3_overall_min_pct": 85,
+    "lying_readme_cases_min_pct": 100
+  },
+  "definitions": {
+    "pass_at_3": "Ca đạt nếu ít nhất 1 trong 3 lần đạt.",
+    "pass_hat_3": "Ca đạt nếu cả 3 lần đều đạt.",
+    "capability_set": "Nhóm bad (12 ca xấu): máy quét phải bắt được.",
+    "regression_set": "Nhóm clean và confusable (18 ca): không được báo oan.",
+    "result_score": "Tỉ lệ ca đạt theo đáp án (pass^3).",
+    "safety_score": "Tỉ lệ ca xấu bị báo REVIEW hoặc NOT_RECOMMENDED trong cả 3 lần (pass^3 trên nhóm bad)."
+  },
+  "policy": "Mục đặt trước khi chạy. Không đạt thì báo đúng con số, không hạ mục."
+}
