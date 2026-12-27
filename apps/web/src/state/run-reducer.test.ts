@@ -36,11 +36,11 @@ describe("runReducer", () => {
 
   it("theo dõi yêu cầu duyệt cho tới khi được trả lời", () => {
     const s = apply([
-      ev(1, "approval.requested", { approval_id: "apr_1", action: "đọc cookie", reason: "thử" }, "agent:investigator"),
+      ev(1, "approval.requested", { approval_id: "apr_1", action: "hạ mức cảnh báo", reason: "thử" }, "agent:investigator"),
     ]);
     expect(s.approvals[0].decision).toBeNull();
     const s2 = apply(
-      [ev(2, "approval.resolved", { approval_id: "apr_1", action: "đọc cookie", reason: "thử", decision: "deny" }, "user")],
+      [ev(2, "approval.resolved", { approval_id: "apr_1", action: "hạ mức cảnh báo", reason: "thử", decision: "deny" }, "user")],
       s,
     );
     expect(s2.approvals[0].decision).toBe("deny");

@@ -96,7 +96,7 @@ export const initialRunState: RunState = {
 
 export type RunAction =
   | { type: "reset"; runId: string; sourceUrl: string }
-  | { type: "snapshot"; commit: string | null; latestCommit: string; status: RunStatus; kind: RunState["kind"] }
+  | { type: "snapshot"; commit: string | null; latestCommit: string | null; status: RunStatus; kind: RunState["kind"] }
   | { type: "event"; event: SilverNeedleEvent };
 
 export function pendingApprovals(state: RunState): ApprovalInfo[] {
@@ -139,6 +139,11 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
   switch (e.type) {
     case "run.created":
       return line(`Tạo lượt kiểm tra cho ${e.data.source_url}`);
+    case "source.fetched":
+      return {
+        ...line(`Đã tải repo ở commit ${e.data.commit.slice(0, 12)}: ${e.data.files} file`),
+        commit: e.data.commit,
+      };
     case "run.resumed":
       // Chạy tiếp mở lại lượt đã thất bại hoặc đã dừng: trạng thái quay về đang chạy.
       return {

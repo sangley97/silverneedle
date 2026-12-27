@@ -1,34 +1,25 @@
 import { Link, useParams } from "react-router";
-import { FakeBanner } from "@/components/fake-banner";
 import { Alert } from "@/components/ui/alert";
 import { LabelBadge } from "@/components/label-badge";
 import { Coverage } from "@/components/coverage";
 import { useRun } from "@/state/use-run";
 import { labelKeyFromText, PARTIAL_STOP_REASONS, STOP_REASON_TEXT } from "@/domain/labels";
 
-// Hướng dẫn đi kèm kết quả. Đây là nội dung giả để thử bố cục.
-const GUIDE = {
-  useWhen: ["Bạn cần biết người dùng đang nói gì về một chủ đề gần đây"],
-  notFor: ["Bạn cần số liệu chính thức"],
-};
-
 export function ResultPage() {
   const { runId } = useParams();
-  const { state, link } = useRun(runId);
+  const { state, link, actionError } = useRun(runId);
 
-  if (link === "missing") {
+  if (link === "missing" || link === "unreachable") {
     return (
-      <>
-        <FakeBanner />
-        <Alert tone="bad" role="alert">Không tìm thấy lượt {runId}.</Alert>
-      </>
+      <Alert tone="bad" role="alert">
+        {link === "missing" ? `Không tìm thấy lượt ${runId}.` : actionError}
+      </Alert>
     );
   }
 
   if (state.status === "running") {
     return (
       <>
-        <FakeBanner />
         <Alert tone="info">
           Lượt này chưa xong, chưa có kết quả. <Link className="text-[var(--blue)] underline" to={`/runs/${runId}`}>Xem đang kiểm tra</Link>
         </Alert>
@@ -46,7 +37,6 @@ export function ResultPage() {
 
   return (
     <>
-      <FakeBanner />
       {stale && (
         <Alert tone="warn" className="mb-4">
           Repo đã có commit mới ({state.latestCommit}). Kết quả này là cho commit {state.commit}; hãy kiểm tra lại trước khi cài.
@@ -62,15 +52,7 @@ export function ResultPage() {
         <article className="space-y-5">
           <h1 className="text-3xl font-extrabold">Kết quả kiểm tra</h1>
           <p className="mono text-[var(--soft)]">{state.sourceUrl}</p>
-          <section aria-labelledby="g-use">
-            <h2 id="g-use" className="font-bold">Nên dùng khi</h2>
-            <ul className="list-disc pl-5">{GUIDE.useWhen.map((t) => <li key={t}>{t}</li>)}</ul>
-          </section>
-          <section aria-labelledby="g-not">
-            <h2 id="g-not" className="font-bold">Không hợp khi</h2>
-            <ul className="list-disc pl-5">{GUIDE.notFor.map((t) => <li key={t}>{t}</li>)}</ul>
-          </section>
-          <p className="text-xs text-[var(--muted)]">Phần hướng dẫn là nội dung giả, không lấy từ README thật.</p>
+          <p className="text-sm text-[var(--soft)]">Hướng dẫn cách dùng chưa có trong bản này. Trang này chỉ có nhãn và phạm vi đã quét.</p>
           <div>
             <label htmlFor="qa" className="mb-1 block font-bold">Hỏi thêm về skill này</label>
             <input

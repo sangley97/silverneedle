@@ -1,5 +1,4 @@
 import { Link, useParams } from "react-router";
-import { FakeBanner } from "@/components/fake-banner";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { StepsList } from "@/components/steps-list";
@@ -15,6 +14,7 @@ const LINK_TEXT = {
   reconnecting: "Mất kết nối, đang nối lại. Sự kiện đã nhận không bị lặp.",
   ended: "Lượt đã kết thúc",
   missing: "Không tìm thấy lượt này",
+  unreachable: "Không kết nối được tới API",
 } as const;
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
@@ -23,12 +23,11 @@ export function RunPage() {
   const { runId } = useParams();
   const { state, link, actionError, stop, answer } = useRun(runId);
 
-  if (link === "missing") {
+  if (link === "missing" || link === "unreachable") {
     return (
       <>
-        <FakeBanner />
         <Alert tone="bad" role="alert">
-          Không tìm thấy lượt {runId}. Dữ liệu giả chỉ tồn tại trong phiên trang này; tải lại trang thì mất.
+          {link === "missing" ? `Không tìm thấy lượt ${runId}.` : actionError}
         </Alert>
         <p className="mt-4"><Link className="text-[var(--blue)] underline" to="/">Quay lại trang kiểm tra</Link></p>
       </>
@@ -41,7 +40,6 @@ export function RunPage() {
 
   return (
     <>
-      <FakeBanner />
       <div className="mb-2 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-extrabold">Đang kiểm tra</h1>
         <span className="rounded-md bg-white px-2 py-0.5 text-sm" aria-live="polite">

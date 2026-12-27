@@ -47,4 +47,5 @@ export const STEP_TEXT: Record<string, string> = {
   verdict: "Kết luận",
 };
 
-export const STEP_ORDER = ["fetch", "scan", "investigate", "guide", "verdict"] as const;
+// "guide" (hướng dẫn) chưa có trong workflow; không hiện như một bước.
+export const STEP_ORDER = ["fetch", "scan", "investigate", "verdict"] as const;

@@ -2,30 +2,35 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
-import { createRun } from "@/fake/server";
+import { createRun } from "@/api/client";
 import { EXAMPLE_LINKS } from "@/fake/library";
-import { FakeBanner } from "@/components/fake-banner";
 import { checkUrl } from "@/lib/check-url";
 
 export function CheckPage() {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const err = checkUrl(value);
     if (err) {
       setError(err);
       return;
     }
-    const run = createRun(value.trim(), "skill");
-    navigate(`/runs/${run.run_id}`);
+    setBusy(true);
+    const made = await createRun(value.trim(), "skill");
+    setBusy(false);
+    if (!made.ok) {
+      setError(made.message);
+      return;
+    }
+    navigate(`/runs/${made.runId}`);
   };
 
   return (
     <>
-      <FakeBanner />
       <h1 className="mb-2 text-3xl font-extrabold">Kiểm tra skill trước khi cài</h1>
       <p className="mb-6 max-w-2xl text-[var(--soft)]">
         Dán link repo GitHub. SilverNeedle đọc mã và chạy máy quét tĩnh trước khi đưa ra nhãn.
@@ -45,7 +50,7 @@ export function CheckPage() {
           aria-describedby={error ? "url-error" : undefined}
           className="min-w-0 flex-1 rounded-md border border-[var(--line)] bg-white px-3 py-2 font-mono text-sm"
         />
-        <Button type="submit">Kiểm tra</Button>
+        <Button type="submit" disabled={busy}>{busy ? "Đang gửi…" : "Kiểm tra"}</Button>
       </form>
       {error && (
         <Alert tone="bad" role="alert" className="mb-4">

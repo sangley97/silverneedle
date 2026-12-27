@@ -5,6 +5,7 @@ export type EventType =
   | "run.created"
   | "run.resumed"
   | "run.finished"
+  | "source.fetched"
   | "step.started"
   | "step.finished"
   | "scanner.finished"
@@ -37,6 +38,7 @@ export interface EventData {
   "run.created": { source_url: string; commit: string | null; kind: "skill" | "plugin" | "repo" };
   "run.resumed": { from_step: string; from_turn: number | null };
   "run.finished": { status: "done" | "failed" | "stopped"; reason: string };
+  "source.fetched": { commit: string; files: number; total_bytes: number };
   "step.started": { step: string };
   "step.finished": { step: string; status: "done" | "failed" | "skipped"; duration_ms: number };
   "scanner.finished": {
