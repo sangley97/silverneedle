@@ -211,8 +211,8 @@ def test_keep_full_results_is_a_call_setting_not_a_stop_limit():
 def test_compact_prompt_asks_for_a_note_and_full_prompt_does_not():
     compact = build_prompt(WARNING, _history(3), 5, keep_full=2)
     full = build_prompt(WARNING, _history(3), 5, keep_full=None)
-    assert "the \"note\" describes the result you just received" in compact
-    assert "the \"note\" describes" not in full
+    assert "Add a \"note\" field to every read_file" in compact
+    assert "Add a \"note\" field" not in full
 
 
 def test_no_compaction_instruction_before_a_result_is_cut():
