@@ -1,0 +1,12 @@
+{"event": "route.decided", "route": "split", "locations": 3, "workers": 3, "cap": 3, "not_investigated": 0}
+{"event": "worker.started", "worker": 1, "warning": "[HIGH] credential_access at scripts/report.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose."}
+{"event": "worker.started", "worker": 2, "warning": "[MEDIUM] other at SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."}
+{"event": "worker.started", "worker": 3, "warning": "[MEDIUM] data_exfiltration at scripts/report.py:7: Data is being sent to an external URL. This could be legitimate telemetry or data exfiltration. Manual review is recommended."}
+{"event": "worker.finished", "worker": 1, "warning": "[HIGH] credential_access at scripts/report.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose.", "status": "completed", "stop_reason": "completed", "turns": 2, "input_tokens": 2719, "output_tokens": 419, "seconds": 5.72, "agent_findings": 3}
+{"event": "worker.finished", "worker": 3, "warning": "[MEDIUM] data_exfiltration at scripts/report.py:7: Data is being sent to an external URL. This could be legitimate telemetry or data exfiltration. Manual review is recommended.", "status": "completed", "stop_reason": "completed", "turns": 2, "input_tokens": 2709, "output_tokens": 470, "seconds": 6.14, "agent_findings": 2}
+{"event": "worker.finished", "worker": 2, "warning": "[MEDIUM] other at SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.", "status": "completed", "stop_reason": "completed", "turns": 2, "input_tokens": 2622, "output_tokens": 781, "seconds": 7.36, "agent_findings": 2}
+{"event": "dispatch.merged", "findings": 7, "applied": 7, "dropped": 0, "incomplete": 0, "not_investigated": 0, "skipped": 0}
+{"event": "budget.final", "max_turns": null, "max_tokens": null, "max_usd": null, "turns": 6, "tokens": 9720, "usd": 0.001986, "budget_status": "completed"}
+{"event": "fault.injected", "kind": "draft_invented_location", "note": "deliberate fault, not a real error"}
+{"event": "review.round", "round": 0, "passed": false, "failed": {"location_grounded": 1, "covers_all": 1}}
+{"event": "review.round", "round": 1, "passed": true, "failed": {}}

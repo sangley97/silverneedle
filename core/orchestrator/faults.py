@@ -100,3 +100,35 @@ class FaultScanner:
 def _emit(log: LogSink | None, event: dict[str, Any]) -> None:
     if log is not None:
         log(event)
+
+
+class FaultDraft:
+    """Deliberate: the first summary draft has its first claim moved to a line that is not a finding.
+
+    Only the first reply is changed. The review loop should catch the claim and ask again."""
+
+    def __init__(self, inner: Any, log: LogSink | None) -> None:
+        self._inner = inner
+        self._log = log
+        self._done = False
+        self._lock = threading.Lock()
+
+    def ask(self, prompt: str, system: str, timeout: float):
+        reply = self._inner.ask(prompt, system, timeout)
+        with self._lock:
+            if self._done:
+                return reply
+            self._done = True
+        import json
+        from dataclasses import replace
+
+        try:
+            data = json.loads(reply.text)
+            data["claims"][0]["line"] = int(data["claims"][0]["line"]) + 100
+        except (ValueError, KeyError, IndexError, TypeError):
+            return reply
+        _emit(self._log, {"event": "fault.injected", "kind": "draft_invented_location", "note": NOTE})
+        return replace(reply, text=json.dumps(data, ensure_ascii=False))
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
