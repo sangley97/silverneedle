@@ -1,0 +1,1 @@
+{"ts": "2026-12-27T17:38:34+00:00", "tool": "PowerShell", "decision": "deny", "rule": "powershell-recursive-delete", "command": "Remove-Item -Recurse runs/a06-canary"}
