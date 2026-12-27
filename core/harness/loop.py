@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -109,6 +110,7 @@ class Limits:
     max_no_progress: int = 4  # consecutive tool turns that add no new text stop the run
     backoff_base: float = 2.0  # seconds; retry delay doubles each time
     backoff_jitter: float = 0.25  # delay is multiplied by a random factor in [1-j, 1+j]
+    keep_full_results: int = 2  # the newest N tool results go to the model verbatim; older ones become one-line summaries
 
 
 class StopReason(str, Enum):
@@ -205,6 +207,7 @@ def investigate(
     format_errors = int(saved.get("format_errors", 0))
     pauses = int(saved.get("pauses", 0))
     no_progress = int(saved.get("no_progress", 0))
+    notes: list[tuple[int, str]] = [(int(i), str(t)) for i, t in saved.get("notes", [])]  # (history index, note)
     last_checkpoint_turn = turns
 
     def snapshot() -> dict[str, Any]:
@@ -218,6 +221,7 @@ def investigate(
             "retries": retries,
             "models_seen": list(models_seen),
             "history": [[asked, text] for asked, text in history],
+            "notes": [[i, t] for i, t in notes],
             "observations": list(observations),
             "plan": list(plan),
             "seen_calls": dict(seen_calls),
@@ -266,7 +270,8 @@ def investigate(
         if in_tokens + out_tokens >= limits.max_tokens:
             return finish(StopReason.TOKEN_LIMIT, f"token limit of {limits.max_tokens} reached")
 
-        prompt = build_prompt(warning, history, limits.max_turns - turns)
+        prompt = build_prompt(warning, history, limits.max_turns - turns,
+                              notes=notes, keep_full=limits.keep_full_results)
         try:
             reply, used_retries = call_with_retry(model, prompt, agent.text, limits, clock, started, sleep, rng)
         except TimeUp:
@@ -356,8 +361,10 @@ def investigate(
             row["outcome"] = "repeated_action"
             trace.append(row)
             return finish(StopReason.REPEATED_ACTION, f"same call requested {seen_calls[key]} times: {asked}")
-        if seen_calls[key] == 2 and action.name == ACTION_READ:
-            # The text of this file is already in the history. Send a reminder, not the file again.
+        last = _last_index(history, asked)
+        still_verbatim = last is not None and len(history) - last <= limits.keep_full_results
+        if seen_calls[key] == 2 and action.name == ACTION_READ and still_verbatim:
+            # The text of this file is still in the prompt. Send a reminder, not the file again.
             row["outcome"] = "repeat_note"
             trace.append(row)
             history.append((asked, REPEAT_READ_NOTE))
@@ -389,8 +396,12 @@ def investigate(
         progressed = bool(new_lines)
         no_progress = 0 if progressed else no_progress + 1
         row.update(outcome="ok", progress=progressed, result_chars=len(result_text))
+        if action.note:
+            row["note"] = action.note
         trace.append(row)
         history.append((asked, result_text))
+        if action.note:
+            notes.append((len(history) - 1, action.note))
         observations.append(f"{asked} -> {result_text[:300]}")
         if no_progress >= limits.max_no_progress:
             return finish(StopReason.NO_PROGRESS, f"{no_progress} turns in a row added nothing new")
@@ -429,17 +440,54 @@ def _completion_gate(action: Action, tools: ReadOnlyTools) -> str | None:
     return None
 
 
-def build_prompt(warning: Warning, history: list[tuple[str, str]], turns_left: int) -> str:
+def build_prompt(
+    warning: Warning,
+    history: list[tuple[str, str]],
+    turns_left: int,
+    *,
+    notes: list[tuple[int, str]] | None = None,
+    keep_full: int | None = None,
+) -> str:
+    """The prompt for one turn.
+
+    keep_full=None sends every result verbatim (the earlier behaviour). Otherwise the newest
+    keep_full results are verbatim, and each older successful read, list, or grep becomes one
+    line: what it covered, plus the agent's note on it when there is one. The full text stays in
+    history, in state.json and in the turn files; the agent can call the tool again to see it.
+    The agent's notes are always listed under <notes>, so its conclusions survive the compaction.
+    """
     header = [
         "<warning>",
         _escape(warning.describe()),
         "</warning>",
         f"Turns left: {turns_left}.",
     ]
-    steps = [
-        f"Step {i}. You replied: {asked}\nResult:\n<{_TOOL_TAG}>\n{_escape(_clip(result))}\n</{_TOOL_TAG}>"
-        for i, (asked, result) in enumerate(history, start=1)
-    ]
+    if keep_full is not None:
+        header.append(
+            "Older results are kept only as one line. Add a short \"note\" to every read_file, list_files "
+            "and grep reply: what the result showed that matters. The note is what you keep of it."
+        )
+    if notes:
+        header.append("<notes>")
+        header += [f"- {_escape(text)}" for _, text in notes[-MAX_NOTES_SHOWN:]]
+        header.append("</notes>")
+    note_at = {index: text for index, text in (notes or [])}
+    cut = 0 if keep_full is None else max(0, len(history) - keep_full)
+    steps = []
+    for i, (asked, result) in enumerate(history, start=1):
+        if i - 1 < cut:
+            summary = _summary(asked, result)
+            if summary is not None:
+                text = summary
+                if (i - 1) in note_at:
+                    text += f" Note: {note_at[i - 1]}"
+                else:
+                    text += " No note was written for it."
+                steps.append(f"Step {i}. You replied: {asked}\nResult (summary): {_escape(text)}")
+                continue
+        steps.append(
+            f"Step {i}. You replied: {asked}\nResult:\n<{_TOOL_TAG}>\n{_escape(_clip(result))}\n</{_TOOL_TAG}>"
+        )
     omitted = 0
     while steps and len("\n".join(header + steps)) > MAX_PROMPT_CHARS:
         steps.pop(0)
@@ -447,6 +495,41 @@ def build_prompt(warning: Warning, history: list[tuple[str, str]], turns_left: i
     if omitted:
         header.append(f"[{omitted} earlier steps omitted to fit the context]")
     return "\n".join(header + steps + ["Reply with the next single JSON object."])
+
+
+MAX_NOTES_SHOWN = 20
+_SUMMARY_LINE = re.compile(r"^\s*(\d+)\| ", re.MULTILINE)
+
+
+def _last_index(history: list[tuple[str, str]], asked: str) -> int | None:
+    for index in range(len(history) - 1, -1, -1):
+        if history[index][0] == asked:
+            return index
+    return None
+
+
+def _summary(asked: str, result: str) -> str | None:
+    """One line for an old successful result, or None to keep it verbatim (errors, plan steps)."""
+    if result.startswith(("ERROR:", "PLAN MODE")):
+        return None
+    try:
+        call = json.loads(asked)
+    except ValueError:
+        return None
+    name = call.get("action")
+    if name == ACTION_READ:
+        numbers = [int(n) for n in _SUMMARY_LINE.findall(result)]
+        if not numbers:
+            return None
+        more = " (more lines follow; read again from the next line)" if "[clipped:" in result else ""
+        return f"read {call.get('path')} lines {numbers[0]}-{numbers[-1]} shown; text dropped{more}."
+    if name == ACTION_LIST:
+        entries = [line for line in result.splitlines() if line and not line.startswith("[")]
+        return f"listed {call.get('path', '.')}: {len(entries)} entries."
+    if name == ACTION_GREP:
+        hits = [line for line in result.splitlines() if line and not line.startswith("[")]
+        return f"grep {call.get('text')!r} in {call.get('path', '.')}: {len(hits)} hits."
+    return None
 
 
 def _clip(text: str) -> str:

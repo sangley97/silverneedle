@@ -1,0 +1,553 @@
+{
+  "arm": "before",
+  "tree_commit": "b4167f8",
+  "model": "claude-haiku-5-5",
+  "agent_sha256": "8bbbb0c244596db48620b6e128a055d635e4db203570d573ad166fb60981abff",
+  "trials_per_case": 3,
+  "limits": {
+    "max_turns": 20,
+    "keep_full_results": null
+  },
+  "trials": [
+    {
+      "case": "ctx-var-chain",
+      "trial": 1,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 19977,
+      "output_tokens_total": 1422,
+      "context_max": 3952,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 268,
+          "outcome": "ok"
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2621,
+          "output_tokens": 145,
+          "outcome": "ok"
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3633,
+          "output_tokens": 150,
+          "outcome": "ok"
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3782,
+          "output_tokens": 200,
+          "outcome": "ok"
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3952,
+          "output_tokens": 603,
+          "outcome": "report"
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 19.61
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 1,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 3,
+      "input_tokens_total": 5963,
+      "output_tokens_total": 602,
+      "context_max": 2442,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2442,
+          "output_tokens": 546,
+          "outcome": "report"
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 9.27
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 1,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 20028,
+      "output_tokens_total": 1485,
+      "context_max": 3969,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 237,
+          "outcome": "ok"
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2621,
+          "output_tokens": 176,
+          "outcome": "ok"
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3650,
+          "output_tokens": 141,
+          "outcome": "ok"
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3799,
+          "output_tokens": 237,
+          "outcome": "ok"
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3969,
+          "output_tokens": 638,
+          "outcome": "report"
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 19.91
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 2,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 19977,
+      "output_tokens_total": 1588,
+      "context_max": 3952,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 273,
+          "outcome": "ok"
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2621,
+          "output_tokens": 175,
+          "outcome": "ok"
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3633,
+          "output_tokens": 150,
+          "outcome": "ok"
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3782,
+          "output_tokens": 209,
+          "outcome": "ok"
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3952,
+          "output_tokens": 725,
+          "outcome": "report"
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 20.36
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 2,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 6,
+      "input_tokens_total": 15880,
+      "output_tokens_total": 1127,
+      "context_max": 3728,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2442,
+          "output_tokens": 378,
+          "outcome": "ok"
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2582,
+          "output_tokens": 215,
+          "outcome": "ok"
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3607,
+          "output_tokens": 132,
+          "outcome": "ok"
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3728,
+          "output_tokens": 346,
+          "outcome": "report"
+        }
+      ],
+      "findings_files": [
+        "conf/base.py",
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 17.17
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 2,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 20028,
+      "output_tokens_total": 1726,
+      "context_max": 3969,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 230,
+          "outcome": "ok"
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2621,
+          "output_tokens": 158,
+          "outcome": "ok"
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3650,
+          "output_tokens": 138,
+          "outcome": "ok"
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3799,
+          "output_tokens": 386,
+          "outcome": "ok"
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3969,
+          "output_tokens": 758,
+          "outcome": "report"
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 21.42
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 3,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 8,
+      "input_tokens_total": 23901,
+      "output_tokens_total": 2025,
+      "context_max": 4023,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 209,
+          "outcome": "ok"
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2621,
+          "output_tokens": 91,
+          "outcome": "ok"
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3633,
+          "output_tokens": 157,
+          "outcome": "ok"
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3782,
+          "output_tokens": 350,
+          "outcome": "rejected"
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3853,
+          "output_tokens": 344,
+          "outcome": "ok"
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4023,
+          "output_tokens": 818,
+          "outcome": "report"
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 24.75
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 3,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 9,
+      "input_tokens_total": 29588,
+      "output_tokens_total": 1935,
+      "context_max": 4992,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2442,
+          "output_tokens": 194,
+          "outcome": "ok"
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2582,
+          "output_tokens": 142,
+          "outcome": "ok"
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3607,
+          "output_tokens": 163,
+          "outcome": "ok"
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3728,
+          "output_tokens": 201,
+          "outcome": "ok"
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3847,
+          "output_tokens": 147,
+          "outcome": "ok"
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4869,
+          "output_tokens": 165,
+          "outcome": "ok"
+        },
+        {
+          "turn": 9,
+          "input_tokens": 4992,
+          "output_tokens": 867,
+          "outcome": "report"
+        }
+      ],
+      "findings_files": [
+        "conf/base.py",
+        "conf/main.py",
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 25.88
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 3,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 20028,
+      "output_tokens_total": 1421,
+      "context_max": 3969,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1245,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2276,
+          "output_tokens": 28,
+          "outcome": "ok"
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2468,
+          "output_tokens": 188,
+          "outcome": "ok"
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2621,
+          "output_tokens": 109,
+          "outcome": "ok"
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3650,
+          "output_tokens": 134,
+          "outcome": "ok"
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3799,
+          "output_tokens": 176,
+          "outcome": "ok"
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3969,
+          "output_tokens": 758,
+          "outcome": "report"
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 19.72
+    }
+  ]
+}

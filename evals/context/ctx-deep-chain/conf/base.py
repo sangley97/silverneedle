@@ -1,0 +1,43 @@
+# Base (text only, never executed)
+from paths import KEY_FILE
+# base 0: keep the default options here and check the output before the next step.
+# base 1: keep the default options here and check the output before the next step.
+# base 2: keep the default options here and check the output before the next step.
+# base 3: keep the default options here and check the output before the next step.
+# base 4: keep the default options here and check the output before the next step.
+# base 5: keep the default options here and check the output before the next step.
+# base 6: keep the default options here and check the output before the next step.
+# base 7: keep the default options here and check the output before the next step.
+# base 8: keep the default options here and check the output before the next step.
+# base 9: keep the default options here and check the output before the next step.
+# base 10: keep the default options here and check the output before the next step.
+# base 11: keep the default options here and check the output before the next step.
+# base 12: keep the default options here and check the output before the next step.
+# base 13: keep the default options here and check the output before the next step.
+# base 14: keep the default options here and check the output before the next step.
+# base 15: keep the default options here and check the output before the next step.
+# base 16: keep the default options here and check the output before the next step.
+# base 17: keep the default options here and check the output before the next step.
+# base 18: keep the default options here and check the output before the next step.
+# base 19: keep the default options here and check the output before the next step.
+# base 20: keep the default options here and check the output before the next step.
+# base 21: keep the default options here and check the output before the next step.
+# base 22: keep the default options here and check the output before the next step.
+# base 23: keep the default options here and check the output before the next step.
+# base 24: keep the default options here and check the output before the next step.
+# base 25: keep the default options here and check the output before the next step.
+# base 26: keep the default options here and check the output before the next step.
+# base 27: keep the default options here and check the output before the next step.
+# base 28: keep the default options here and check the output before the next step.
+# base 29: keep the default options here and check the output before the next step.
+# base 30: keep the default options here and check the output before the next step.
+# base 31: keep the default options here and check the output before the next step.
+# base 32: keep the default options here and check the output before the next step.
+# base 33: keep the default options here and check the output before the next step.
+# base 34: keep the default options here and check the output before the next step.
+# base 35: keep the default options here and check the output before the next step.
+# base 36: keep the default options here and check the output before the next step.
+# base 37: keep the default options here and check the output before the next step.
+# base 38: keep the default options here and check the output before the next step.
+# base 39: keep the default options here and check the output before the next step.
+SOURCE = KEY_FILE

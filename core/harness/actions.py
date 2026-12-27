@@ -26,6 +26,7 @@ MAX_MESSAGE_CHARS = 300
 MAX_QUOTE_CHARS = 200
 MAX_SUMMARY_CHARS = 800
 MAX_START_LINE = 1_000_000
+MAX_NOTE_CHARS = 200  # the agent's one-line conclusion about a tool result
 
 
 class FormatError(ValueError):
@@ -47,6 +48,7 @@ class Action:
     args: dict[str, Any] = field(default_factory=dict)
     findings: tuple[AgentFinding, ...] = ()
     summary: str = ""
+    note: str = ""  # optional; kept out of key() so a note never changes repeat detection
 
     def key(self) -> str:
         """Identity used to detect the same call repeated."""
@@ -63,24 +65,30 @@ def parse_action(raw: str) -> Action:
         raise FormatError("reply must be one JSON object")
     name = obj.get("action")
     if name == ACTION_LIST:
-        _only_keys(obj, {"action", "path"})
-        return Action(ACTION_LIST, {"path": _text(obj, "path", default=".", max_chars=MAX_PATH_CHARS)})
+        _only_keys(obj, {"action", "path", "note"})
+        return Action(ACTION_LIST, {"path": _text(obj, "path", default=".", max_chars=MAX_PATH_CHARS)},
+                      note=_note(obj))
     if name == ACTION_READ:
-        _only_keys(obj, {"action", "path", "start_line"})
+        _only_keys(obj, {"action", "path", "start_line", "note"})
         return Action(ACTION_READ, {
             "path": _text(obj, "path", max_chars=MAX_PATH_CHARS),
             "start_line": _line_number(obj, "start_line", default=1),
-        })
+        }, note=_note(obj))
     if name == ACTION_GREP:
-        _only_keys(obj, {"action", "text", "path"})
+        _only_keys(obj, {"action", "text", "path", "note"})
         search = _text(obj, "text", min_chars=2, max_chars=MAX_SEARCH_CHARS)
-        return Action(ACTION_GREP, {"text": search, "path": _text(obj, "path", default=".", max_chars=MAX_PATH_CHARS)})
+        return Action(ACTION_GREP, {"text": search, "path": _text(obj, "path", default=".", max_chars=MAX_PATH_CHARS)},
+                      note=_note(obj))
     if name == ACTION_REPORT:
         _only_keys(obj, {"action", "findings", "summary"})
         findings = _findings(obj.get("findings"))
         summary = _text(obj, "summary", default="", max_chars=MAX_SUMMARY_CHARS)
         return Action(ACTION_REPORT, findings=findings, summary=summary)
     raise FormatError("unknown or missing action")
+
+
+def _note(obj: dict[str, Any]) -> str:
+    return _text(obj, "note", default="", max_chars=MAX_NOTE_CHARS)
 
 
 def _only_keys(obj: dict[str, Any], allowed: set[str]) -> None:

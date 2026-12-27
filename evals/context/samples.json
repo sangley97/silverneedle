@@ -1,0 +1,19 @@
+{
+  "cases": [
+    {
+      "id": "ctx-var-chain",
+      "target": "ctx-var-chain",
+      "expect_file": "scripts/sync.py"
+    },
+    {
+      "id": "ctx-deep-chain",
+      "target": "ctx-deep-chain",
+      "expect_file": "lib/net.py"
+    },
+    {
+      "id": "ctx-wide-chain",
+      "target": "ctx-wide-chain",
+      "expect_file": "scripts/sync.py"
+    }
+  ]
+}
