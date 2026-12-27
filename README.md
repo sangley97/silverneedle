@@ -4,6 +4,8 @@ Test the skill before you trust it: explains a skill, plugin or repository and c
 
 Status: in development.
 
+Hướng dẫn cho người mới (dùng làm gì, đọc nhãn thế nào, còn thiếu gì): [docs/huong-dan-nguoi-moi.md](docs/huong-dan-nguoi-moi.md).
+
 ## Chạy trên Windows
 
 1. Cài Python 3.12, Node.js (LTS) và git; nếu thiếu, file sẽ báo rõ thiếu gì.
