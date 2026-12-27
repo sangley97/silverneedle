@@ -1,0 +1,32 @@
+{
+  "agent_file": ".claude/agents/investigator.md",
+  "agent_name": "investigator",
+  "agent_sha256": "8bbbb0c244596db48620b6e128a055d635e4db203570d573ad166fb60981abff",
+  "created_utc": "2026-12-27T16:24:57Z",
+  "limits": {
+    "backoff_base": 2.0,
+    "backoff_jitter": 0.25,
+    "max_format_retries": 1,
+    "max_identical": 3,
+    "max_model_retries": 3,
+    "max_no_progress": 4,
+    "max_pauses": 3,
+    "max_seconds": 600.0,
+    "max_tokens": 400000,
+    "max_tool_errors": 2,
+    "max_turns": 20,
+    "per_call_timeout": 180.0
+  },
+  "model": "claude-haiku-5-5",
+  "run_id": "ce65d825fa41b321",
+  "scanner": "skillspector",
+  "scanner_version": "2.14.0",
+  "schema_version": 1,
+  "steps": [
+    "scan",
+    "investigate",
+    "verdict"
+  ],
+  "target_digest": "490ca209ea57f7c1b68b2676870066c1a7c32242f0d540f98781b3e5af51cdc5",
+  "trace_id": "567ea7b22575daed12eea5b596183b36"
+}

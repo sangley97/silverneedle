@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -40,6 +41,16 @@ RUN_LOG_FILE = "run.log.jsonl"
 # The plan fields that must match on resume. A different target, agent file, model, or scanner
 # means the saved steps do not describe this check, so the caller must start a new run folder.
 PLAN_MATCH_KEYS = ("target_digest", "agent_sha256", "model", "scanner")
+
+
+class RunStoreError(Exception):
+    """The run folder could not be written or read. The message says which file and why."""
+
+
+# On Windows, os.replace fails with PermissionError while another program has the file open.
+# The write is retried with short, growing waits (1.55 s in total); only PermissionError is retried.
+REPLACE_WAITS = (0.05, 0.1, 0.2, 0.4, 0.8)
+_sleep = time.sleep  # a module variable, so tests can replace it
 
 
 class RunMismatch(Exception):
@@ -83,11 +94,25 @@ def write_json_atomic(path: Path, data: Any) -> None:
         fh.write(text)
         fh.flush()
         os.fsync(fh.fileno())
-    os.replace(tmp, path)
+    _retry_permission(lambda: os.replace(tmp, path), path)
 
 
 def read_json(path: Path) -> Any:
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    return json.loads(_retry_permission(lambda: Path(path).read_text(encoding="utf-8"), path))
+
+
+def _retry_permission(action, path: Path):
+    """Run action; on PermissionError wait a little and try again, then raise RunStoreError."""
+    for wait in (*REPLACE_WAITS, None):
+        try:
+            return action()
+        except PermissionError as exc:
+            if wait is None:
+                raise RunStoreError(
+                    f"{path.name} is locked by another program (PermissionError after "
+                    f"{len(REPLACE_WAITS)} retries); the saved state is unchanged"
+                ) from exc
+            _sleep(wait)
 
 
 def scan_to_dict(scan: ScanResult) -> dict[str, Any]:

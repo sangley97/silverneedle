@@ -38,6 +38,7 @@ from core.harness.runstore import (
     REPORT_OUTPUT,
     SCAN_OUTPUT,
     STATE_SCHEMA_VERSION,
+    write_json_atomic,
     STEP_NAMES,
     RunDir,
     RunMismatch,
@@ -164,6 +165,8 @@ def run_check(
             "steps": list(STEP_NAMES),
             "agent_file": agent.file,
             "agent_name": agent.name,
+            "limits": asdict(limits),  # the limits of the first start; a resume uses the limits it is given
+            "scanner_version": None,  # filled in after the scan step
             **expected,
             "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
@@ -204,6 +207,9 @@ def run_check(
         "scan", stable_hash({"target_digest": digest, "scanner": scanner.name}),
         SCAN_OUTPUT, state, run_dir, log, do_scan,
     )
+    if plan.get("scanner_version") != scan_dict.get("version"):
+        plan["scanner_version"] = scan_dict.get("version")
+        write_json_atomic(run_dir.plan_path, plan)
     scan = scan_from_dict(scan_dict)
     before = decide([scan])
     warning = pick_warning(scan.findings)

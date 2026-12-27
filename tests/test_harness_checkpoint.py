@@ -287,3 +287,48 @@ def test_folder_cut_off_during_creation_is_treated_as_new(target, tmp_path):
     assert not RunDir(run_dir).exists()
     report = _check(target, run_dir, ScriptModel([R(REPORT)]), FakeScanner())
     assert report["investigation"]["status"] == "completed"
+
+
+def test_replace_succeeds_after_two_permission_errors(tmp_path, monkeypatch):
+    target_file = tmp_path / "state.json"
+    S.write_json_atomic(target_file, {"v": 1})
+    waits = []
+    monkeypatch.setattr(S, "_sleep", waits.append)
+    real_replace = S.os.replace
+    calls = {"n": 0}
+
+    def flaky(src, dst):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise PermissionError(5, "Access is denied")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(S.os, "replace", flaky)
+    S.write_json_atomic(target_file, {"v": 2})
+    assert json.loads(target_file.read_text(encoding="utf-8")) == {"v": 2}
+    assert calls["n"] == 3
+    assert waits == [0.05, 0.1]
+
+
+def test_replace_that_never_succeeds_raises_and_keeps_the_old_file(tmp_path, monkeypatch):
+    target_file = tmp_path / "state.json"
+    S.write_json_atomic(target_file, {"v": 1})
+    waits = []
+    monkeypatch.setattr(S, "_sleep", waits.append)
+
+    def locked(src, dst):
+        raise PermissionError(5, "Access is denied")
+
+    monkeypatch.setattr(S.os, "replace", locked)
+    with pytest.raises(S.RunStoreError, match="state.json is locked"):
+        S.write_json_atomic(target_file, {"v": 2})
+    assert sum(waits) <= 2.0
+    assert json.loads(target_file.read_text(encoding="utf-8")) == {"v": 1}
+
+
+def test_plan_records_limits_and_scanner_version(target, tmp_path):
+    run_dir = tmp_path / "run"
+    _check(target, run_dir, ScriptModel([R(REPORT)]), FakeScanner())
+    plan = json.loads((run_dir / "plan.json").read_text(encoding="utf-8"))
+    assert plan["limits"]["max_turns"] == Limits().max_turns
+    assert plan["scanner_version"] == "1.0"

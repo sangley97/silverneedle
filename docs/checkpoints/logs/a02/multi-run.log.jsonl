@@ -1,0 +1,16 @@
+{"seq": 0, "ts": "2026-12-27T16:24:57+00:00", "type": "run.created", "data": {"source_url": "local:490ca209ea57", "commit": null, "kind": "skill"}}
+{"seq": 1, "ts": "2026-12-27T16:24:57+00:00", "type": "step.started", "data": {"step": "scan"}}
+{"seq": 2, "ts": "2026-12-27T16:25:03+00:00", "type": "scanner.finished", "data": {"scanner": "skillspector", "version": "2.14.0", "status": "ok", "duration_ms": 5780, "scanned_count": 7, "gaps": ["các phân tích bằng LLM: đang tắt nên không chạy: meta_analyzer, semantic_developer_intent, semantic_quality_policy, semantic_security_discovery"]}}
+{"seq": 3, "ts": "2026-12-27T16:25:03+00:00", "type": "step.finished", "data": {"step": "scan", "status": "done", "duration_ms": 6219}}
+{"seq": 4, "ts": "2026-12-27T16:25:03+00:00", "type": "step.started", "data": {"step": "investigate"}}
+{"seq": 5, "ts": "2026-12-27T16:25:05+00:00", "type": "checkpoint.saved", "data": {"step": "investigate", "turn": 1, "path": "agent/turn-001.json"}}
+{"seq": 6, "ts": "2026-12-27T16:25:08+00:00", "type": "checkpoint.saved", "data": {"step": "investigate", "turn": 2, "path": "agent/turn-002.json"}}
+{"seq": 7, "ts": "2026-12-27T16:25:13+00:00", "type": "run.resumed", "data": {"from_step": "investigate", "from_turn": 2}}
+{"seq": 8, "ts": "2026-12-27T16:25:13+00:00", "type": "step.finished", "data": {"step": "scan", "status": "skipped", "duration_ms": 0}}
+{"seq": 9, "ts": "2026-12-27T16:25:13+00:00", "type": "step.started", "data": {"step": "investigate"}}
+{"seq": 10, "ts": "2026-12-27T16:25:16+00:00", "type": "checkpoint.saved", "data": {"step": "investigate", "turn": 3, "path": "agent/turn-003.json"}}
+{"seq": 11, "ts": "2026-12-27T16:25:20+00:00", "type": "step.finished", "data": {"step": "investigate", "status": "done", "duration_ms": 7202}}
+{"seq": 12, "ts": "2026-12-27T16:25:20+00:00", "type": "step.started", "data": {"step": "verdict"}}
+{"seq": 13, "ts": "2026-12-27T16:25:20+00:00", "type": "verdict.decided", "data": {"label": "Cần xem kỹ", "scanned": ["skillspector 2.14.0: 7 thành phần, đầy đủ"], "not_scanned": ["skillspector: các phân tích bằng LLM: đang tắt nên không chạy: meta_analyzer, semantic_developer_intent, semantic_quality_policy, semantic_security_discovery"], "errors": []}}
+{"seq": 14, "ts": "2026-12-27T16:25:20+00:00", "type": "step.finished", "data": {"step": "verdict", "status": "done", "duration_ms": 0}}
+{"seq": 15, "ts": "2026-12-27T16:25:20+00:00", "type": "run.finished", "data": {"status": "done", "reason": "all steps done"}}
