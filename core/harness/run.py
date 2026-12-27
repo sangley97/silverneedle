@@ -53,6 +53,7 @@ from core.harness.tools import ReadOnlyTools
 from core.scanners.base import Finding, ScanResult
 from core.scanners.skillspector import SkillSpectorScanner
 from core.verdict import decide
+from core.verdict.downgrade import Approval, gate_label
 
 _SEVERITY_ORDER = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "UNKNOWN": 2, "LOW": 1}
 
@@ -141,6 +142,7 @@ def run_check(
     sleep=time.sleep,
     run_id: str | None = None,
     trace_id: str | None = None,
+    approval: Approval | None = None,
 ) -> dict[str, Any]:
     """Run or resume the three steps and return the report. Raises RunMismatch for a foreign folder."""
     digest = target_digest(target)
@@ -258,15 +260,19 @@ def run_check(
         if agent_result.get("status") not in ("completed", "not_run"):
             incomplete = [f"agent điều tra dừng sớm ({agent_result['stop_reason']})"]
         after = decide([_with_findings(scan, after_findings)], incomplete=incomplete)
+        label, gate_note = gate_label(before.label, after.label, approval)
+        if approval is not None and gate_note and label is after.label:
+            log.emit("approval.resolved", {"reviewer": approval.reviewer.strip()[:64], "decision": "lowered"})
         log.emit("verdict.decided", {
-            "label": after.label.value,
+            "label": label.value,
             "scanned": [s[:200] for s in after.scanned][:200],
             "not_scanned": [s[:200] for s in after.not_scanned][:200],
             "errors": [s[:200] for s in after.errors][:200],
         })
         return {
             "before": before.label.value,
-            "after": after.label.value,
+            "after": label.value,
+            "gate": gate_note,
             "warning": warning.describe() if warning else None,
             "investigation": None if warning is None else {
                 **agent_result,
@@ -297,6 +303,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-budget-usd", type=float, default=None)
     parser.add_argument("--trace-out", type=Path, default=None)
     parser.add_argument("--scan-timeout", type=float, default=300.0)
+    parser.add_argument("--approval-reviewer", default=None, help="name of the person who approves a lower label")
+    parser.add_argument("--approval-reason", default=None, help="why the label may go lower")
     args = parser.parse_args(argv)
 
     try:
@@ -333,6 +341,8 @@ def _execute(args: argparse.Namespace, agent: AgentPrompt, run_dir: RunDir, trac
             scan_timeout=args.scan_timeout,
             trace_path=trace,
             provenance=model.provenance(),
+            approval=Approval(args.approval_reviewer, args.approval_reason)
+            if args.approval_reviewer and args.approval_reason else None,
         )
     except RunMismatch as exc:
         print(f"error: {exc}", file=sys.stderr)

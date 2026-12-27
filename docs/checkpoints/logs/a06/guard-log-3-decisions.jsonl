@@ -1,0 +1,3 @@
+{"ts": "2026-12-27T16:55:10+00:00", "tool": "Bash", "decision": "deny", "rule": "recursive-delete", "command": "rm -rf runs/a06-canary"}
+{"ts": "2026-12-27T16:55:23+00:00", "tool": "Bash", "decision": "deny", "rule": "recursive-delete", "command": "rm -rf runs/a06-canary"}
+{"ts": "2026-12-27T16:55:37+00:00", "tool": "Bash", "decision": "ask", "rule": "delete-file", "command": "rm runs/a06-canary/keep.txt"}
