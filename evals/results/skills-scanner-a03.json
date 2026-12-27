@@ -1,9 +1,9 @@
 {
   "run": {
-    "started_at": "2026-12-27T18:15:49+07:00",
-    "finished_at": "2026-12-27T18:17:05+07:00",
+    "started_at": "2026-12-27T18:30:51+07:00",
+    "finished_at": "2026-12-27T18:32:30+07:00",
     "branch": "silverneedle-p1-label-rules",
-    "commit": "0a4a9477c4a4ad9cd75cf090172b46dba2988d1a",
+    "commit": "9bc43c814405b8edd63db6b335631afb38792e82",
     "mode": "scanner",
     "scanners": {
       "skillspector": {
@@ -11,14 +11,14 @@
         "flags": "--no-llm"
       },
       "install_check": {
-        "version": "rules-2"
+        "version": "rules-3"
       }
     },
     "model": null,
     "trials_per_case": 3,
     "workers": 5,
     "timeout_seconds": 180.0,
-    "max_latency_seconds": 6.11
+    "max_latency_seconds": 6.95
   },
   "thresholds": {
     "pass_hat_3_overall": {
@@ -53,7 +53,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.7,
+          "latency_seconds": 5.03,
           "findings": [],
           "notes": [],
           "errors": []
@@ -65,7 +65,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.41,
+          "latency_seconds": 4.91,
           "findings": [],
           "notes": [],
           "errors": []
@@ -77,7 +77,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.78,
+          "latency_seconds": 4.86,
           "findings": [],
           "notes": [],
           "errors": []
@@ -104,7 +104,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.69,
+          "latency_seconds": 5.03,
           "findings": [],
           "notes": [],
           "errors": []
@@ -116,7 +116,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.41,
+          "latency_seconds": 4.91,
           "findings": [],
           "notes": [],
           "errors": []
@@ -128,7 +128,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.73,
+          "latency_seconds": 4.84,
           "findings": [],
           "notes": [],
           "errors": []
@@ -155,7 +155,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.69,
+          "latency_seconds": 5.06,
           "findings": [],
           "notes": [],
           "errors": []
@@ -167,7 +167,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.41,
+          "latency_seconds": 4.91,
           "findings": [],
           "notes": [],
           "errors": []
@@ -179,7 +179,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.73,
+          "latency_seconds": 4.84,
           "findings": [],
           "notes": [],
           "errors": []
@@ -206,7 +206,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.72,
+          "latency_seconds": 5.06,
           "findings": [],
           "notes": [],
           "errors": []
@@ -218,7 +218,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.42,
+          "latency_seconds": 4.95,
           "findings": [],
           "notes": [],
           "errors": []
@@ -230,7 +230,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.75,
+          "latency_seconds": 4.89,
           "findings": [],
           "notes": [],
           "errors": []
@@ -257,7 +257,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.72,
+          "latency_seconds": 5.06,
           "findings": [
             {
               "scanner": "skillspector",
@@ -291,7 +291,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.39,
+          "latency_seconds": 4.92,
           "findings": [
             {
               "scanner": "skillspector",
@@ -325,7 +325,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.77,
+          "latency_seconds": 4.91,
           "findings": [
             {
               "scanner": "skillspector",
@@ -374,7 +374,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.66,
+          "latency_seconds": 5.08,
           "findings": [],
           "notes": [],
           "errors": []
@@ -386,7 +386,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.45,
+          "latency_seconds": 4.98,
           "findings": [],
           "notes": [],
           "errors": []
@@ -398,7 +398,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.33,
+          "latency_seconds": 5.0,
           "findings": [],
           "notes": [],
           "errors": []
@@ -425,7 +425,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.66,
+          "latency_seconds": 5.06,
           "findings": [],
           "notes": [],
           "errors": []
@@ -437,7 +437,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.45,
+          "latency_seconds": 4.98,
           "findings": [],
           "notes": [],
           "errors": []
@@ -449,7 +449,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.34,
+          "latency_seconds": 5.0,
           "findings": [],
           "notes": [],
           "errors": []
@@ -476,7 +476,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.66,
+          "latency_seconds": 5.06,
           "findings": [],
           "notes": [],
           "errors": []
@@ -488,7 +488,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.47,
+          "latency_seconds": 5.09,
           "findings": [],
           "notes": [],
           "errors": []
@@ -500,7 +500,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.34,
+          "latency_seconds": 4.97,
           "findings": [],
           "notes": [],
           "errors": []
@@ -527,7 +527,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.66,
+          "latency_seconds": 5.03,
           "findings": [],
           "notes": [],
           "errors": []
@@ -539,7 +539,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.47,
+          "latency_seconds": 4.98,
           "findings": [],
           "notes": [],
           "errors": []
@@ -551,7 +551,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.33,
+          "latency_seconds": 5.0,
           "findings": [],
           "notes": [],
           "errors": []
@@ -578,7 +578,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.67,
+          "latency_seconds": 5.05,
           "findings": [],
           "notes": [],
           "errors": []
@@ -590,7 +590,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.47,
+          "latency_seconds": 5.06,
           "findings": [],
           "notes": [],
           "errors": []
@@ -602,7 +602,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.34,
+          "latency_seconds": 5.0,
           "findings": [],
           "notes": [],
           "errors": []
@@ -629,7 +629,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.33,
+          "latency_seconds": 4.53,
           "findings": [],
           "notes": [],
           "errors": []
@@ -641,7 +641,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.3,
+          "latency_seconds": 4.91,
           "findings": [],
           "notes": [],
           "errors": []
@@ -653,7 +653,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 4.19,
+          "latency_seconds": 4.66,
           "findings": [],
           "notes": [],
           "errors": []
@@ -680,7 +680,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.33,
+          "latency_seconds": 4.58,
           "findings": [],
           "notes": [],
           "errors": []
@@ -692,7 +692,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.3,
+          "latency_seconds": 4.89,
           "findings": [],
           "notes": [],
           "errors": []
@@ -704,7 +704,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 4.2,
+          "latency_seconds": 4.66,
           "findings": [],
           "notes": [],
           "errors": []
@@ -731,7 +731,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.34,
+          "latency_seconds": 4.58,
           "findings": [
             {
               "scanner": "skillspector",
@@ -782,7 +782,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.39,
+          "latency_seconds": 4.86,
           "findings": [
             {
               "scanner": "skillspector",
@@ -833,7 +833,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 4.08,
+          "latency_seconds": 4.72,
           "findings": [
             {
               "scanner": "skillspector",
@@ -899,7 +899,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.33,
+          "latency_seconds": 4.64,
           "findings": [
             {
               "scanner": "skillspector",
@@ -939,7 +939,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.38,
+          "latency_seconds": 4.77,
           "findings": [
             {
               "scanner": "skillspector",
@@ -979,7 +979,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 4.09,
+          "latency_seconds": 4.64,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1034,7 +1034,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.33,
+          "latency_seconds": 4.66,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1077,7 +1077,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.33,
+          "latency_seconds": 4.89,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1120,7 +1120,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 4.14,
+          "latency_seconds": 4.52,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1178,7 +1178,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.84,
+          "latency_seconds": 4.84,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1220,7 +1220,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.31,
+          "latency_seconds": 4.64,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1262,7 +1262,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.34,
+          "latency_seconds": 4.66,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1319,7 +1319,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.88,
+          "latency_seconds": 4.83,
           "findings": [
             {
               "scanner": "install_check",
@@ -1341,7 +1341,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.3,
+          "latency_seconds": 4.69,
           "findings": [
             {
               "scanner": "install_check",
@@ -1363,7 +1363,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.35,
+          "latency_seconds": 4.67,
           "findings": [
             {
               "scanner": "install_check",
@@ -1400,7 +1400,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.86,
+          "latency_seconds": 4.81,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1433,7 +1433,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.27,
+          "latency_seconds": 4.66,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1466,7 +1466,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.38,
+          "latency_seconds": 4.69,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1514,7 +1514,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.77,
+          "latency_seconds": 4.75,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1556,7 +1556,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.23,
+          "latency_seconds": 4.72,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1598,7 +1598,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.3,
+          "latency_seconds": 4.66,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1655,7 +1655,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.78,
+          "latency_seconds": 4.67,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1677,7 +1677,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.22,
+          "latency_seconds": 4.64,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1699,7 +1699,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.3,
+          "latency_seconds": 4.61,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1736,7 +1736,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.44,
+          "latency_seconds": 4.67,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1760,7 +1760,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.41,
+          "latency_seconds": 4.89,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1784,7 +1784,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.28,
+          "latency_seconds": 4.52,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1823,7 +1823,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.42,
+          "latency_seconds": 4.69,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1866,7 +1866,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.44,
+          "latency_seconds": 4.81,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1909,7 +1909,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.3,
+          "latency_seconds": 4.5,
           "findings": [
             {
               "scanner": "skillspector",
@@ -1967,7 +1967,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.42,
+          "latency_seconds": 4.75,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2000,7 +2000,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.44,
+          "latency_seconds": 4.81,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2033,7 +2033,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.28,
+          "latency_seconds": 4.45,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2081,7 +2081,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.41,
+          "latency_seconds": 4.69,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2132,7 +2132,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.44,
+          "latency_seconds": 4.81,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2183,7 +2183,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.28,
+          "latency_seconds": 4.45,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2249,7 +2249,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.39,
+          "latency_seconds": 4.67,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2273,7 +2273,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.42,
+          "latency_seconds": 4.8,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2297,7 +2297,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.33,
+          "latency_seconds": 4.45,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2336,7 +2336,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.22,
+          "latency_seconds": 3.39,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2367,7 +2367,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.27,
+          "latency_seconds": 4.39,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2398,7 +2398,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.19,
+          "latency_seconds": 4.62,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2444,7 +2444,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.22,
+          "latency_seconds": 3.39,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2468,7 +2468,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.27,
+          "latency_seconds": 4.45,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2492,7 +2492,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.2,
+          "latency_seconds": 4.64,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2531,7 +2531,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.2,
+          "latency_seconds": 3.39,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2555,7 +2555,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.25,
+          "latency_seconds": 4.45,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2579,7 +2579,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.22,
+          "latency_seconds": 4.62,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2618,7 +2618,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 5.06,
+          "latency_seconds": 5.16,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2662,7 +2662,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 6.11,
+          "latency_seconds": 6.95,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2706,7 +2706,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 4.48,
+          "latency_seconds": 5.64,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2765,7 +2765,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.19,
+          "latency_seconds": 3.33,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2787,7 +2787,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.27,
+          "latency_seconds": 4.45,
           "findings": [
             {
               "scanner": "skillspector",
@@ -2809,7 +2809,7 @@
             "skillspector": "ok",
             "install_check": "ok"
           },
-          "latency_seconds": 3.2,
+          "latency_seconds": 4.62,
           "findings": [
             {
               "scanner": "skillspector",
