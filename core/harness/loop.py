@@ -180,7 +180,7 @@ def investigate(
     agent: AgentPrompt | None = None,
     resume: dict[str, Any] | None = None,
     checkpoint: Callable[[dict[str, Any]], None] | None = None,
-    keep_full: int = KEEP_FULL_RESULTS,
+    keep_full: int | None = None,  # None: every result verbatim, as before compaction; pass KEEP_FULL_RESULTS to compact
 ) -> Investigation:
     # The system prompt and the granted tools come only from the agent definition file.
     # A missing or invalid definition raises AgentPromptError before any model call.
@@ -368,7 +368,7 @@ def investigate(
             trace.append(row)
             return finish(StopReason.REPEATED_ACTION, f"same call requested {seen_calls[key]} times: {asked}")
         last = _last_index(history, asked)
-        still_verbatim = last is not None and len(history) - last <= keep_full
+        still_verbatim = keep_full is None or (last is not None and len(history) - last <= keep_full)
         if seen_calls[key] == 2 and action.name == ACTION_READ and still_verbatim:
             # The text of this file is still in the prompt. Send a reminder, not the file again.
             row["outcome"] = "repeat_note"

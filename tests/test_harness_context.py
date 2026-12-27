@@ -151,6 +151,12 @@ def test_grep_and_list_summaries_count_their_results():
 
 # --- loop ---------------------------------------------------------------------------------
 
+def test_compaction_is_off_by_default():
+    import inspect
+
+    assert inspect.signature(investigate).parameters["keep_full"].default is None
+
+
 def test_repeated_read_after_compaction_is_run_again_not_refused(target):
     # The first read is no longer verbatim after three more steps, so the repeat reminder would
     # send the model to text it cannot see. The file is read again instead.
@@ -163,7 +169,8 @@ def test_repeated_read_after_compaction_is_run_again_not_refused(target):
         R(report()),
     ]
     model = ScriptModel(replies)
-    result = investigate(WARNING, target, model, Limits(), clock=Clock(), sleep=lambda s: None)
+    result = investigate(WARNING, target, model, Limits(), clock=Clock(), sleep=lambda s: None,
+                         keep_full=L.KEEP_FULL_RESULTS)
     assert result.stop_reason is StopReason.COMPLETED
     outcomes = [row.get("outcome") for row in result.trace]
     assert "repeat_note" not in outcomes

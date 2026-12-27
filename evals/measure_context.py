@@ -41,7 +41,6 @@ def cmd_run(args: argparse.Namespace) -> int:
     _import_core(repo)
     from core.harness.agent import load_agent_prompt
     from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli
-    from core.harness import loop as loop_module
     from core.harness.loop import Limits, Mode, investigate
     from core.harness.run import pick_warning
     from core.harness.tools import ReadOnlyTools
@@ -108,9 +107,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         "agent_sha256": agent.sha256,
         "trials_per_case": args.trials,
         "limits": {"max_turns": Limits().max_turns},
-        # Before the compaction change, the setting was Limits.keep_full_results; after it, a module constant.
-        "keep_full_results": args.keep_full if args.keep_full is not None else (
-            getattr(loop_module, "KEEP_FULL_RESULTS", None) or getattr(Limits(), "keep_full_results", None)),
+        "keep_full": args.keep_full,  # None: every result verbatim (the default, and the before tree)
         "trials": rows,
     }
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
