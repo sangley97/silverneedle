@@ -215,11 +215,22 @@ KIND_TEXT = {
 # from SkillSpector's own rule descriptions (pattern names in its PATTERN defaults). A rule without an
 # entry falls back to the sentence for its kind.
 RULE_TEXT = {
-    "LP3": "skill không khai báo quyền công cụ trong manifest, nhưng code dùng các khả năng có thể phát hiện, nên ý định của skill khó kiểm tra",
+    "LP3": "skill không khai báo quyền công cụ, nên khó biết nó định làm gì",
     "AS3": "skill liệt kê hoặc đọc các skill khác đã cài trên máy, kể cả file SKILL.md của chúng",
-    "RP1": "máy chủ MCP hoặc gói được gọi mà không ghim phiên bản hay digest, nên nội dung có thể đổi mà không ai biết",
-    "EA2": "skill có thể tự ra quyết định tác động lớn, như xoá dữ liệu hoặc giao dịch, mà không hỏi người dùng xác nhận",
+    "RP1": "máy chủ MCP hoặc gói được gọi mà không ghim phiên bản, nên nội dung có thể đổi",
+    "EA2": "skill có thể tự quyết định việc tác động lớn, như xoá dữ liệu, mà không hỏi người dùng",
     "PE3": "code đọc file thông tin đăng nhập, như khoá SSH hoặc thông tin AWS",
+    "E1": "skill gửi dữ liệu tới một địa chỉ bên ngoài, có thể là telemetry hợp lệ hoặc rò rỉ dữ liệu",
+    "E2": "code quét biến môi trường để tìm khoá bí mật, có thể gom thông tin đăng nhập không liên quan",
+    "SC2": "skill tải mã từ xa rồi chạy, bỏ qua bước xem mã và có thể đưa mã độc vào",
+    "SC3": "code có đoạn mã hoá (base64, hex) rồi chạy, thường dùng để giấu chức năng độc hại",
+    "TM2": "các lệnh công cụ được nối với nhau để vượt giới hạn của từng lệnh riêng lẻ",
+    "AST1": "code gọi exec() để chạy lệnh được dựng lúc chạy",
+    "AST5": "code gọi os.system() hoặc một hàm chạy lệnh hệ điều hành khác",
+    "AST8": "chuỗi gọi lệnh nguy hiểm được ghi nhận trong code",
+    "TT5": "dữ liệu từ đầu vào bên ngoài đi tới lệnh thực thi code hoặc lệnh hệ điều hành",
+    "YR1": "khớp một mẫu mã độc đã biết, như shell ngược, cửa hậu hoặc mã tống tiền",
+    "RA2": "skill tự thiết lập để chạy lại qua nhiều phiên, như cron job hoặc file khởi động",
 }
 
 
@@ -237,6 +248,13 @@ def explain_note(finding: Finding) -> str:
     else:
         why = f"mức {severity} của loại này không đủ để đổi nhãn"
     return f"{finding.rule_id} ({severity}): {what}. Không đổi nhãn vì {why}."
+
+
+def explain_reason(finding: Finding) -> str:
+    """One Vietnamese sentence for a finding that changed the label: what it is, and that it is one reason."""
+    severity = finding.severity if finding.severity in _SEVERITY_RANK else "UNKNOWN"
+    what = RULE_TEXT.get(finding.rule_id) or KIND_TEXT.get(finding.kind, KIND_TEXT[KIND_OTHER])
+    return f"{finding.rule_id} ({severity}): {what}. Đây là một lý do ra nhãn này."
 
 
 def _scanned_line(result: ScanResult) -> str:

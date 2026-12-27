@@ -35,7 +35,7 @@ from core.scanners.base import SEVERITIES, STATUS_OK, Finding, ScanResult
 from core.scanners.install_check import InstallCheckScanner
 from core.scanners.skillspector import SkillSpectorScanner
 from core.verdict import decide
-from core.verdict.verdict import explain_note, tier_of
+from core.verdict.verdict import explain_note, explain_reason, tier_of
 from core.workflow.fetch import FetchError, SourceInfo, fetch_source, remove_tree
 
 SUMMARY_MAX = 200
@@ -388,8 +388,9 @@ class _RecordedTools:
     def list_files(self, path: str = ".") -> str:
         return self._run("list_files", f"thư mục {path}", lambda: self._inner.list_files(path))
 
-    def read_file(self, path: str) -> str:
-        return self._run("read_file", f"đọc {path}", lambda: self._inner.read_file(path))
+    def read_file(self, path: str, start_line: int = 1) -> str:
+        what = f"đọc {path}" if start_line == 1 else f"đọc {path} từ dòng {start_line}"
+        return self._run("read_file", what, lambda: self._inner.read_file(path, start_line))
 
     def grep(self, text: str, path: str = ".") -> str:
         return self._run("grep", f"tìm \"{text}\" trong {path}", lambda: self._inner.grep(text, path))
@@ -433,10 +434,13 @@ def _short(text: str) -> str:
 
 
 def _note_text(finding: Finding, findings: list[Finding]) -> str | None:
-    """Only a note (a finding that does not change the label) carries its sentence."""
-    if tier_of(finding, findings) != "note":
-        return None
-    return _short(explain_note(finding))
+    """The sentence a reader sees: a note says why it does not change the label, a reason says it does."""
+    tier = tier_of(finding, findings)
+    if tier == "note":
+        return _short(explain_note(finding))
+    if tier in ("block", "review"):
+        return _short(explain_reason(finding))
+    return None
 
 
 def _ms(started: float) -> int:

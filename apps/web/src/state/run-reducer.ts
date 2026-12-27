@@ -224,8 +224,8 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
       const text = `Agent nâng ${d.rule_id} từ ${d.from_severity} lên ${d.to_severity}${where ? ` ở ${where}` : ""}: ${d.reason}`;
       if (idx < 0) return line(text, tone);
       const findings = base.findings.slice();
-      // A note the agent moved shows the agent's own reason, so the reader sees who decided and why.
-      const note = d.to_tier === "note" ? `Agent đánh giá: ${d.reason}` : null;
+      // A finding the agent moved shows the agent's own reason, so the reader sees who decided and why.
+      const note = `Agent đánh giá: ${d.reason}`;
       findings[idx] = { ...findings[idx], severity: d.to_severity, tier: d.to_tier, note };
       return { ...line(text, tone), findings };
     }
@@ -260,12 +260,17 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
       return line(`Công cụ ${e.data.tool}: ${e.data.args_summary}`, e.data.status === "error" ? "warn" : "normal");
     case "tool.blocked":
       return { ...line(`Chặn ${e.data.tool}: ${e.data.rule}`, "warn"), toolsBlocked: base.toolsBlocked + 1 };
-    case "agent.finished":
+    case "agent.finished": {
+      const stopText = STOP_REASON_TEXT[e.data.stop_reason] ?? e.data.stop_reason;
+      const tone: Tone = e.data.stop_reason === "completed" ? "ok" : "warn";
+      // Only the investigator's stop changes the verdict's coverage. The guide agents stop without affecting it.
+      if (e.data.agent !== "investigator") return line(`Viết hướng dẫn, ${e.data.agent}: ${stopText}`, tone);
       return {
-        ...line(`Agent dừng: ${STOP_REASON_TEXT[e.data.stop_reason] ?? e.data.stop_reason}`, e.data.stop_reason === "completed" ? "ok" : "warn"),
+        ...line(`Agent dừng: ${stopText}`, tone),
         agentStop: e.data.stop_reason,
         agentTurns: e.data.turns,
       };
+    }
     case "approval.requested":
       return {
         ...line(`Chờ bạn duyệt: ${e.data.action}`, "warn"),

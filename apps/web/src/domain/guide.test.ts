@@ -31,7 +31,7 @@ describe("parseGuide", () => {
       status: "pending",
       reason: "Hướng dẫn đang được viết.",
     });
-    expect(parseGuide({ status: "missing", reason: "Lượt này không có bước viết hướng dẫn." })?.status).toBe("missing");
+    expect(parseGuide({ status: "missing", reason: "Bạn đã dừng trước khi hướng dẫn viết xong." })?.status).toBe("missing");
   });
 
   it("từ chối dữ liệu sai hình dạng", () => {

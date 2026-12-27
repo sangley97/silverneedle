@@ -22,17 +22,32 @@ from typing import Any
 
 from core.harness.actions import ACTION_GREP, ACTION_LIST, ACTION_READ, FormatError, Action
 from core.harness.agent import AgentPrompt
-from core.harness.loop import Limits, Mode, ModelCaller, ModelGaveUp, StopReason, TimeUp, call_with_retry, check_permission, PermissionDenied
+from core.harness.loop import (
+    REPEAT_READ_NOTE,
+    Limits,
+    Mode,
+    ModelCaller,
+    ModelGaveUp,
+    PermissionDenied,
+    StopReason,
+    TimeUp,
+    call_with_retry,
+    check_permission,
+)
 from core.harness.tools import ReadOnlyTools, ToolError
 
-MAX_PROMPT_CHARS = 60_000
-MAX_OBSERVATION_CHARS = 4_000
+MAX_PROMPT_CHARS = 120_000
+# One read_file chunk is at most 15,000 characters (see run.py), so a chunk and its note always fit here.
+MAX_OBSERVATION_CHARS = 16_000
 REJECTED_CUT_CHARS = 300
 MAX_TASK_CHARS = 20_000
 _TOOL_TAG = "tool_output"
 
 Parse = Callable[[str], tuple[str, Any]]  # returns ("tool", Action) or ("report", report); raises FormatError
 Gate = Callable[[Any], str | None]  # returns the reason a report must be fixed, or None when it is accepted
+# Called when format retries are used up and the last reply is complete JSON. Returns the report made of the
+# parts that pass, and the reasons for each part that was left out; None when nothing is left to keep.
+Salvage = Callable[[str], tuple[Any, list[str]] | None]
 
 
 @dataclass
@@ -47,6 +62,7 @@ class AgentOutcome:
     seconds: float = 0.0
     retries: int = 0
     trace: list[dict[str, Any]] = field(default_factory=list)
+    dropped: list[str] = field(default_factory=list)  # parts of a salvaged report that were left out
 
     @property
     def completed(self) -> bool:
@@ -64,6 +80,7 @@ def run_agent(
     limits: Limits,
     *,
     example: str | None = None,
+    salvage: Salvage | None = None,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
     rng: random.Random | None = None,
@@ -80,12 +97,13 @@ def run_agent(
     turns = in_tokens = out_tokens = retries = 0
     format_errors = tool_errors = no_progress = 0
 
-    def finish(reason: StopReason, detail: str = "", report: Any = None) -> AgentOutcome:
+    def finish(reason: StopReason, detail: str = "", report: Any = None, dropped: list[str] | None = None) -> AgentOutcome:
         outcome = AgentOutcome(
             name=name,
             stop_reason=reason,
             detail=detail,
             report=report,
+            dropped=list(dropped or []),
             turns=turns,
             input_tokens=in_tokens,
             output_tokens=out_tokens,
@@ -162,6 +180,12 @@ def run_agent(
             row.update(outcome="rejected", detail=problem)
             trace.append(row)
             if format_errors > limits.max_format_retries:
+                if salvage is not None and sr in ("end_turn", "stop_sequence"):
+                    kept = salvage(reply.text)
+                    if kept is not None:
+                        report, dropped = kept
+                        trace[-1]["outcome"] = "salvaged"
+                        return finish(StopReason.COMPLETED, "", report, dropped)
                 return finish(cause, problem)
             # Send back the start of the rejected reply and one complete valid example, so the model
             # can copy the whole shape instead of repeating the same mistake.
@@ -184,6 +208,12 @@ def run_agent(
             row["outcome"] = "repeated_action"
             trace.append(row)
             return finish(StopReason.REPEATED_ACTION, f"same call requested {seen_calls[key]} times: {asked}")
+        if seen_calls[key] == 2 and action.name == ACTION_READ:
+            # The text of this chunk is already in the history. Send a reminder, not the chunk again.
+            row["outcome"] = "repeat_note"
+            trace.append(row)
+            history.append((asked, REPEAT_READ_NOTE))
+            continue
 
         try:
             check_permission(Mode.EXECUTE, action.name, granted)
@@ -214,7 +244,7 @@ def _run_tool(tools: ReadOnlyTools, action: Action) -> str:
     if action.name == ACTION_LIST:
         return tools.list_files(action.args["path"])
     if action.name == ACTION_READ:
-        return tools.read_file(action.args["path"])
+        return tools.read_file(action.args["path"], action.args["start_line"])
     if action.name == ACTION_GREP:
         return tools.grep(action.args["text"], action.args["path"])
     raise ToolError(f"unknown tool: {action.name}")

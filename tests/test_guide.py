@@ -5,6 +5,7 @@ No network and no claude CLI: the model is a scripted fake, and the source is a 
 
 import hashlib
 import json
+import re
 import shutil
 
 import pytest
@@ -14,11 +15,22 @@ from apps.api.main import create_app
 from core.events import EventStore
 from core.guide.brief import GuideInput, GuideResult
 from core.guide.loop import run_agent
-from core.guide.run import WRITER_LIMITS, draft_gate, is_judgement, record_guide, review_gate, write_guide
+from core.guide.run import (
+    GUIDE_READ_CHARS,
+    REVIEWER_FAILED,
+    WRITER_FAILED,
+    WRITER_LIMITS,
+    draft_gate,
+    is_judgement,
+    record_guide,
+    review_gate,
+    write_guide,
+)
 from core.guide.schema import Draft, FormatError, parse_draft_reply, parse_review_reply
+from core.harness.actions import parse_action
 from core.harness.agent import AGENT_DIR, load_agent_prompt
 from core.harness.claude_cli import DEFAULT_MODEL, ModelError, ModelReply
-from core.harness.loop import Limits, StopReason
+from core.harness.loop import REPEAT_READ_NOTE, Limits, StopReason
 from core.harness.tools import ReadOnlyTools
 from core.scanners.install_check import InstallCheckScanner
 from core.workflow.check import RunRef, run_check
@@ -159,8 +171,8 @@ def test_happy_path_keeps_the_point_and_writes_brief_trace_and_result(source, tm
     assert result.status == "done", result.reason
     assert [p["text"] for p in result.sections["what"]] == ["Skill dùng để tóm tắt văn bản."]
     assert result.unknown == ["Các files không nói cách cài đặt."]
-    assert result.agents["writer"] == {"agent": "guide-writer", "stop_reason": "completed", "turns": 1}
-    assert result.agents["reviewer"] == {"agent": "reviewer", "stop_reason": "completed", "turns": 1}
+    assert result.agents["writer"] == {"agent": "guide-writer", "stop_reason": "completed", "turns": 1, "detail": ""}
+    assert result.agents["reviewer"] == {"agent": "reviewer", "stop_reason": "completed", "turns": 1, "detail": ""}
 
     rows = [json.loads(line) for line in (tmp_path / "guide" / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [r["agent"]["name"] for r in rows] == ["guide-writer", "reviewer"]
@@ -214,7 +226,8 @@ def test_writer_that_keeps_failing_to_read_stops_with_a_reason(source, tmp_path)
     loop = [_j({"action": "read_file", "path": f"nope{i}.md"}) for i in range(10)]
     result = _run(source, tmp_path, Scripted(*loop))
     assert result.status == "failed"
-    assert "dừng sớm (tool_errors)" in result.reason
+    assert result.reason == WRITER_FAILED
+    assert result.agents["writer"]["stop_reason"] == "tool_errors"
     assert result.sections["what"] == []
 
 
@@ -229,7 +242,8 @@ def test_reading_outside_the_target_is_refused_and_the_run_can_still_finish(sour
 def test_model_failure_is_reported_not_raised(source, tmp_path):
     result = _run(source, tmp_path, Scripted())
     assert result.status == "failed"
-    assert "dừng sớm (model_failed)" in result.reason
+    assert result.reason == WRITER_FAILED
+    assert result.agents["writer"]["stop_reason"] == "model_failed"
 
 
 def test_turn_limit_stops_the_writer_with_its_reason(source, tmp_path):
@@ -332,6 +346,11 @@ def test_guide_endpoint_pending_missing_and_present(api):
     _seed_run(store, "run_d", status="done")
     assert client.get("/api/runs/run_d/guide").json()["status"] == "missing"
 
+    _seed_run(store, "run_s", status="stopped")
+    stopped = client.get("/api/runs/run_s/guide").json()
+    assert stopped["status"] == "missing"
+    assert stopped["reason"] == "Bạn đã dừng trước khi hướng dẫn viết xong."
+
     record_guide(runs / "run_d" / "guide", GuideResult(1, 2, "done", "hoàn tất", COMMIT, "skill", ".",
                                                        sections={"what": [{"text": "a", "citations": []}]}))
     body = client.get("/api/runs/run_d/guide").json()
@@ -431,3 +450,90 @@ def test_observer_refuses_a_model_call_once_the_run_is_stopped():
     with pytest.raises(_Stopped):
         wrapped.ask("p", "s", 1.0)
     assert Model.called is False
+
+
+# --- replies that stay invalid, chunked reads, and whole-word judgement -----
+
+BAD_SECOND_POINT = {
+    "section": "what",
+    "text": "Skill cũng tóm tắt được.",
+    "citations": [{"file": "SKILL.md", "line": 3, "quote": "Dùng để tóm tắt văn bản.", "section": "what"}],
+}
+
+
+def test_error_names_the_place_in_the_reply():
+    bad = _j({"action": "report", "summary": "x", "points": [POINT, BAD_SECOND_POINT]})
+    with pytest.raises(FormatError, match=r"points\[1\]\.citations\[0\]: unexpected keys: \['section'\]"):
+        parse_draft_reply(bad)
+
+
+def test_invalid_point_is_left_out_after_the_retries_and_the_valid_one_is_kept(source, tmp_path):
+    bad = _j({"action": "report", "summary": "Skill tóm tắt văn bản.", "points": [POINT, BAD_SECOND_POINT]})
+    model = Scripted(bad, bad, bad, _j(REVIEW_OK))
+    result = _run(source, tmp_path, model)
+    assert result.status == "done", result.reason
+    assert [p["text"] for p in result.sections["what"]] == ["Skill dùng để tóm tắt văn bản."]
+    dropped = [c for c in result.checks if c["name"] == "points_dropped"]
+    assert dropped and dropped[0]["count"] == 1
+    assert "points[1].citations[0]: unexpected keys: ['section']" in dropped[0]["detail"]
+    assert result.agents["writer"]["stop_reason"] == "completed"
+
+
+def test_draft_with_no_valid_point_after_the_retries_fails_with_the_plain_reason(source, tmp_path):
+    bad = _j({"action": "report", "summary": "x", "points": [BAD_SECOND_POINT]})
+    result = _run(source, tmp_path, Scripted(bad, bad, bad))
+    assert result.status == "failed"
+    assert result.reason == WRITER_FAILED
+    assert "points[0].citations[0]" in result.agents["writer"]["detail"]
+
+
+def test_reviewer_failure_has_its_own_plain_reason(source, tmp_path):
+    result = _run(source, tmp_path, Scripted(_j(DRAFT), "not json", "not json", "not json"))
+    assert result.status == "failed"
+    assert result.reason == REVIEWER_FAILED
+
+
+def test_long_file_is_read_in_chunks_and_a_quote_past_the_first_chunk_is_accepted(source, tmp_path):
+    lines = [f"row {n:03d} " + "x" * 100 for n in range(1, 301)]  # about 31 KB: more than two chunks
+    (source / "big.md").write_text("\n".join(lines), encoding="utf-8")
+    first = ReadOnlyTools(source, read_chars=GUIDE_READ_CHARS).read_file("big.md")
+    assert "[clipped" in first
+    continued = int(re.search(r"start_line (\d+)\]", first).group(1))
+    assert continued < 300
+    far = {"action": "report", "summary": "Tóm tắt.", "points": [{
+        "section": "features", "text": "Dòng 300 là phần cuối của file.",
+        "citations": [{"file": "big.md", "line": 300, "quote": lines[299][:40]}],
+    }]}
+    model = Scripted(
+        _j({"action": "read_file", "path": "big.md"}),
+        _j({"action": "read_file", "path": "big.md", "start_line": continued}),
+        _j(far), _j({"action": "report", "summary": "Ý được hỗ trợ.", "verdicts": [{"index": 1, "supported": True}]}),
+    )
+    result = _run(source, tmp_path, model)
+    assert result.status == "done", result.reason
+    assert result.sections["features"][0]["citations"][0]["line"] == 300
+
+
+def test_repeated_chunk_gets_the_reminder_not_the_text(source, tmp_path):
+    read = _j({"action": "read_file", "path": "SKILL.md"})
+    model = Scripted(read, read, _j(DRAFT), _j(REVIEW_OK))
+    result = _run(source, tmp_path, model)
+    assert result.status == "done", result.reason
+    assert REPEAT_READ_NOTE in model.prompts[2][0]
+
+
+def test_start_line_must_be_a_positive_whole_number():
+    assert parse_action('{"action":"read_file","path":"a.md","start_line":5}').args["start_line"] == 5
+    assert parse_action('{"action":"read_file","path":"a.md"}').args["start_line"] == 1
+    for bad in ('{"action":"read_file","path":"a.md","start_line":0}', '{"action":"read_file","path":"a.md","start_line":"3"}',
+                '{"action":"read_file","path":"a.md","start_line":true}'):
+        with pytest.raises(FormatError):
+            parse_action(bad)
+
+
+def test_english_judgement_words_match_only_whole_words():
+    assert is_judgement("This skill is safe to run.")
+    assert is_judgement("The code is harmless.")
+    assert not is_judgement("The format uses safetensors files.")
+    assert not is_judgement("The script has unsafe defaults.")
+    assert not is_judgement("Untrusted input is read from a file.")

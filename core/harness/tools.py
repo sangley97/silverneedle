@@ -25,7 +25,8 @@ TOOL_SPECS: dict[str, ToolSpec] = {
     ),
     "read_file": ToolSpec(
         "read_file",
-        "Read the exact file a warning points to, or a file the warning refers to. Output is capped.",
+        "Read the exact file a warning points to, or a file the warning refers to. Output is one chunk; "
+        "a longer file continues from the line named in the chunk note, with start_line.",
     ),
     "grep": ToolSpec(
         "grep",
@@ -34,7 +35,11 @@ TOOL_SPECS: dict[str, ToolSpec] = {
     ),
 }
 
-MAX_FILE_BYTES = 20_000
+MAX_GREP_FILE_BYTES = 20_000  # grep reads at most this much of each file
+MAX_READ_BYTES = 512_000  # read_file and the citation gate read up to this much of a file
+DEFAULT_READ_CHARS = 3_500  # numbered text per read_file call; fits the investigator's 4000-char observation
+MIN_READ_CHARS = 500
+MAX_READ_CHARS = 100_000
 MAX_LIST_ENTRIES = 200
 MAX_GREP_HITS = 50
 MAX_GREP_FILES = 500
@@ -56,11 +61,14 @@ def _is_link(path: Path) -> bool:
 @dataclass(frozen=True)
 class ReadOnlyTools:
     root: Path
+    read_chars: int = DEFAULT_READ_CHARS  # size of one read_file chunk; the loop's observation limit must be larger
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "root", Path(self.root).resolve())
         if not self.root.is_dir():
             raise ValueError("target must be an existing directory")
+        if not (MIN_READ_CHARS <= self.read_chars <= MAX_READ_CHARS):
+            raise ValueError(f"read_chars must be {MIN_READ_CHARS} to {MAX_READ_CHARS}")
 
     def resolve(self, rel: str) -> Path:
         """Return the real path for a relative path inside root, or raise ToolError."""
@@ -104,24 +112,49 @@ class ReadOnlyTools:
                     return "\n".join(entries) + f"\n[list truncated at {MAX_LIST_ENTRIES} files]"
         return "\n".join(entries) if entries else "[no files]"
 
-    def read_file(self, path: str) -> str:
-        """Return the file with a line number before each line, e.g. '  14| text'."""
+    def read_file(self, path: str, start_line: int = 1) -> str:
+        """Return one chunk of the file, each line with its number before it, e.g. '  14| text'.
+
+        The chunk holds at most read_chars characters. When the file goes on, the last line says
+        where to continue, so the caller can ask for the next chunk with start_line.
+        """
+        if not isinstance(start_line, int) or isinstance(start_line, bool) or start_line < 1:
+            raise ToolError("start_line must be a positive integer")
         real = self.resolve(path)
         lines, truncated = self.file_lines(real)
-        numbered = "\n".join(f"{n:>4}| {line}" for n, line in enumerate(lines, start=1))
-        note = f"\n[truncated after {MAX_FILE_BYTES} bytes]" if truncated else ""
-        return (numbered or "[empty file]") + note
+        if not lines:
+            return "[empty file]"
+        if start_line > len(lines):
+            raise ToolError(f"start_line {start_line} is past the end; the file has {len(lines)} lines")
+        out: list[str] = []
+        used = 0
+        number = start_line
+        while number <= len(lines):
+            row = f"{number:>4}| {lines[number - 1]}"
+            if len(row) > self.read_chars:
+                row = row[: self.read_chars]  # one line longer than a chunk: cut it, then go on after it
+            if out and used + len(row) + 1 > self.read_chars:
+                break
+            out.append(row)
+            used += len(row) + 1
+            number += 1
+        text = "\n".join(out)
+        if number <= len(lines):
+            text += f"\n[clipped: the file continues at line {number}; call read_file again with start_line {number}]"
+        elif truncated:
+            text += f"\n[the file is longer than {MAX_READ_BYTES} bytes; the rest was not read]"
+        return text
 
     def file_lines(self, real: Path) -> tuple[list[str], bool]:
-        """Lines of a file inside root, capped at MAX_FILE_BYTES. Shared by the read tool and the gate."""
+        """Lines of a file inside root, read up to MAX_READ_BYTES. Shared by the read tool and the gate."""
         if not real.is_file():
             raise ToolError("not a file")
         with real.open("rb") as fh:
-            data = fh.read(MAX_FILE_BYTES + 1)
+            data = fh.read(MAX_READ_BYTES + 1)
         if b"\x00" in data[:8000]:
             raise ToolError("binary file; not read")
-        truncated = len(data) > MAX_FILE_BYTES
-        text = data[:MAX_FILE_BYTES].decode("utf-8", errors="replace")
+        truncated = len(data) > MAX_READ_BYTES
+        text = data[:MAX_READ_BYTES].decode("utf-8", errors="replace")
         return text.splitlines(), truncated
 
     def grep(self, text: str, path: str = ".") -> str:
@@ -135,7 +168,7 @@ class ReadOnlyTools:
         for file_path in files[:MAX_GREP_FILES]:
             try:
                 with file_path.open("rb") as fh:
-                    raw = fh.read(MAX_FILE_BYTES)
+                    raw = fh.read(MAX_GREP_FILE_BYTES)
             except OSError:
                 continue
             if b"\x00" in raw[:8000]:

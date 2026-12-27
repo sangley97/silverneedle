@@ -175,4 +175,29 @@ describe("skills list and scan start", () => {
     ]);
     expect(state.findings[0].note).toBe("Agent đánh giá: đọc khoá SSH trong cùng hàm");
   });
+
+  it("agent của bước viết hướng dẫn dừng không đổi thanh trạng thái của agent điều tra", () => {
+    const state = apply([
+      ev(1, "agent.finished", { agent: "guide-writer", stop_reason: "tool_errors", turns: 3 }, "agent:guide-writer"),
+    ]);
+    expect(state.agentStop).toBeNull();
+    expect(state.log.at(-1)?.text).toContain("guide-writer");
+  });
+
+  it("agent điều tra dừng vẫn đặt trạng thái dừng", () => {
+    const state = apply([
+      ev(1, "agent.finished", { agent: "investigator", stop_reason: "max_turns", turns: 12 }, "agent:investigator"),
+    ]);
+    expect(state.agentStop).toBe("max_turns");
+  });
+
+  it("lý do làm đổi nhãn cũng có câu giải thích do agent ghi", () => {
+    const state = apply([
+      ev(1, "finding.added", { scanner: "skillspector", rule_id: "PE3", severity: "HIGH", kind: "credential_access",
+        tier: "block", file: "a.sh", line: 2, note: "PE3 (HIGH): ... Đây là một lý do ra nhãn này." }, "scanner:skillspector"),
+      ev(2, "finding.raised", { scanner: "skillspector", rule_id: "PE3", file: "a.sh", line: 2, from_severity: "HIGH",
+        to_severity: "HIGH", from_tier: "block", to_tier: "block", reason: "đọc khoá SSH" }, "agent:investigator"),
+    ]);
+    expect(state.findings[0].note).toBe("Agent đánh giá: đọc khoá SSH");
+  });
 });

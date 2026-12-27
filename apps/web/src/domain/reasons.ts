@@ -7,3 +7,51 @@ export function insufficientReasons(errors: string[], notScanned: string[]): str
   const reasons = notScanned.filter((line) => !(NOT_SCANNED_ALWAYS as readonly string[]).includes(line));
   return reasons.length > 0 ? reasons : ["Phạm vi quét chưa đầy đủ, máy quét không nêu chi tiết."];
 }
+
+// Số dòng tối đa hiện ra; phần còn lại gom thành một dòng "và N lý do khác".
+export const MAX_REASON_LINES = 5;
+
+// Dòng không phải lý do làm đổi nhãn: chúng đã có ở phần khác của trang.
+const NOT_A_REASON = ["các phân tích bằng LLM", "chỉ quét thư mục"];
+
+// Câu tiếng Việt cho các thông điệp máy quét hay gặp. Thông điệp khác giữ nguyên.
+const KNOWN_MESSAGES: Array<[RegExp, string]> = [
+  [/without declared permissions/i, "Skill không khai báo quyền nên khó biết ý định của nó"],
+  [/path-like reference does not match/i, "Một đường dẫn trong SKILL.md không khớp file nào trong skill, nên không kiểm tra được"],
+  [/referenced artifact was not completely inspected/i, "Một file được tham chiếu chưa được kiểm tra đầy đủ"],
+  [/could not be fully resolved/i, "Máy quét không phân giải hết một biểu thức trong file, nên chưa rõ ý nghĩa"],
+  [/not read as text/i, "File nhị phân (như font) nên không đọc nội dung"],
+  [/status degraded/i, "Một phân tích của máy quét chạy chưa đầy đủ"],
+  [/could not be fully evaluated/i, "Một đoạn văn bản bị làm rối chưa được đánh giá đầy đủ"],
+  [/not fully inspected/i, "Một phần file chưa được đọc đầy đủ"],
+  [/size_limit|too large|file size/i, "File quá lớn để máy quét đọc hết"],
+  [/read_error|could not read|cannot read/i, "Không đọc được một file"],
+  [/traversal_depth_limit|depth/i, "Thư mục lồng nhau quá sâu để máy quét đi hết"],
+  [/artifact_count_limit|total_bytes_limit|runtime_limit|output_limit/i, "Máy quét chạm giới hạn về số file, dung lượng hoặc thời gian"],
+];
+
+// "máy quét: đường dẫn: thông điệp" -> thông điệp. Dòng không có đường dẫn giữ nguyên.
+function messageOf(line: string): string {
+  const match = /^[^:]+: .+?: (.+)$/.exec(line);
+  return match ? match[1] : line;
+}
+
+function sentenceFor(message: string): string {
+  for (const [pattern, text] of KNOWN_MESSAGES) {
+    if (pattern.test(message)) return text;
+  }
+  return message;
+}
+
+// Gom các dòng giống nhau thành một dòng kèm số lần, tối đa MAX_REASON_LINES dòng.
+export function summarizeReasons(lines: string[]): string[] {
+  const counts = new Map<string, number>();
+  for (const line of lines) {
+    if (NOT_A_REASON.some((skip) => line.includes(skip))) continue;
+    const text = sentenceFor(messageOf(line));
+    counts.set(text, (counts.get(text) ?? 0) + 1);
+  }
+  const items = [...counts].map(([text, count]) => (count > 1 ? `${text} (${count} lần)` : text));
+  if (items.length <= MAX_REASON_LINES) return items;
+  return [...items.slice(0, MAX_REASON_LINES), `và ${items.length - MAX_REASON_LINES} lý do khác`];
+}

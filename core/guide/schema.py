@@ -91,6 +91,43 @@ def parse_draft_reply(raw: str) -> tuple[str, Action | Draft]:
     return "report", Draft(summary=summary, points=points, unknown=unknown)
 
 
+def parse_draft_lenient(raw: str) -> tuple[Draft, list[str]]:
+    """Keep every point that passes the schema, and report the rest as (location and reason) strings.
+
+    Used only after the format retries are used up, when the reply is still one complete JSON object.
+    The top level must be valid: a bad summary or a bad action still raises FormatError.
+    """
+    obj = _object(raw)
+    if obj.get("action") != ACTION_REPORT:
+        raise FormatError("unknown or missing action")
+    _only(obj, {"action", "summary", "points", "unknown"})
+    summary = _text(obj, "summary", max_chars=MAX_SUMMARY_CHARS, min_chars=0)
+    value = obj.get("points")
+    if not isinstance(value, list):
+        raise FormatError("points must be a list")
+    dropped: list[str] = []
+    points: list[Point] = []
+    for number, item in enumerate(value, start=1):
+        if number > MAX_POINTS:
+            dropped.append(f"points[{number - 1}]: more than {MAX_POINTS} points")
+            continue
+        try:
+            points.append(_point(item, f"points[{number - 1}]"))
+        except FormatError as exc:
+            dropped.append(str(exc))
+    unknown: list[str] = []
+    raw_unknown = obj.get("unknown", [])
+    if not isinstance(raw_unknown, list):
+        dropped.append("unknown: must be a list")
+        raw_unknown = []
+    for number, item in enumerate(raw_unknown[:MAX_UNKNOWN], start=1):
+        if isinstance(item, str) and 1 <= len(item) <= MAX_TEXT_CHARS:
+            unknown.append(item)
+        else:
+            dropped.append(f"unknown[{number - 1}]: must be a string of 1 to {MAX_TEXT_CHARS} characters")
+    return Draft(summary=summary, points=tuple(points), unknown=tuple(unknown)), dropped
+
+
 def parse_review_reply(raw: str) -> tuple[str, Action | Review]:
     obj = _object(raw)
     if obj.get("action") in TOOL_ACTIONS:
@@ -118,36 +155,38 @@ def _points(value: Any) -> tuple[Point, ...]:
         raise FormatError("points must be a list")
     if len(value) > MAX_POINTS:
         raise FormatError(f"at most {MAX_POINTS} points")
-    out: list[Point] = []
-    for item in value:
-        if not isinstance(item, dict):
-            raise FormatError("each point must be an object")
-        _only(item, {"section", "text", "citations"})
-        section = item.get("section")
-        if section not in SECTIONS:
-            raise FormatError(f"section must be one of {', '.join(SECTIONS)}")
-        citations = item.get("citations")
-        if not isinstance(citations, list) or not (1 <= len(citations) <= MAX_CITATIONS):
-            raise FormatError(f"each point needs 1 to {MAX_CITATIONS} citations; unsupported text goes under unknown")
-        out.append(Point(
-            section=section,
-            text=_text(item, "text", max_chars=MAX_TEXT_CHARS),
-            citations=tuple(_citation(c) for c in citations),
-        ))
-    return tuple(out)
+    return tuple(_point(item, f"points[{number}]") for number, item in enumerate(value))
 
 
-def _citation(item: Any) -> Citation:
+def _point(item: Any, where: str) -> Point:
+    """One point. Errors name the place in the reply, e.g. 'points[3].citations[1]: unexpected keys: [...]'."""
     if not isinstance(item, dict):
-        raise FormatError("each citation must be an object")
-    _only(item, {"file", "line", "quote"})
+        raise FormatError(f"{where}: each point must be an object")
+    _only(item, {"section", "text", "citations"}, where)
+    section = item.get("section")
+    if section not in SECTIONS:
+        raise FormatError(f"{where}.section: must be one of {', '.join(SECTIONS)}")
+    citations = item.get("citations")
+    if not isinstance(citations, list) or not (1 <= len(citations) <= MAX_CITATIONS):
+        raise FormatError(f"{where}.citations: needs 1 to {MAX_CITATIONS} citations; unsupported text goes under unknown")
+    return Point(
+        section=section,
+        text=_text(item, "text", max_chars=MAX_TEXT_CHARS, where=where),
+        citations=tuple(_citation(c, f"{where}.citations[{number}]") for number, c in enumerate(citations)),
+    )
+
+
+def _citation(item: Any, where: str) -> Citation:
+    if not isinstance(item, dict):
+        raise FormatError(f"{where}: each citation must be an object")
+    _only(item, {"file", "line", "quote"}, where)
     line = item.get("line")
     if not isinstance(line, int) or isinstance(line, bool) or line < 1:
-        raise FormatError("line must be a positive integer")
+        raise FormatError(f"{where}.line: must be a positive integer")
     return Citation(
-        file=_text(item, "file", max_chars=MAX_PATH_CHARS),
+        file=_text(item, "file", max_chars=MAX_PATH_CHARS, where=where),
         line=line,
-        quote=_text(item, "quote", max_chars=MAX_QUOTE_CHARS),
+        quote=_text(item, "quote", max_chars=MAX_QUOTE_CHARS, where=where),
     )
 
 
@@ -185,18 +224,20 @@ def _strings(value: Any, key: str, max_items: int, max_chars: int) -> tuple[str,
     return tuple(out)
 
 
-def _only(obj: dict[str, Any], allowed: set[str]) -> None:
+def _only(obj: dict[str, Any], allowed: set[str], where: str = "") -> None:
     extra = set(obj) - allowed
     if extra:
-        raise FormatError(f"unexpected keys: {sorted(extra)}")
+        prefix = f"{where}: " if where else ""
+        raise FormatError(f"{prefix}unexpected keys: {sorted(extra)}")
 
 
-def _text(obj: dict[str, Any], key: str, *, max_chars: int, min_chars: int = 1) -> str:
+def _text(obj: dict[str, Any], key: str, *, max_chars: int, min_chars: int = 1, where: str = "") -> str:
+    prefix = f"{where}." if where else ""
     if key not in obj:
-        raise FormatError(f"missing field: {key}")
+        raise FormatError(f"{prefix}{key}: missing field")
     value = obj[key]
     if not isinstance(value, str):
-        raise FormatError(f"{key} must be a string")
+        raise FormatError(f"{prefix}{key}: must be a string")
     if not (min_chars <= len(value) <= max_chars):
-        raise FormatError(f"{key} must be {min_chars} to {max_chars} characters")
+        raise FormatError(f"{prefix}{key}: must be {min_chars} to {max_chars} characters")
     return value

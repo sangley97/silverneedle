@@ -1,6 +1,6 @@
 import { groupCounts, type FindingInfo, type ScannerInfo } from "@/state/run-reducer";
 import { formatLocation } from "@/lib/location";
-import { insufficientReasons } from "@/domain/reasons";
+import { insufficientReasons, summarizeReasons } from "@/domain/reasons";
 import type { LabelKey } from "@/domain/labels";
 
 function FindingList({ items }: { items: FindingInfo[] }) {
@@ -9,9 +9,9 @@ function FindingList({ items }: { items: FindingInfo[] }) {
       {items.map((f) => {
         const where = formatLocation(f.file, f.line);
         return (
-          <li key={f.seq} className="mono">
-            {f.ruleId} · {f.severity}
-            {where ? ` · ${where}` : ""}
+          <li key={f.seq}>
+            <p>{f.note ?? `${f.ruleId} · ${f.severity}`}</p>
+            {where && <p className="mono text-xs text-[var(--muted)]">{where}</p>}
           </li>
         );
       })}
@@ -63,7 +63,7 @@ export function Coverage({
           <>
             <p>Chưa đủ để kết luận vì:</p>
             <ul className="mt-1 list-disc pl-5">
-              {insufficientReasons(errors, notScanned).map((r) => (
+              {summarizeReasons(insufficientReasons(errors, notScanned)).map((r) => (
                 <li key={r}>{r}</li>
               ))}
             </ul>

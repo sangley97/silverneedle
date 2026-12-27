@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from core.harness.actions import FormatError, parse_action
-from core.harness.tools import MAX_FILE_BYTES, TOOL_SPECS, ReadOnlyTools, ToolError
+from core.harness.tools import DEFAULT_READ_CHARS, MAX_READ_BYTES, TOOL_SPECS, ReadOnlyTools, ToolError
 
 
 @pytest.fixture
@@ -113,11 +113,47 @@ def test_read_file_numbers_every_line(root):
     assert text.splitlines()[1] == "   2| search me please"
 
 
-def test_read_file_is_capped(root):
-    (root / "big.txt").write_text("a" * (MAX_FILE_BYTES + 500), encoding="utf-8")
+def test_read_file_returns_one_chunk_and_says_where_to_continue(root):
+    lines = [f"line {n:04d} " + "x" * 80 for n in range(1, 301)]  # about 27 KB, more than one chunk
+    (root / "long.md").write_text("\n".join(lines), encoding="utf-8")
+    tools = _tools(root)
+    first = tools.read_file("long.md")
+    assert len(first) <= DEFAULT_READ_CHARS + 120
+    assert "   1| line 0001" in first
+    continued = first.rsplit("start_line ", 1)[1].split("]")[0]
+    assert "[clipped: the file continues at line" in first
+    assert continued.isdigit() and int(continued) > 1
+    second = tools.read_file("long.md", int(continued))
+    assert f"{int(continued):>4}| line {int(continued):04d}" in second.splitlines()[0]
+
+
+def test_read_file_start_line_reads_from_that_line(root):
+    (root / "numbered.md").write_text("\n".join(f"row {n}" for n in range(1, 11)), encoding="utf-8")
+    text = _tools(root).read_file("numbered.md", 7)
+    assert text.splitlines()[0] == "   7| row 7"
+    assert text.splitlines()[-1] == "  10| row 10"
+
+
+def test_read_file_start_line_past_the_end_is_refused(root):
+    with pytest.raises(ToolError, match="past the end"):
+        _tools(root).read_file("SKILL.md", 99)
+
+
+def test_read_file_start_line_must_be_positive(root):
+    with pytest.raises(ToolError, match="positive"):
+        _tools(root).read_file("SKILL.md", 0)
+
+
+def test_read_file_limit_is_the_read_cap_not_the_chunk(root):
+    (root / "big.txt").write_text("a" * (MAX_READ_BYTES + 500), encoding="utf-8")
     text = _tools(root).read_file("big.txt")
-    assert "[truncated" in text
-    assert len(text) < MAX_FILE_BYTES + 100
+    assert "longer than" in text
+    assert len(text) <= DEFAULT_READ_CHARS + 200
+
+
+def test_read_chars_has_a_range(root):
+    with pytest.raises(ValueError, match="read_chars"):
+        ReadOnlyTools(root, read_chars=10)
 
 
 def test_read_file_refuses_binary(root):

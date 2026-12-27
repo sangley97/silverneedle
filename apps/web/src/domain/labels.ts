@@ -47,7 +47,7 @@ export const STEP_TEXT: Record<string, string> = {
   verdict: "Kết luận",
 };
 
-// "guide" (hướng dẫn) chưa có trong workflow; không hiện như một bước.
+// "guide" (hướng dẫn) là bước cuối, sau nhãn.
 export const STEP_ORDER = ["fetch", "scan", "investigate", "verdict", "guide"] as const;
 
 // Mẫu gốc: NOT_SCANNED_ALWAYS trong core/workflow/check.py. Các dòng này luôn có trong "Chưa quét" của mọi repo,

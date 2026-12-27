@@ -314,5 +314,25 @@ def test_note_text_is_written_only_for_notes():
 
     low = _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", rule="PE3", confidence=0.45)
     sure = _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", rule="PE3", confidence=0.9)
-    assert _note_text(low, [low]) is not None
-    assert _note_text(sure, [sure]) is None  # a block or review finding is not a note
+    assert _note_text(low, [low]).endswith("Không đổi nhãn vì độ tin cậy 0,45 thấp hơn ngưỡng 0,7.")
+    # A finding that changes the label gets its sentence too, saying it is one of the reasons.
+    assert _note_text(sure, [sure]).endswith("Đây là một lý do ra nhãn này.")
+
+
+_ALL_RULES = ("LP3", "AS3", "RP1", "EA2", "PE3", "E1", "E2", "SC2", "SC3", "TM2", "AST1", "AST5", "AST8",
+              "TT5", "YR1", "RA2")
+
+
+def test_every_rule_sentence_fits_the_note_limit_with_the_longest_reason():
+    from core.events.models import SUMMARY_MAX
+    from core.verdict.verdict import RULE_TEXT, explain_note, explain_reason
+
+    assert set(_ALL_RULES) <= set(RULE_TEXT)
+    for rule in _ALL_RULES:
+        for severity in ("LOW", "MEDIUM", "HIGH", "CRITICAL"):
+            # The longest reason in each branch: a low confidence on a HIGH finding, or a plain severity.
+            for confidence in (0.01, None):
+                note = explain_note(_finding(kind=KIND_CREDENTIAL_ACCESS, severity=severity, rule=rule, confidence=confidence))
+                assert len(note) <= SUMMARY_MAX, (rule, severity, len(note))
+            reason = explain_reason(_finding(kind=KIND_CREDENTIAL_ACCESS, severity=severity, rule=rule))
+            assert len(reason) <= SUMMARY_MAX, (rule, severity, len(reason))

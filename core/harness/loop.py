@@ -429,7 +429,7 @@ def _execute(tools: ReadOnlyTools, action: Action) -> str:
     if action.name == ACTION_LIST:
         return tools.list_files(action.args["path"])
     if action.name == ACTION_READ:
-        return tools.read_file(action.args["path"])
+        return tools.read_file(action.args["path"], action.args["start_line"])
     if action.name == ACTION_GREP:
         return tools.grep(action.args["text"], action.args["path"])
     raise ToolError(f"unknown tool: {action.name}")

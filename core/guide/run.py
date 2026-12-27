@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import shutil
 import time
 import unicodedata
@@ -35,15 +36,21 @@ from core.guide.schema import (
     Draft,
     Point,
     Review,
+    parse_draft_lenient,
     parse_draft_reply,
     parse_review_reply,
 )
+from core.harness.actions import FormatError
 from core.harness.agent import AGENT_DIR, load_agent_prompt
 from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli
 from core.harness.loop import Limits, ModelCaller, StopReason
 from core.harness.tools import ReadOnlyTools, ToolError
 
 WRITER_FILE = "guide-writer.md"
+# One read_file chunk for the guide's agents. The loop's observation limit (guide/loop.py) is larger.
+GUIDE_READ_CHARS = 15_000
+WRITER_FAILED = "Chưa viết được hướng dẫn cho lượt này. Nhãn không bị ảnh hưởng."
+REVIEWER_FAILED = "Chưa soát lại được hướng dẫn cho lượt này. Nhãn không bị ảnh hưởng."
 REVIEWER_FILE = "reviewer.md"
 # Two corrections after a rejected reply, not one: the first correction often only fixes one key.
 WRITER_LIMITS = Limits(max_turns=12, max_seconds=300.0, max_tokens=300_000, max_format_retries=2)
@@ -55,10 +62,12 @@ JUDGEMENT_WORDS = (
     "an toan", "khong co rui ro", "khong nguy hiem", "dang tin", "tin cay", "khong doc hai",
     "vo hai", "yen tam", "da duoc kiem dinh", "safe", "harmless", "trusted",
 )
+# A single English word must match as a whole word: "safe" is a judgement, "safetensors" and "unsafe" are not.
 
 SCHEMA_VERSION = 1
 # Bump when the way a result is produced changes (the rules that decide what a reader sees).
-RULES_VERSION = 2
+# 3: replies that stay invalid keep their valid points; read_file reads in chunks with start_line.
+RULES_VERSION = 3
 MIN_QUOTE_CHARS = 8
 
 
@@ -68,12 +77,28 @@ def _plain(text: str) -> str:
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
 
 
-_PLAIN_WORDS = tuple(_plain(word) for word in JUDGEMENT_WORDS)
+def _judgement_pattern(word: str) -> re.Pattern[str]:
+    plain = _plain(word)
+    if plain.isascii() and plain.replace(" ", "").isalpha() and " " not in plain:
+        return re.compile(rf"\b{re.escape(plain)}\b")
+    return re.compile(re.escape(plain))
+
+
+_JUDGEMENT_PATTERNS = tuple(_judgement_pattern(word) for word in JUDGEMENT_WORDS)
 
 
 def is_judgement(text: str) -> bool:
     plain = _plain(text)
-    return any(word in plain for word in _PLAIN_WORDS)
+    return any(pattern.search(plain) for pattern in _JUDGEMENT_PATTERNS)
+
+
+def point_problem(tools: ReadOnlyTools, point: Point) -> str | None:
+    """The first citation of a point that does not match its file, or None when every citation matches."""
+    for cite in point.citations:
+        problem = _citation_problem(tools, cite.file, cite.line, cite.quote)
+        if problem:
+            return problem
+    return None
 
 
 def draft_gate(tools: ReadOnlyTools) -> Callable[[Any], str | None]:
@@ -81,13 +106,37 @@ def draft_gate(tools: ReadOnlyTools) -> Callable[[Any], str | None]:
 
     def gate(draft: Draft) -> str | None:
         for point in draft.points:
-            for cite in point.citations:
-                problem = _citation_problem(tools, cite.file, cite.line, cite.quote)
-                if problem:
-                    return problem
+            problem = point_problem(tools, point)
+            if problem:
+                return problem
         return None
 
     return gate
+
+
+def draft_salvage(tools: ReadOnlyTools) -> Callable[[str], tuple[Draft, list[str]] | None]:
+    """After the retries: keep the points that pass the schema and the citation check, and report the rest.
+
+    Returns None when no point is left, so the guide fails with its reason instead.
+    """
+
+    def salvage(raw: str) -> tuple[Draft, list[str]] | None:
+        try:
+            draft, dropped = parse_draft_lenient(raw)
+        except FormatError:
+            return None
+        kept: list[Point] = []
+        for point in draft.points:
+            problem = point_problem(tools, point)
+            if problem is None:
+                kept.append(point)
+            else:
+                dropped.append(f"{point.section} point: {problem}")
+        if not kept:
+            return None
+        return Draft(summary=draft.summary, points=tuple(kept), unknown=draft.unknown), dropped
+
+    return salvage
 
 
 def _citation_problem(tools: ReadOnlyTools, file: str, line: int, quote: str) -> str | None:
@@ -186,7 +235,7 @@ def write_guide(
     writer = load_agent_prompt(AGENT_DIR / WRITER_FILE)
     reviewer = load_agent_prompt(AGENT_DIR / REVIEWER_FILE)
     run_dir.mkdir(parents=True, exist_ok=True)
-    checked = ReadOnlyTools(inp.source)
+    checked = ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS)
     provenance = {"model_requested": DEFAULT_MODEL, "rules_version": RULES_VERSION}
 
     _write_brief(run_dir / "brief-writer.json", Brief(
@@ -194,19 +243,21 @@ def write_guide(
         scope=inp.scope, tools=writer.tools, output="guide-draft-v1",
     ))
     draft_run = run_agent(
-        "guide-writer", writer, hooks.wrap_tools(ReadOnlyTools(inp.source), "agent:guide-writer"),
+        "guide-writer", writer, hooks.wrap_tools(ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS), "agent:guide-writer"),
         hooks.wrap_model(model, "agent:guide-writer"), writer_task(inp), parse_draft_reply,
-        draft_gate(checked), writer_limits, example=DRAFT_EXAMPLE,
+        draft_gate(checked), writer_limits, example=DRAFT_EXAMPLE, salvage=draft_salvage(checked),
         clock=clock, sleep=sleep, rng=rng, trace_path=run_dir / "trace.jsonl", provenance=provenance,
     )
     agents = {"writer": _agent_row(draft_run)}
     if not draft_run.completed:
-        return _result(inp, "failed", f"agent viết hướng dẫn dừng sớm ({draft_run.stop_reason.value}): {draft_run.detail}",
-                       agents=agents)
+        return _result(inp, "failed", WRITER_FAILED, agents=agents)
 
     draft: Draft = draft_run.report
     checks: list[dict[str, Any]] = [{"name": "citations_checked", "passed": True,
                                      "detail": "mọi trích dẫn khớp file, dòng và có đủ độ dài"}]
+    if draft_run.dropped:
+        checks.append({"name": "points_dropped", "passed": False, "count": len(draft_run.dropped),
+                       "detail": "; ".join(draft_run.dropped[:5])})
     points = [p for p in draft.points if not is_judgement(p.text)]
     unknown = [u for u in draft.unknown if not is_judgement(u)]
     removed_wording = len(draft.points) - len(points) + len(draft.unknown) - len(unknown)
@@ -228,8 +279,7 @@ def write_guide(
     )
     agents["reviewer"] = _agent_row(review_run)
     if not review_run.completed:
-        return _result(inp, "failed", f"soát lại dừng sớm ({review_run.stop_reason.value}): {review_run.detail}",
-                       unknown=unknown, checks=checks, agents=agents)
+        return _result(inp, "failed", REVIEWER_FAILED, unknown=unknown, checks=checks, agents=agents)
 
     review: Review = review_run.report
     supported = {v.index for v in review.verdicts if v.supported}
@@ -242,7 +292,10 @@ def write_guide(
 
 
 def _agent_row(outcome: AgentOutcome) -> dict[str, Any]:
-    return {"agent": outcome.name, "stop_reason": outcome.stop_reason.value, "turns": outcome.turns}
+    # The detail is the technical reason (for example an unexpected key). The reader sees only the reason
+    # sentence; this row is for the trace and the result file.
+    return {"agent": outcome.name, "stop_reason": outcome.stop_reason.value, "turns": outcome.turns,
+            "detail": outcome.detail}
 
 
 def _result(

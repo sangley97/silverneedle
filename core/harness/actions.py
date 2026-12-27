@@ -25,6 +25,7 @@ MAX_REPORT_FINDINGS = 20
 MAX_MESSAGE_CHARS = 300
 MAX_QUOTE_CHARS = 200
 MAX_SUMMARY_CHARS = 800
+MAX_START_LINE = 1_000_000
 
 
 class FormatError(ValueError):
@@ -65,8 +66,11 @@ def parse_action(raw: str) -> Action:
         _only_keys(obj, {"action", "path"})
         return Action(ACTION_LIST, {"path": _text(obj, "path", default=".", max_chars=MAX_PATH_CHARS)})
     if name == ACTION_READ:
-        _only_keys(obj, {"action", "path"})
-        return Action(ACTION_READ, {"path": _text(obj, "path", max_chars=MAX_PATH_CHARS)})
+        _only_keys(obj, {"action", "path", "start_line"})
+        return Action(ACTION_READ, {
+            "path": _text(obj, "path", max_chars=MAX_PATH_CHARS),
+            "start_line": _line_number(obj, "start_line", default=1),
+        })
     if name == ACTION_GREP:
         _only_keys(obj, {"action", "text", "path"})
         search = _text(obj, "text", min_chars=2, max_chars=MAX_SEARCH_CHARS)
@@ -83,6 +87,15 @@ def _only_keys(obj: dict[str, Any], allowed: set[str]) -> None:
     extra = set(obj) - allowed
     if extra:
         raise FormatError(f"unexpected keys: {sorted(extra)}")
+
+
+def _line_number(obj: dict[str, Any], key: str, *, default: int) -> int:
+    if key not in obj:
+        return default
+    value = obj[key]
+    if not isinstance(value, int) or isinstance(value, bool) or not (1 <= value <= MAX_START_LINE):
+        raise FormatError(f"{key} must be a whole number from 1 to {MAX_START_LINE}")
+    return value
 
 
 def _text(obj: dict[str, Any], key: str, *, default: str | None = None, min_chars: int = 1, max_chars: int) -> str:

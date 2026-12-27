@@ -254,6 +254,8 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
         if not path.is_file():
             if snap["status"] == "running":
                 return {"status": "pending", "reason": "Hướng dẫn đang được viết."}
+            if snap["status"] == "stopped":
+                return {"status": "missing", "reason": "Bạn đã dừng trước khi hướng dẫn viết xong."}
             return {"status": "missing", "reason": "Lượt này không có bước viết hướng dẫn."}
         try:
             return json.loads(path.read_text(encoding="utf-8"))
