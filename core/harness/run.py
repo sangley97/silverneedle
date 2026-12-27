@@ -15,7 +15,7 @@ import sys
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from core.harness.claude_cli import ClaudeCli
+from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli
 from core.harness.escalation import escalate
 from core.harness.loop import Limits, Mode, Warning, investigate
 from core.harness.tools import ReadOnlyTools
@@ -36,7 +36,7 @@ def pick_warning(findings: list[Finding]) -> Warning | None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--target", required=True, type=Path)
-    parser.add_argument("--model", default=None)
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="pinned model; default %(default)s")
     parser.add_argument("--max-turns", type=int, default=20)
     parser.add_argument("--max-seconds", type=float, default=600.0)
     parser.add_argument("--max-budget-usd", type=float, default=None)
@@ -54,7 +54,8 @@ def main(argv: list[str] | None = None) -> int:
     limits = Limits(max_turns=args.max_turns, max_seconds=args.max_seconds)
     tools = ReadOnlyTools(args.target)
     model = ClaudeCli(model=args.model, max_budget_usd=args.max_budget_usd)
-    inv = investigate(warning, tools, model, limits, mode=Mode.EXECUTE, trace_path=args.trace_out)
+    inv = investigate(warning, tools, model, limits, mode=Mode.EXECUTE, trace_path=args.trace_out,
+                      provenance=model.provenance())
 
     applied: list[str] = []
     dropped: list[str] = []
@@ -74,6 +75,9 @@ def main(argv: list[str] | None = None) -> int:
             "stop_reason": inv.stop_reason.value,
             "detail": inv.detail,
             "turns": inv.turns,
+            "retries": inv.retries,
+            "models_seen": inv.models_seen,
+            "provenance": model.provenance(),
             "input_tokens": inv.input_tokens,
             "output_tokens": inv.output_tokens,
             "cost_usd": inv.cost_usd,

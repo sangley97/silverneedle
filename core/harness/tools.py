@@ -105,7 +105,15 @@ class ReadOnlyTools:
         return "\n".join(entries) if entries else "[no files]"
 
     def read_file(self, path: str) -> str:
+        """Return the file with a line number before each line, e.g. '  14| text'."""
         real = self.resolve(path)
+        lines, truncated = self.file_lines(real)
+        numbered = "\n".join(f"{n:>4}| {line}" for n, line in enumerate(lines, start=1))
+        note = f"\n[truncated after {MAX_FILE_BYTES} bytes]" if truncated else ""
+        return (numbered or "[empty file]") + note
+
+    def file_lines(self, real: Path) -> tuple[list[str], bool]:
+        """Lines of a file inside root, capped at MAX_FILE_BYTES. Shared by the read tool and the gate."""
         if not real.is_file():
             raise ToolError("not a file")
         with real.open("rb") as fh:
@@ -114,8 +122,7 @@ class ReadOnlyTools:
             raise ToolError("binary file; not read")
         truncated = len(data) > MAX_FILE_BYTES
         text = data[:MAX_FILE_BYTES].decode("utf-8", errors="replace")
-        note = f"\n[truncated after {MAX_FILE_BYTES} bytes]" if truncated else ""
-        return text + note
+        return text.splitlines(), truncated
 
     def grep(self, text: str, path: str = ".") -> str:
         """Literal, case-insensitive substring search. Regular expressions are not offered."""

@@ -23,13 +23,13 @@ def _exists(name):
 # --- escalation: raise only -----------------------------------------------------------
 
 def test_agent_can_raise_severity_of_same_place():
-    out = escalate([_f("MEDIUM")], [AgentFinding("SKILL.md", 14, "HIGH", "worse")], _exists)
+    out = escalate([_f("MEDIUM")], [AgentFinding("SKILL.md", 14, "q", "HIGH", "worse")], _exists)
     assert out.findings[0].severity == "HIGH"
     assert any("raised" in line for line in out.applied)
 
 
 def test_agent_cannot_lower_severity():
-    out = escalate([_f("HIGH")], [AgentFinding("SKILL.md", 14, "LOW", "it is fine")], _exists)
+    out = escalate([_f("HIGH")], [AgentFinding("SKILL.md", 14, "q", "LOW", "it is fine")], _exists)
     assert out.findings[0].severity == "HIGH"
 
 
@@ -40,7 +40,7 @@ def test_agent_cannot_remove_findings():
 
 
 def test_new_agent_concern_is_added_as_other_kind_and_cannot_block():
-    out = escalate([], [AgentFinding("scripts/helper.sh", 3, "CRITICAL", "looks bad")], _exists)
+    out = escalate([], [AgentFinding("scripts/helper.sh", 3, "q", "CRITICAL", "looks bad")], _exists)
     added = out.findings[0]
     assert added.kind == KIND_OTHER
     assert added.scanner == "agent"
@@ -51,13 +51,13 @@ def test_new_agent_concern_is_added_as_other_kind_and_cannot_block():
 
 
 def test_agent_file_outside_target_is_dropped():
-    out = escalate([], [AgentFinding("../secret", 1, "HIGH", "x")], _exists)
+    out = escalate([], [AgentFinding("../secret", 1, "q", "HIGH", "x")], _exists)
     assert out.findings == []
     assert out.dropped
 
 
 def test_agent_file_that_does_not_exist_is_dropped():
-    out = escalate([], [AgentFinding("missing.sh", None, "HIGH", "x")], _exists)
+    out = escalate([], [AgentFinding("missing.sh", None, "q", "HIGH", "x")], _exists)
     assert out.findings == [] and out.dropped
 
 
@@ -65,7 +65,7 @@ def test_agent_raise_cannot_create_a_block_without_a_scanner_pair():
     # The scanner saw only a MEDIUM data-exfiltration line. The agent raises it to HIGH.
     # That gives REVIEW-or-block only through the normal HIGH rule, which needs file and line.
     base = [_f("MEDIUM", kind="data_exfiltration", rule="E1")]
-    out = escalate(base, [AgentFinding("SKILL.md", 14, "HIGH", "sends data")], _exists)
+    out = escalate(base, [AgentFinding("SKILL.md", 14, "q", "HIGH", "sends data")], _exists)
     assert out.findings[0].severity == "HIGH"
     result = ScanResult(scanner="skillspector", status=STATUS_OK, coverage=Coverage(scanned=["x"], complete=True),
                         findings=out.findings)

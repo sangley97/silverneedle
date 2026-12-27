@@ -23,6 +23,7 @@ MAX_PATH_CHARS = 300
 MAX_SEARCH_CHARS = 200
 MAX_REPORT_FINDINGS = 20
 MAX_MESSAGE_CHARS = 300
+MAX_QUOTE_CHARS = 200
 MAX_SUMMARY_CHARS = 800
 
 
@@ -33,7 +34,8 @@ class FormatError(ValueError):
 @dataclass(frozen=True)
 class AgentFinding:
     file: str
-    line: int | None
+    line: int
+    quote: str  # exact text copied from that line; the gate checks it against the file
     severity: str
     message: str
 
@@ -105,17 +107,19 @@ def _findings(value: Any) -> tuple[AgentFinding, ...]:
     for item in value:
         if not isinstance(item, dict):
             raise FormatError("each finding must be an object")
-        _only_keys(item, {"file", "line", "severity", "message"})
+        _only_keys(item, {"file", "line", "quote", "severity", "message"})
         line = item.get("line")
-        if line is not None and (not isinstance(line, int) or isinstance(line, bool) or line < 1):
-            raise FormatError("line must be a positive integer or null")
+        if not isinstance(line, int) or isinstance(line, bool) or line < 1:
+            raise FormatError("line must be a positive integer")
         severity = item.get("severity")
         if severity not in SEVERITIES:
             raise FormatError(f"severity must be one of {', '.join(SEVERITIES)}")
+        quote = _text(item, "quote", min_chars=1, max_chars=MAX_QUOTE_CHARS)
         out.append(
             AgentFinding(
                 file=_text(item, "file", max_chars=MAX_PATH_CHARS),
                 line=line,
+                quote=quote,
                 severity=severity,
                 message=_text(item, "message", max_chars=MAX_MESSAGE_CHARS),
             )

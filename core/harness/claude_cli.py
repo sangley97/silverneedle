@@ -14,8 +14,20 @@ import os
 import subprocess
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+
+
+# Pinned model. A run uses this unless a caller passes another model, and the trace records
+# the model the CLI reports it used.
+DEFAULT_MODEL = "claude-haiku-5-5"
+
+# Settings isolation. Without these, claude -p loads the user's settings: their hooks
+# (SessionStart and others), enabled plugins, and skills. Measured on this machine: the
+# hooks added about 11.8k input tokens per call, and with these flags the same call used
+# about 0.5k. --setting-sources "" loads no user, project, or local settings. --bare is not
+# used, because it would also stop OAuth login, and this harness does not use an API key.
+ISOLATION_ARGS = ["--setting-sources", "", "--disable-slash-commands", "--strict-mcp-config"]
 
 
 class ModelError(Exception):
@@ -34,22 +46,44 @@ class ModelReply:
     output_tokens: int
     cost_usd: float | None
     seconds: float
+    models_used: list[str] = field(default_factory=list)
 
 
 class ClaudeCli:
     def __init__(
         self,
         binary: str = "claude",
-        model: str | None = None,
+        model: str | None = DEFAULT_MODEL,
         workdir: Path | None = None,
         max_budget_usd: float | None = None,
     ) -> None:
         self.binary = binary
         self.model = model
+        self._cli_version: str | None = None
         self.max_budget_usd = max_budget_usd
         # A neutral directory outside any git repository, so no project settings leak in.
         self.workdir = Path(workdir) if workdir else Path(tempfile.gettempdir()) / "silverneedle-claude-cwd"
         self.workdir.mkdir(parents=True, exist_ok=True)
+
+    def cli_version(self) -> str | None:
+        """Version string printed by the claude binary, read once."""
+        if self._cli_version is None:
+            try:
+                proc = subprocess.run([self.binary, "--version"], capture_output=True, text=True,
+                                      encoding="utf-8", errors="replace", timeout=60, check=False)
+                self._cli_version = proc.stdout.strip() or "unknown"
+            except (OSError, subprocess.TimeoutExpired):
+                self._cli_version = "unknown"
+        return self._cli_version
+
+    def provenance(self) -> dict:
+        return {
+            "model_requested": self.model,
+            "cli_version": self.cli_version(),
+            "isolation_args": ISOLATION_ARGS,
+            "builtin_tools": "off (--tools \"\")",
+            "api_key_passed": False,
+        }
 
     def ask(self, prompt: str, system: str, timeout: float) -> ModelReply:
         args = [
@@ -60,7 +94,7 @@ class ClaudeCli:
             "--tools",
             "",
             "--no-session-persistence",
-            "--strict-mcp-config",
+            *ISOLATION_ARGS,
             "--system-prompt",
             system,
         ]
@@ -108,4 +142,5 @@ class ClaudeCli:
             output_tokens=output_tokens,
             cost_usd=float(cost) if isinstance(cost, (int, float)) else None,
             seconds=seconds,
+            models_used=sorted((data.get("modelUsage") or {}).keys()),
         )

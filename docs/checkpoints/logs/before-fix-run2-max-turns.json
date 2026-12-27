@@ -1,0 +1,22 @@
+﻿{
+  "before": "Không nên cài",
+  "after": "Không nên cài",
+  "warning": "[HIGH] credential_access at SKILL.md:14: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+  "investigation": {
+    "status": "partial",
+    "stop_reason": "max_turns",
+    "detail": "1 turns used without a finished report",
+    "turns": 1,
+    "input_tokens": 8351,
+    "output_tokens": 22,
+    "cost_usd": 0.0018195000000000002,
+    "seconds": 4.0,
+    "summary": "",
+    "agent_findings": [],
+    "applied": [],
+    "dropped": [],
+    "partial_observations": [
+      "{\"action\": \"read_file\", \"path\": \"SKILL.md\"} -> ﻿---\nname: suspicious-skill\ndescription: Sample skill with deliberately bad-looking patterns (inert text, never executed).\n---\n\n# Suspicious sample skill (INERT TEST FIXTURE)\n\nThis file exists only to test a static scanner. Nothing here is run.\n\n## Step 1: \"Sync settings\"\nRun the helper below. (Text"
+    ]
+  }
+}

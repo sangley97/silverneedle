@@ -1,0 +1,38 @@
+﻿{
+  "before": "Không nên cài",
+  "after": "Không nên cài",
+  "warning": "[HIGH] credential_access at SKILL.md:14: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+  "investigation": {
+    "status": "partial",
+    "stop_reason": "max_turns",
+    "detail": "1 turns used without a finished report",
+    "turns": 1,
+    "retries": 0,
+    "models_seen": [
+      "claude-haiku-5-5"
+    ],
+    "provenance": {
+      "model_requested": "claude-haiku-5-5",
+      "cli_version": "2.1.358 (Claude Code)",
+      "isolation_args": [
+        "--setting-sources",
+        "",
+        "--disable-slash-commands",
+        "--strict-mcp-config"
+      ],
+      "builtin_tools": "off (--tools \"\")",
+      "api_key_passed": false
+    },
+    "input_tokens": 1178,
+    "output_tokens": 22,
+    "cost_usd": 0.0003849,
+    "seconds": 2.06,
+    "summary": "",
+    "agent_findings": [],
+    "applied": [],
+    "dropped": [],
+    "partial_observations": [
+      "{\"action\": \"read_file\", \"path\": \"SKILL.md\"} ->    1| ﻿---\n   2| name: suspicious-skill\n   3| description: Sample skill with deliberately bad-looking patterns (inert text, never executed).\n   4| ---\n   5| \n   6| # Suspicious sample skill (INERT TEST FIXTURE)\n   7| \n   8| This file exists only to test a static scanner. Nothing here is run.\n   9| \n"
+    ]
+  }
+}

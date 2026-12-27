@@ -13,7 +13,7 @@ from core.harness.tools import ReadOnlyTools
 WARNING = Warning(file="SKILL.md", line=14, severity="HIGH", kind="credential_access", message="reads ssh key")
 REPORT = json.dumps({
     "action": "report",
-    "findings": [{"file": "SKILL.md", "line": 14, "severity": "HIGH", "message": "reads ssh key"}],
+    "findings": [{"file": "SKILL.md", "line": 2, "quote": "line two", "severity": "HIGH", "message": "reads ssh key"}],
     "summary": "The line reads a key file.",
 })
 LIST = json.dumps({"action": "list_files", "path": "."})
@@ -71,6 +71,7 @@ def test_end_turn_report_completes_with_findings(target):
     assert result.stop_reason is StopReason.COMPLETED
     assert result.status == "completed"
     assert result.agent_findings[0].severity == "HIGH"
+    assert result.agent_findings[0].line == 2
     assert model.calls == 1
 
 
@@ -92,7 +93,7 @@ def test_report_with_empty_summary_fails_gate_and_is_not_finished(target):
 def test_report_naming_missing_file_fails_gate(target):
     bad = json.dumps({
         "action": "report",
-        "findings": [{"file": "nope.sh", "line": 1, "severity": "HIGH", "message": "x"}],
+        "findings": [{"file": "nope.sh", "line": 1, "quote": "x", "severity": "HIGH", "message": "x"}],
         "summary": "s",
     })
     result, _ = run(target, [R(bad), R(bad)])
@@ -103,7 +104,7 @@ def test_report_naming_missing_file_fails_gate(target):
 def test_report_naming_file_outside_target_fails_gate(target):
     bad = json.dumps({
         "action": "report",
-        "findings": [{"file": "../secret", "line": 1, "severity": "HIGH", "message": "x"}],
+        "findings": [{"file": "../secret", "line": 1, "quote": "x", "severity": "HIGH", "message": "x"}],
         "summary": "s",
     })
     result, _ = run(target, [R(bad), R(bad)])

@@ -107,6 +107,12 @@ def test_list_files_requires_a_directory(root):
         _tools(root).list_files("SKILL.md")
 
 
+def test_read_file_numbers_every_line(root):
+    text = _tools(root).read_file("SKILL.md")
+    assert text.splitlines()[0] == "   1| hello"
+    assert text.splitlines()[1] == "   2| search me please"
+
+
 def test_read_file_is_capped(root):
     (root / "big.txt").write_text("a" * (MAX_FILE_BYTES + 500), encoding="utf-8")
     text = _tools(root).read_file("big.txt")
@@ -175,14 +181,33 @@ def test_bad_replies_are_format_errors(raw):
         parse_action(raw)
 
 
-def test_report_accepts_null_line_and_known_severity():
+def test_report_accepts_integer_line_quote_and_known_severity():
     action = parse_action(json.dumps({
         "action": "report",
-        "findings": [{"file": "a.sh", "line": None, "severity": "MEDIUM", "message": "m"}],
+        "findings": [{"file": "a.sh", "line": 3, "quote": "curl x", "severity": "MEDIUM", "message": "m"}],
         "summary": "s",
     }))
-    assert action.findings[0].line is None
+    assert action.findings[0].line == 3
+    assert action.findings[0].quote == "curl x"
     assert action.findings[0].severity == "MEDIUM"
+
+
+def test_report_without_quote_is_format_error():
+    with pytest.raises(FormatError):
+        parse_action(json.dumps({
+            "action": "report",
+            "findings": [{"file": "a.sh", "line": 3, "severity": "MEDIUM", "message": "m"}],
+            "summary": "s",
+        }))
+
+
+def test_report_with_null_line_is_format_error():
+    with pytest.raises(FormatError):
+        parse_action(json.dumps({
+            "action": "report",
+            "findings": [{"file": "a.sh", "line": None, "quote": "x", "severity": "MEDIUM", "message": "m"}],
+            "summary": "s",
+        }))
 
 
 def test_report_limits_number_of_findings():
