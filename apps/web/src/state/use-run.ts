@@ -1,18 +1,8 @@
 import { useEffect, useReducer, useState } from "react";
-import { getSnapshot, openEvents, resolveApproval, stopRun, type Connection } from "@/fake/server";
+import { getSnapshot, openEventStream, resolveApproval, stopRun } from "@/api/client";
 import { initialRunState, runReducer, type RunState } from "./run-reducer";
 
-export type Link = "connecting" | "open" | "reconnecting" | "ended" | "missing";
-
-// Chỉ để demo: cắt kết nối giả sau seq này ở lần mở trang đầu tiên.
-export const DEMO_DROP_AFTER_SEQ = 5;
-const RECONNECT_MS = 1200;
-
-// Chỉ để chụp ảnh: đặt window.__SN_DEMO__ = { reconnectMs } trước khi mở lượt để giữ trạng thái "mất kết nối" lâu hơn.
-function reconnectDelay(): number {
-  const demo = (globalThis as { __SN_DEMO__?: { reconnectMs?: number } }).__SN_DEMO__;
-  return demo?.reconnectMs ?? RECONNECT_MS;
-}
+export type Link = "connecting" | "open" | "reconnecting" | "ended" | "missing" | "unreachable";
 
 export function useRun(runId: string | undefined) {
   const [state, dispatch] = useReducer(runReducer, initialRunState);
@@ -21,76 +11,79 @@ export function useRun(runId: string | undefined) {
 
   useEffect(() => {
     if (!runId) return;
-    const snap = getSnapshot(runId);
-    if (!snap) {
-      setLink("missing");
-      return;
-    }
-    dispatch({ type: "reset", runId, sourceUrl: snap.source_url });
-    dispatch({
-      type: "snapshot",
-      commit: snap.commit,
-      latestCommit: snap.latest_commit,
-      status: snap.status,
-      kind: snap.kind,
-    });
-
     let closed = false;
-    let conn: Connection | null = null;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let lastSeq = 0;
-    let first = true;
+    let stream: EventSource | null = null;
+    setLink("connecting");
+    setActionError(null);
 
-    const connect = (lastEventId?: number) => {
-      const isFirst = first;
-      first = false;
-      setLink("open");
-      conn = openEvents(
+    getSnapshot(runId).then((result) => {
+      if (closed) return;
+      if (result.kind === "missing") {
+        setLink("missing");
+        return;
+      }
+      if (result.kind === "error") {
+        setActionError(result.message);
+        setLink("unreachable");
+        return;
+      }
+      const snap = result.snapshot;
+      // Ảnh chụp cho biết trạng thái và commit ban đầu. Các sự kiện sau đó dựng lại toàn bộ từ seq 1.
+      dispatch({ type: "reset", runId, sourceUrl: snap.source_url });
+      dispatch({ type: "snapshot", commit: snap.commit, latestCommit: null, status: snap.status, kind: snap.kind });
+
+      stream = openEventStream(
         runId,
-        // Quy ước: mở với after=0 để đọc lại từ đầu. Last-Event-ID chỉ dùng khi nối lại.
-        lastEventId === undefined
-          ? { after: 0, dropAfterSeq: isFirst ? DEMO_DROP_AFTER_SEQ : undefined }
-          : { after: 0, lastEventId },
-        {
-          onEvent: (event) => {
-            if (closed) return;
-            lastSeq = Math.max(lastSeq, event.seq);
-            dispatch({ type: "event", event });
-          },
-          onError: () => {
-            if (closed) return;
-            // Kết thúc khi lượt không còn chạy và đã nhận hết sự kiện của nó.
-            // Không dựa vào một cờ "đã thấy run.finished": run.resumed có thể mở lại lượt.
-            const now = getSnapshot(runId);
-            if (!now || (now.status !== "running" && lastSeq >= now.last_seq)) {
-              setLink("ended");
-              return;
-            }
-            setLink("reconnecting");
-            timer = setTimeout(() => connect(lastSeq), reconnectDelay());
-          },
+        (event) => {
+          if (closed) return;
+          dispatch({ type: "event", event });
+          if (event.type === "run.finished") {
+            // Máy chủ đóng luồng sau run.finished. Đóng ngay phía trình duyệt để không nối lại vô hạn.
+            stream?.close();
+            setLink("ended");
+          } else {
+            setLink("open");
+          }
+        },
+        (isClosed) => {
+          if (closed) return;
+          // readyState CLOSED: trình duyệt đã bỏ cuộc nối lại. Còn lại thì trình duyệt tự thử lại.
+          setLink(isClosed ? "ended" : "reconnecting");
         },
       );
-    };
-    connect();
+      setLink("open");
+    });
 
     return () => {
       closed = true;
-      if (timer) clearTimeout(timer);
-      conn?.close();
+      stream?.close();
     };
   }, [runId]);
 
-  const stop = () => {
+  const stop = async () => {
     if (!runId) return;
-    const r = stopRun(runId);
-    setActionError(r === "not-found" ? "Không tìm thấy lượt này." : r === "already-finished" ? "Lượt đã kết thúc." : null);
+    const r = await stopRun(runId);
+    setActionError(
+      r === "stopped"
+        ? null
+        : r === "already-finished"
+          ? "Lượt đã kết thúc."
+          : r === "not-found"
+            ? "Không tìm thấy lượt này."
+            : "Không gửi được lệnh dừng. Kiểm tra API cục bộ.",
+    );
   };
 
-  const answer = (approvalId: string, decision: "approve" | "deny") => {
-    const r = resolveApproval(approvalId, decision);
+  const answer = async (approvalId: string, decision: "approve" | "deny") => {
+    const r = await resolveApproval(approvalId, decision);
     setActionError(
-      r === "ok" ? null : r === "already-answered" ? "Bạn đã trả lời yêu cầu này rồi." : "Không tìm thấy yêu cầu duyệt.",
+      r === "ok"
+        ? null
+        : r === "already-answered"
+          ? "Bạn đã trả lời yêu cầu này rồi."
+          : r === "not-found"
+            ? "Không tìm thấy yêu cầu duyệt."
+            : "Không gửi được câu trả lời. Kiểm tra API cục bộ.",
     );
   };
 
