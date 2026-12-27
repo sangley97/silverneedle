@@ -41,6 +41,7 @@ from core.qa.run import (
     mark_orphan_questions,
     normalize_question,
     queued_row,
+    read_result,
     record,
     run_question,
 )
@@ -226,7 +227,7 @@ def _question_rows(runs_dir: Path, run_id: str) -> list[dict[str, Any]]:
     rows = []
     for path in (runs_dir / run_id / "qa").glob("*/result.json"):
         try:
-            rows.append(json.loads(path.read_text(encoding="utf-8")))
+            rows.append(read_result(path))
         except (OSError, ValueError):
             continue
     return sorted(rows, key=lambda r: (r.get("created_at", ""), r.get("qid", "")))
@@ -333,7 +334,9 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
         snap = _snapshot(events)
         if snap is None:
             raise HTTPException(status_code=404, detail="run not found")
-        if snap["status"] == "running" or not any(e.type == "verdict.decided" for e in events) or not snap["commit"]:
+        if snap["status"] == "running":
+            raise HTTPException(status_code=409, detail="lượt này còn đang chạy; hỏi sau khi lượt xong")
+        if not any(e.type == "verdict.decided" for e in events) or not snap["commit"]:
             raise HTTPException(status_code=409, detail="lượt này chưa có kết luận, nên chưa hỏi được")
         try:
             question = normalize_question(body.question)
@@ -375,7 +378,7 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
             raise HTTPException(status_code=404, detail="question not found")
         path = _runs_dir() / run_id / "qa" / qid / "result.json"
         try:
-            return json.loads(path.read_text(encoding="utf-8"))
+            return read_result(path)
         except (OSError, ValueError) as exc:
             raise HTTPException(status_code=404, detail="question not found") from exc
 

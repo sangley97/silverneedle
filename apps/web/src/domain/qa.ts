@@ -1,0 +1,85 @@
+// Hỏi đáp về một lượt, đọc từ /api/runs/{id}/questions (core/qa/run.py). Dữ liệu đến từ repo nên kiểm tra hình dạng.
+// Hiển thị dạng chữ, không HTML.
+import { parseCitation, type GuideCitation } from "@/domain/guide";
+
+export const QA_MAX_CHARS = 300;
+export const QA_POLL_MS = 2000;
+
+export const QA_STATUSES = ["queued", "running", "done", "failed", "stopped", "stale"] as const;
+export type QaStatus = (typeof QA_STATUSES)[number];
+
+export const QA_STATUS_TEXT: Record<QaStatus, string> = {
+  queued: "Đang chờ",
+  running: "Đang trả lời…",
+  done: "Đã trả lời",
+  failed: "Không trả lời được",
+  stopped: "Đã dừng",
+  stale: "Repo đã có commit mới",
+};
+
+export interface QaPoint {
+  text: string;
+  citations: GuideCitation[];
+}
+
+export interface QaRow {
+  qid: string;
+  question: string;
+  status: QaStatus;
+  reason: string;
+  answer: string;
+  points: QaPoint[];
+  unknown: string[];
+  commit: string;
+  label: string;
+  createdAt: string;
+}
+
+// Đếm ký tự theo điểm mã, như máy chủ đếm, để hai bên cùng giới hạn 300.
+export function questionLength(text: string): number {
+  return [...text].length;
+}
+
+// Lỗi của câu hỏi trước khi gửi, hoặc null khi gửi được.
+export function questionProblem(text: string): string | null {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return "Nhập câu hỏi trước khi gửi.";
+  if (questionLength(trimmed) > QA_MAX_CHARS) return `Câu hỏi dài quá ${QA_MAX_CHARS} ký tự.`;
+  return null;
+}
+
+export function isActive(status: QaStatus): boolean {
+  return status === "queued" || status === "running";
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function parsePoint(v: unknown): QaPoint | null {
+  if (!isObject(v) || typeof v.text !== "string" || !Array.isArray(v.citations)) return null;
+  const valid = v.citations.map(parseCitation).filter((c): c is GuideCitation => c !== null);
+  // Mỗi ý phải có ít nhất một trích dẫn hợp lệ; ý nào hỏng thì bỏ, không hiện ý không có căn cứ.
+  return valid.length === 0 ? null : { text: v.text, citations: valid };
+}
+
+export function parseQaRow(value: unknown): QaRow | null {
+  if (!isObject(value)) return null;
+  const { qid, question, status, reason, answer, commit, label, created_at: createdAt } = value;
+  if (typeof qid !== "string" || typeof question !== "string") return null;
+  if (typeof status !== "string" || !(QA_STATUSES as readonly string[]).includes(status)) return null;
+  const points = Array.isArray(value.points) ? value.points.map(parsePoint).filter((p): p is QaPoint => p !== null) : [];
+  const unknown = Array.isArray(value.unknown) ? value.unknown.filter((u): u is string => typeof u === "string") : [];
+  return {
+    qid,
+    question,
+    status: status as QaStatus,
+    reason: typeof reason === "string" ? reason : "",
+    answer: typeof answer === "string" ? answer : "",
+    points,
+    unknown,
+    commit: typeof commit === "string" ? commit : "",
+    label: typeof label === "string" ? label : "",
+    createdAt: typeof createdAt === "string" ? createdAt : "",
+  };
+}

@@ -63,13 +63,14 @@ export interface GapText {
   originals: string[];
 }
 
-// Gom các dòng "Chưa quét" theo câu tiếng Việt. Dòng không có câu tiếng Việt giữ nguyên chữ gốc.
+// Gom các dòng "Chưa quét" theo câu. Hai máy quét cùng báo một file thiếu thì hai dòng thành một dòng
+// (đếm 2 lần, cả hai câu gốc ở phần mở rộng). Dòng không có câu tiếng Việt hiện phần thông điệp sau tên máy quét.
 export function describeGaps(lines: string[]): GapText[] {
   const groups = new Map<string, GapText>();
   for (const line of lines) {
     const message = messageOf(line);
     const known = KNOWN_MESSAGES.find(([pattern]) => pattern.test(message));
-    const text = known ? known[1] : line;
+    const text = known ? known[1] : message;
     const group = groups.get(text) ?? { text, count: 0, originals: [] };
     group.count += 1;
     if (!group.originals.includes(line)) group.originals.push(line);

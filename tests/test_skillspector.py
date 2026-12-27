@@ -437,3 +437,16 @@ def test_is_complete_flag_is_recomputed_not_trusted(tmp_path):
     dirty = _folder_report(["SKILL.md"], limitations=["something was skipped"])
     dirty["analysis_completeness"]["is_complete"] = True
     assert _check(dirty, tmp_path).coverage.complete is False
+
+
+def test_two_references_on_one_line_are_both_checked(tmp_path):
+    # "go test ./... then read other.md": the first target is read, the second is not. The second must still be pulled.
+    _write(tmp_path, "SKILL.md", "Run go test ./... then read other.md.\n")
+    _write(tmp_path, "first.md", "first\n")
+    _write(tmp_path, "other.md", "other\n")
+    rows = [_row("referenced_uninspected", "SKILL.md", 1)]
+    refs = [_ref("SKILL.md", 1, "first.md"), _ref("SKILL.md", 1, "other.md")]
+    result = _check(_folder_report(["SKILL.md", "first.md", "other.md"], rows=rows, refs=refs), tmp_path)
+    assert result.coverage.complete is False
+    reasons = sorted(g.reason for g in result.coverage.gaps)
+    assert reasons == ["Chưa đọc hết first.md dòng 1", "Chưa đọc hết other.md dòng 1"]

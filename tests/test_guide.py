@@ -540,7 +540,7 @@ def test_long_file_is_read_in_chunks_and_a_quote_past_the_first_chunk_is_accepte
     continued = int(re.search(r"start_line (\d+)\]", first).group(1))
     assert continued < 300
     far = {"action": "report", "summary": "Tóm tắt.", "points": [{
-        "section": "features", "text": "Dòng 300 là phần cuối của file.",
+        "section": "what", "text": "Dòng 300 là phần cuối của file.",
         "citations": [{"file": "big.md", "line": 300, "quote": lines[299][:40]}],
     }]}
     model = Scripted(
@@ -550,7 +550,7 @@ def test_long_file_is_read_in_chunks_and_a_quote_past_the_first_chunk_is_accepte
     )
     result = _run(source, tmp_path, model)
     assert result.status == "done", result.reason
-    assert result.sections["features"][0]["citations"][0]["line"] == 300
+    assert result.sections["what"][0]["citations"][0]["line"] == 300
 
 
 def test_repeated_chunk_gets_the_reminder_not_the_text(source, tmp_path):
@@ -593,3 +593,15 @@ def test_guide_uses_the_trace_id_it_is_given_and_refuses_a_bad_one(source, tmp_p
     assert {r["provenance"]["trace_id"] for r in rows} == {given}
     with pytest.raises(ValueError, match="trace_id must be 32 lowercase hex chars"):
         GuideInput(source=source, kind="skill", commit=COMMIT, scope=".", trace_id="ABC")
+
+
+def test_draft_without_a_what_point_is_sent_back_once_and_the_next_reply_is_used(source, tmp_path):
+    # A pdf or docx skill can describe its features and leave out what it does. The writer is asked once.
+    features_only = {"action": "report", "summary": "Tóm tắt.", "points": [{
+        "section": "features", "text": POINT["text"], "citations": POINT["citations"],
+    }], "unknown": []}
+    model = Scripted(_j(features_only), _j(DRAFT), _j(REVIEW_OK))
+    result = _run(source, tmp_path, model)
+    assert result.status == "done"
+    assert result.sections["what"][0]["text"] == POINT["text"]
+    assert any('section "what"' in prompt for prompt, _ in model.prompts)

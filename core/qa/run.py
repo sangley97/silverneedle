@@ -234,12 +234,36 @@ def run_question(
     return result
 
 
+# On Windows a replace fails while a reader has the file open; both sides retry briefly.
+FILE_TRIES = 20
+FILE_WAIT = 0.02
+
+
 def record(qa_dir: Path, result: dict[str, Any]) -> None:
     """Write result.json atomically. The API reads this file."""
     qa_dir.mkdir(parents=True, exist_ok=True)
     tmp = qa_dir / "result.json.tmp"
     tmp.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(qa_dir / "result.json")
+    for attempt in range(1, FILE_TRIES + 1):
+        try:
+            tmp.replace(qa_dir / "result.json")
+            return
+        except PermissionError:
+            if attempt == FILE_TRIES:
+                raise
+            time.sleep(FILE_WAIT)
+
+
+def read_result(path: Path) -> dict[str, Any]:
+    """Read one result file. Raises OSError or ValueError when it cannot be read after a few tries."""
+    for attempt in range(1, FILE_TRIES + 1):
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except OSError:
+            if attempt == FILE_TRIES:
+                raise
+            time.sleep(FILE_WAIT)
+    raise AssertionError("unreachable")
 
 
 def mark_orphan_questions(runs_dir: Path, reason: str) -> int:
@@ -247,7 +271,7 @@ def mark_orphan_questions(runs_dir: Path, reason: str) -> int:
     changed = 0
     for path in runs_dir.glob("*/qa/*/result.json"):
         try:
-            row = json.loads(path.read_text(encoding="utf-8"))
+            row = read_result(path)
         except (OSError, ValueError):
             continue
         if row.get("status") in ("queued", "running"):

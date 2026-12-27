@@ -318,14 +318,20 @@ class _ReferenceChecker:
         self.items: list[_Item] = []
 
     def referenced(self, source: str, line: int | None, uninspected: bool) -> list[_Item]:
-        entry = next(
-            (r for r in self.references if r.get("source_path") == source and r.get("line") == line),
-            None,
-        )
-        target = entry.get("target_path") if entry else None
-        if not isinstance(target, str) or not target:
+        """Every reference on that line is checked: one line can name two files, and the first one may be read."""
+        targets: list[str] = []
+        for entry in self.references:
+            if entry.get("source_path") != source or entry.get("line") != line:
+                continue
+            target = entry.get("target_path")
+            if isinstance(target, str) and target and target not in targets:
+                targets.append(target)
+        if not targets:
             return [_Item(source, "không rõ file được nhắc tới chưa đọc hết", line, True)]
-        return self.target(source, target, line, uninspected)
+        items: list[_Item] = []
+        for target in targets:
+            items.extend(self.target(source, target, line, uninspected))
+        return items
 
     def missing(self, source: str, line: int | None) -> list[_Item]:
         """A reference SkillSpector could not resolve: a command on that line is blocking, anything else is not."""

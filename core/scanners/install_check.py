@@ -74,7 +74,7 @@ from core.scanners.base import (
     Scanner,
 )
 
-RULES_VERSION = "rules-9"
+RULES_VERSION = "rules-10"
 MAX_BYTES = 2 * 1024 * 1024
 MAX_COMMAND_CHARS = 4096
 LIFECYCLE_KEYS = ("preinstall", "install", "postinstall", "prepare")
@@ -124,6 +124,9 @@ _DOC_REF = re.compile(
 # Text just before a "./NAME" that makes it an import or a require, not a command:
 # require( or from or import, then an optional quote or backtick, at the end of the text before it.
 _MODULE_PREFIX = re.compile(r"(?:\brequire\s*\(|\bfrom\s+|\bimport\s+)[\"'`]?$")
+# Only JavaScript and TypeScript modules are imported with "from ./" or require("./"). "from ./install.sh"
+# in prose is an instruction to run the file, so it is checked like any other command.
+_MODULE_EXTENSIONS = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx")
 # Printable runs of ASCII, as `strings` would print them.
 _READABLE_RUN = re.compile(rb"[\x20-\x7e\t]{4,}")
 
@@ -512,7 +515,11 @@ def _reference_gaps(root: Path, rel: str, text: str) -> list[tuple[str, str, boo
         path = match.group(1).replace("\\", "/")
         if path in run_paths:
             continue
-        if match.group(0).startswith(".") and _MODULE_PREFIX.search(_line_before(text, match.start())):
+        if (
+            match.group(0).startswith(".")
+            and path.lower().endswith(_MODULE_EXTENSIONS)
+            and _MODULE_PREFIX.search(_line_before(text, match.start()))
+        ):
             continue
         run_paths.add(path)
         if not resolves_in_folder(root, rel, path):

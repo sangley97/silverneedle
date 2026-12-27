@@ -6,6 +6,7 @@ import { SkillList } from "@/components/skill-list";
 import { useRun } from "@/state/use-run";
 import { useGuide } from "@/state/use-guide";
 import { GuideView } from "@/components/guide-view";
+import { QaPanel } from "@/components/qa-panel";
 import { labelKeyFromText, PARTIAL_STOP_REASONS, STOP_REASON_TEXT } from "@/domain/labels";
 
 export function ResultPage() {
@@ -59,15 +60,7 @@ export function ResultPage() {
           <p className="mono text-[var(--soft)]">{state.sourceUrl}</p>
           {state.commit && <SkillList sourceUrl={state.sourceUrl} commit={state.commit} skills={state.skills} total={state.skillsTotal} />}
           <GuideView guide={guide.guide} error={guide.error} label={label} />
-          <div>
-            <label htmlFor="qa" className="mb-1 block font-bold">Hỏi thêm về skill này</label>
-            <input
-              id="qa"
-              disabled
-              placeholder="Hỏi đáp chưa nối với mô hình trong bản này"
-              className="w-full rounded-md border border-[var(--line)] bg-slate-100 px-3 py-2 text-sm"
-            />
-          </div>
+          <QaPanel runId={runId ?? ""} enabled={Boolean(v) && Boolean(runId)} />
         </article>
 
         <aside aria-labelledby="verdict-title" className="space-y-5 rounded-md border-2 border-[var(--ink)] bg-white p-5">

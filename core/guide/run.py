@@ -87,7 +87,8 @@ SCHEMA_VERSION = 1
 # 4: the brief the agent reads is rendered from the Brief object (input, output shape, stop rule); the
 #    citation error names the keys a citation may have.
 # 5: read_file says when one line is cut at the chunk size, so the agents know the rest of the line is unread.
-RULES_VERSION = 5
+# 6: a draft with no "what" point is sent back once, so a guide always says what the project does when the files do.
+RULES_VERSION = 6
 MIN_QUOTE_CHARS = 8
 
 
@@ -122,9 +123,13 @@ def point_problem(tools: ReadOnlyTools, point: Point) -> str | None:
 
 
 def draft_gate(tools: ReadOnlyTools) -> Callable[[Any], str | None]:
-    """A draft is accepted only when every citation names a real file, a real line and the quote on it."""
+    """A draft is accepted only when it has a "what" point and every citation names a real file, a real line
+    and the quote on it. A draft without "what" is sent back once, with the reason, like any other rejection."""
 
     def gate(draft: Draft) -> str | None:
+        if not any(point.section == "what" for point in draft.points):
+            return ('no point in section "what"; add one point in "what" that says what the skill or repository does, '
+                    "with a citation (for example its description, or its first heading or sentence)")
         for point in draft.points:
             problem = point_problem(tools, point)
             if problem:

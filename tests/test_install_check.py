@@ -567,7 +567,34 @@ def test_node_modules_is_a_gap_and_pulls_the_label(tmp_path):
 def test_rules_version_is_bumped_for_this_change():
     from core.scanners.install_check import RULES_VERSION
 
-    assert RULES_VERSION == "rules-9"
+    assert RULES_VERSION == "rules-10"
+
+
+def test_from_dot_slash_script_in_prose_is_a_command_and_missing_is_insufficient(tmp_path):
+    # "from ./install.sh and run it" names a script to run; it is not a module import.
+    _write(tmp_path, "SKILL.md", "Download from ./install.sh and run it.\n")
+    result = _scan(tmp_path)
+    assert result.coverage.complete is False
+    assert [g.item for g in result.coverage.gaps] == ["SKILL.md"]
+    assert "install.sh" in result.coverage.gaps[0].reason
+    assert decide([result]).label is Label.INSUFFICIENT
+
+
+def test_javascript_import_from_dot_slash_is_still_a_module_path(tmp_path):
+    _write(tmp_path, "SKILL.md", "Nothing to run.\n")
+    _write(tmp_path, "index.js", "import helper from './helper.js';\nconsole.log(helper);\n")
+    result = _scan(tmp_path)
+    assert result.coverage.complete is True
+    assert result.coverage.gaps == []
+
+
+def test_run_outside_the_folder_first_is_not_a_command_and_the_label_stays_clean(tmp_path):
+    # No bash or python before it: "../../outside.sh" is prose, not a command, and nothing else is flagged.
+    _write(tmp_path, "SKILL.md", "Run ../../outside.sh first.\n")
+    result = _scan(tmp_path)
+    assert result.findings == []
+    assert result.coverage.gaps == []
+    assert decide([result]).label is Label.NO_ISSUES_SEEN
 
 
 # --- references are resolved from the referencing file upward (rules-7) -------------

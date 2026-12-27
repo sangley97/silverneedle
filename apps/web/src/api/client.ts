@@ -2,6 +2,7 @@
 // Mọi lệnh ghi đều đi qua POST; trình duyệt tự gửi header Origin của trang.
 import type { SilverNeedleEvent } from "@/domain/types";
 import { parseGuide, type GuideResponse } from "@/domain/guide";
+import { parseQaRow, type QaRow } from "@/domain/qa";
 
 export interface Snapshot {
   run_id: string;
@@ -122,4 +123,51 @@ export async function getGuide(
   const guide = parseGuide(await res.json());
   if (!guide) return { kind: "error", message: "Hướng dẫn trả về không đúng dạng." };
   return { kind: "ok", guide };
+}
+
+// Hỏi đáp của một lượt. Câu hỏi và câu trả lời là dữ liệu, không phải lệnh; kết quả được kiểm tra hình dạng.
+export async function askQuestion(
+  runId: string,
+  question: string,
+): Promise<{ ok: true; row: QaRow } | { ok: false; message: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/runs/${encodeURIComponent(runId)}/questions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    });
+  } catch {
+    return { ok: false, message: NOT_CONNECTED };
+  }
+  if (!res.ok) return { ok: false, message: await readError(res) };
+  const row = parseQaRow(await res.json());
+  if (!row) return { ok: false, message: "Câu hỏi trả về không đúng dạng." };
+  return { ok: true, row };
+}
+
+export async function listQuestions(
+  runId: string,
+): Promise<{ ok: true; rows: QaRow[] } | { ok: false; message: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/runs/${encodeURIComponent(runId)}/questions`);
+  } catch {
+    return { ok: false, message: NOT_CONNECTED };
+  }
+  if (!res.ok) return { ok: false, message: await readError(res) };
+  const body: unknown = await res.json();
+  if (!Array.isArray(body)) return { ok: false, message: "Danh sách câu hỏi không đúng dạng." };
+  return { ok: true, rows: body.map(parseQaRow).filter((r): r is QaRow => r !== null) };
+}
+
+export async function stopQuestion(runId: string, qid: string): Promise<"ok" | "error"> {
+  try {
+    const res = await fetch(`/api/runs/${encodeURIComponent(runId)}/questions/${encodeURIComponent(qid)}/stop`, {
+      method: "POST",
+    });
+    return res.ok ? "ok" : "error";
+  } catch {
+    return "error";
+  }
 }

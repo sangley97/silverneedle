@@ -61,10 +61,22 @@ describe("describeGaps", () => {
     ]);
   });
 
-  it("dòng không có câu tiếng Việt giữ nguyên chữ, và câu gốc luôn có trong danh sách", () => {
+  it("dòng không có câu tiếng Việt hiện thông điệp, câu gốc luôn có trong danh sách", () => {
     const out = describeGaps(["skillspector: x.md: some unusual text", "chạy thử: không chạy mã của dự án"]);
-    expect(out.map((g) => g.text)).toEqual(["skillspector: x.md: some unusual text", "chạy thử: không chạy mã của dự án"]);
+    expect(out.map((g) => g.text)).toEqual(["some unusual text", "chạy thử: không chạy mã của dự án"]);
     expect(out[0].originals).toEqual(["skillspector: x.md: some unusual text"]);
+  });
+
+  it("hai máy quét cùng báo một file thiếu thành một dòng, đếm hai lần", () => {
+    const lines = [
+      "install_check: SKILL.md: chạy install.sh nhưng file không có trong skill",
+      "skillspector: SKILL.md: chạy install.sh nhưng file không có trong skill",
+    ];
+    const out = describeGaps(lines);
+    expect(out).toHaveLength(1);
+    expect(out[0].text).toBe("chạy install.sh nhưng file không có trong skill");
+    expect(out[0].count).toBe(2);
+    expect(out[0].originals).toEqual(lines);
   });
 
   it("gom các dòng cùng một câu tiếng Việt và đếm", () => {

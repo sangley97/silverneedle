@@ -42,7 +42,7 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-function parseCitation(v: unknown): GuideCitation | null {
+export function parseCitation(v: unknown): GuideCitation | null {
   if (!isObject(v)) return null;
   if (typeof v.file !== "string" || typeof v.quote !== "string") return null;
   if (typeof v.line !== "number" || !Number.isInteger(v.line) || v.line < 1) return null;
