@@ -61,6 +61,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             raise SystemExit(f"case {case['id']}: the scanner gave no warning to follow")
         cases.append((case, target, warning))
 
+    # The before tree has no keep_full argument, so the option is passed only when it is given.
+    extra = {} if args.keep_full is None else {"keep_full": args.keep_full}
     jobs = [(case, target, warning, trial) for trial in range(1, args.trials + 1) for case, target, warning in cases]
 
     def one(job):
@@ -69,7 +71,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         base_row = {"case": case["id"], "trial": trial, "warning": warning.describe()}
         try:
             inv = investigate(warning, ReadOnlyTools(target), model, Limits(), mode=Mode.EXECUTE,
-                              agent=agent)
+                              agent=agent, **extra)
         except Exception as exc:  # a failed trial is recorded, not dropped
             return {**base_row, "error": f"{type(exc).__name__}: {exc}", "correct": False,
                     "seconds": round(time.monotonic() - started, 2)}
@@ -107,7 +109,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         "trials_per_case": args.trials,
         "limits": {"max_turns": Limits().max_turns},
         # Before the compaction change, the setting was Limits.keep_full_results; after it, a module constant.
-        "keep_full_results": getattr(loop_module, "KEEP_FULL_RESULTS", None) or getattr(Limits(), "keep_full_results", None),
+        "keep_full_results": args.keep_full if args.keep_full is not None else (
+            getattr(loop_module, "KEEP_FULL_RESULTS", None) or getattr(Limits(), "keep_full_results", None)),
         "trials": rows,
     }
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -191,6 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--out", required=True)
     run.add_argument("--trials", type=int, default=3)
     run.add_argument("--workers", type=int, default=3)
+    run.add_argument("--keep-full", type=int, default=None, help="newest results kept verbatim (after tree only)")
     run.set_defaults(func=cmd_run)
     cmp_ = sub.add_parser("compare")
     cmp_.add_argument("before")
