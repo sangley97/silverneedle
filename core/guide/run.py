@@ -67,18 +67,19 @@ JUDGEMENT_WORDS = (
 SCHEMA_VERSION = 1
 # Bump when the way a result is produced changes (the rules that decide what a reader sees).
 # 3: replies that stay invalid keep their valid points; read_file reads in chunks with start_line.
-RULES_VERSION = 3
+# 4: read_file says when one line is cut at the chunk size, so the agents know the rest of the line is unread.
+RULES_VERSION = 4
 MIN_QUOTE_CHARS = 8
 
 
-def _plain(text: str) -> str:
+def plain_text(text: str) -> str:
     """Lowercase, accents removed, đ mapped to d."""
     decomposed = unicodedata.normalize("NFKD", text.replace("đ", "d").replace("Đ", "D"))
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
 
 
 def _judgement_pattern(word: str) -> re.Pattern[str]:
-    plain = _plain(word)
+    plain = plain_text(word)
     if plain.isascii() and plain.replace(" ", "").isalpha() and " " not in plain:
         return re.compile(rf"\b{re.escape(plain)}\b")
     return re.compile(re.escape(plain))
@@ -88,7 +89,7 @@ _JUDGEMENT_PATTERNS = tuple(_judgement_pattern(word) for word in JUDGEMENT_WORDS
 
 
 def is_judgement(text: str) -> bool:
-    plain = _plain(text)
+    plain = plain_text(text)
     return any(pattern.search(plain) for pattern in _JUDGEMENT_PATTERNS)
 
 

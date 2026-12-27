@@ -312,7 +312,10 @@ def test_agent_raise_is_logged_and_the_label_follows(store, tmp_path):
     assert raised[0] == {
         "scanner": "skillspector", "rule_id": "EA2", "file": "SKILL.md", "line": 1,
         "from_severity": "MEDIUM", "to_severity": "HIGH", "from_tier": "note", "to_tier": "review",
-        "reason": "agent: đọc biến môi trường không cần thiết",
+        "reason": (
+            "EA2 (HIGH): skill có thể tự quyết định việc tác động lớn, như xoá dữ liệu, mà không hỏi người dùng. "
+            "Đây là một lý do ra nhãn này. Agent ghi: đọc biến môi trường không cần thiết"
+        ),
     }
     assert _data(events, "verdict.decided")[0]["label"] == LABEL_REVIEW
     _assert_label_has_reason(events)

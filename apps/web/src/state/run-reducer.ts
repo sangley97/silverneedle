@@ -224,8 +224,9 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
       const text = `Agent nâng ${d.rule_id} từ ${d.from_severity} lên ${d.to_severity}${where ? ` ở ${where}` : ""}: ${d.reason}`;
       if (idx < 0) return line(text, tone);
       const findings = base.findings.slice();
-      // A finding the agent moved shows the agent's own reason, so the reader sees who decided and why.
-      const note = `Agent đánh giá: ${d.reason}`;
+      // The reason is already a Vietnamese sentence from core (rule meaning first, then "Agent ghi: ..."),
+      // so the reader sees who decided and why without a second prefix.
+      const note = d.reason;
       findings[idx] = { ...findings[idx], severity: d.to_severity, tier: d.to_tier, note };
       return { ...line(text, tone), findings };
     }

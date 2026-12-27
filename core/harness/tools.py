@@ -38,6 +38,7 @@ TOOL_SPECS: dict[str, ToolSpec] = {
 MAX_GREP_FILE_BYTES = 20_000  # grep reads at most this much of each file
 MAX_READ_BYTES = 512_000  # read_file and the citation gate read up to this much of a file
 DEFAULT_READ_CHARS = 3_500  # numbered text per read_file call; fits the investigator's 4000-char observation
+CUT_NOTE_RESERVE = 120  # room kept for the "[line N cut: ...]" note when one line is longer than a chunk
 MIN_READ_CHARS = 500
 MAX_READ_CHARS = 100_000
 MAX_LIST_ENTRIES = 200
@@ -132,7 +133,10 @@ class ReadOnlyTools:
         while number <= len(lines):
             row = f"{number:>4}| {lines[number - 1]}"
             if len(row) > self.read_chars:
-                row = row[: self.read_chars]  # one line longer than a chunk: cut it, then go on after it
+                # One line longer than a chunk: show its start, say how much was cut, then go on after it.
+                # The rest of the line cannot be read later (the next chunk starts at the next line).
+                shown = row[: self.read_chars - CUT_NOTE_RESERVE]
+                row = f"{shown} [line {number} cut: {len(row) - len(shown)} characters of this line not shown]"
             if out and used + len(row) + 1 > self.read_chars:
                 break
             out.append(row)

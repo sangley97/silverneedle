@@ -250,3 +250,25 @@ def test_report_limits_number_of_findings():
     many = [{"file": "a", "line": 1, "severity": "LOW", "message": "m"}] * 21
     with pytest.raises(FormatError):
         parse_action(json.dumps({"action": "report", "findings": many, "summary": "s"}))
+
+
+
+def test_one_line_longer_than_a_chunk_says_it_was_cut(root):
+    # A minified line far longer than one chunk: its start is shown, the note says how many characters
+    # of the numbered row are not shown, and the next line is still read.
+    long_line = "x" * 9000
+    (root / "min.js").write_text(f"first\n{long_line}\nlast line\n", encoding="utf-8")
+    text = _tools(root).read_file("min.js")
+    rows = text.splitlines()
+    assert rows[0] == "   1| first"
+    assert rows[1].startswith("   2| xxx")
+    numbered = len("   2| ") + len(long_line)  # 9006 characters in the numbered row
+    shown = DEFAULT_READ_CHARS - 120
+    assert f"[line 2 cut: {numbered - shown} characters of this line not shown]" in rows[1]
+    assert len(rows[1]) <= DEFAULT_READ_CHARS
+    assert "   3| last line" in text
+
+
+def test_a_line_that_fits_is_not_marked_as_cut(root):
+    (root / "short.md").write_text("y" * 200 + "\n", encoding="utf-8")
+    assert _tools(root).read_file("short.md") == "   1| " + "y" * 200

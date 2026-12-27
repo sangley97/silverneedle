@@ -22,6 +22,7 @@ import threading
 import uuid
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator, Callable
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -34,6 +35,17 @@ from starlette.concurrency import run_in_threadpool
 
 from core.events import Event, EventError, EventStore
 from core.events.store import MAX_SEQ, ConflictError, NotFoundError
+from core.qa.run import (
+    QaJob,
+    QuestionError,
+    mark_orphan_questions,
+    normalize_question,
+    queued_row,
+    record,
+    run_question,
+)
+from core.qa.run import QUESTION_MAX_CHARS
+from core.verdict import Label
 from core.workflow.check import RunRef, run_check
 from core.workflow.fetch import parse_github_url, remove_tree
 
@@ -45,9 +57,15 @@ POLL_SECONDS = 0.5
 _LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 _SEQ_RE = re.compile(r"^[0-9]{1,19}$")
 _RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_QID_RE = re.compile(r"^[0-9a-f]{32}$")
+# Questions answered at the same time, across all runs. A third question is refused until one ends.
+QUESTIONS_AT_ONCE = 2
+QA_REASON_LINES = 8
+QA_REASON_CHARS = 200
 
 
 ORPHAN_REASON = "API khởi động lại khi lượt đang chạy"
+ORPHAN_QUESTION_REASON = "API khởi động lại khi câu hỏi đang chạy"
 
 
 class RunCreate(BaseModel):
@@ -66,6 +84,10 @@ class RunCreate(BaseModel):
 
 class ApprovalDecision(BaseModel):
     decision: Literal["approve", "deny"]
+
+
+class QuestionCreate(BaseModel):
+    question: str = Field(min_length=1, max_length=QUESTION_MAX_CHARS)
 
 
 def _new_trace_id() -> str:
@@ -178,9 +200,46 @@ def serve(port: int, app: FastAPI) -> None:
 
 
 def _mark_orphans(store: EventStore, runs_dir: Path) -> None:
-    """Runs still "running" when this API starts have no worker: fail them and delete their leftover source."""
+    """Runs still "running" when this API starts have no worker: fail them and delete their leftover source.
+    Questions still queued or running have no worker either: they are marked failed too."""
     for run_id in store.fail_orphaned_runs(ORPHAN_REASON):
         remove_tree(runs_dir / run_id / "source")
+    mark_orphan_questions(runs_dir, ORPHAN_QUESTION_REASON)
+
+
+def _label_facts(events: list[Event]) -> tuple[str, str, tuple[str, ...]]:
+    """The label, its key and the reasons code wrote for it. Taken from the event log only; no model."""
+    verdict = next(e for e in reversed(events) if e.type == "verdict.decided")
+    label_text = verdict.data["label"]
+    key = Label(label_text).name
+    if key == "INSUFFICIENT":
+        raw = list(verdict.data["errors"]) + list(verdict.data["not_scanned"])
+    elif key == "NO_ISSUES_SEEN":
+        raw = []
+    else:
+        raw = [e.data["note"] for e in events if e.type == "finding.added" and e.data["tier"] in ("block", "review")]
+    reasons = [r[:QA_REASON_CHARS] for r in raw if r][:QA_REASON_LINES]
+    return label_text, key, tuple(reasons)
+
+
+def _question_rows(runs_dir: Path, run_id: str) -> list[dict[str, Any]]:
+    rows = []
+    for path in (runs_dir / run_id / "qa").glob("*/result.json"):
+        try:
+            rows.append(json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            continue
+    return sorted(rows, key=lambda r: (r.get("created_at", ""), r.get("qid", "")))
+
+
+def _run_question_thread(job: QaJob, qa_dir: Path, stop: threading.Event, slots: threading.BoundedSemaphore,
+                         stops: dict[str, threading.Event], lock: threading.Lock) -> None:
+    try:
+        run_question(job, qa_dir, cancelled=stop.is_set)
+    finally:
+        with lock:
+            stops.pop(job.qid, None)
+        slots.release()
 
 
 def create_app(store: EventStore | None = None, start: StartWorkflow | None = _start_in_background) -> FastAPI:
@@ -195,6 +254,9 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
 
     app = FastAPI(title="SilverNeedle API", version="0.1.0", lifespan=lifespan)
     app.state.store = store or EventStore(os.environ.get("SILVERNEEDLE_DB", DEFAULT_DB))
+    app.state.qa_slots = threading.BoundedSemaphore(QUESTIONS_AT_ONCE)
+    app.state.qa_stops: dict[str, threading.Event] = {}  # qid -> stop flag, while the question runs
+    app.state.qa_lock = threading.Lock()
 
     def get_store(request: Request) -> EventStore:
         return request.app.state.store
@@ -261,6 +323,76 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
             return json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return {"status": "missing", "reason": "Không đọc được file hướng dẫn của lượt này."}
+
+    @app.post("/api/runs/{run_id}/questions", status_code=202, dependencies=[Depends(check_origin)])
+    async def ask_question(run_id: str, body: QuestionCreate, store: EventStore = Depends(get_store)) -> dict[str, Any]:
+        """Start one question about a finished run. Answered in the background; poll the question for its result."""
+        if not _RUN_ID_RE.fullmatch(run_id):
+            raise HTTPException(status_code=404, detail="run not found")
+        events = await run_in_threadpool(store.run_events, run_id)
+        snap = _snapshot(events)
+        if snap is None:
+            raise HTTPException(status_code=404, detail="run not found")
+        if snap["status"] == "running" or not any(e.type == "verdict.decided" for e in events) or not snap["commit"]:
+            raise HTTPException(status_code=409, detail="lượt này chưa có kết luận, nên chưa hỏi được")
+        try:
+            question = normalize_question(body.question)
+        except QuestionError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if not app.state.qa_slots.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail=f"đang có {QUESTIONS_AT_ONCE} câu hỏi chạy, thử lại sau")
+        try:
+            label, key, reasons = _label_facts(events)
+            job = QaJob(qid=uuid.uuid4().hex, question=question, source_url=snap["source_url"], commit=snap["commit"],
+                        label=label, label_key=key, reasons=reasons,
+                        created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            qa_dir = _runs_dir() / run_id / "qa" / job.qid
+            row = queued_row(job)
+            await run_in_threadpool(record, qa_dir, row)
+            stop = threading.Event()
+            with app.state.qa_lock:
+                app.state.qa_stops[job.qid] = stop
+            threading.Thread(
+                target=_run_question_thread,
+                args=(job, qa_dir, stop, app.state.qa_slots, app.state.qa_stops, app.state.qa_lock),
+                name=f"qa-{job.qid}",
+                daemon=True,
+            ).start()
+        except BaseException:
+            app.state.qa_slots.release()
+            raise
+        return row
+
+    @app.get("/api/runs/{run_id}/questions")
+    async def list_questions(run_id: str) -> list[dict[str, Any]]:
+        if not _RUN_ID_RE.fullmatch(run_id):
+            raise HTTPException(status_code=404, detail="run not found")
+        return await run_in_threadpool(_question_rows, _runs_dir(), run_id)
+
+    @app.get("/api/runs/{run_id}/questions/{qid}")
+    async def get_question(run_id: str, qid: str) -> dict[str, Any]:
+        if not (_RUN_ID_RE.fullmatch(run_id) and _QID_RE.fullmatch(qid)):
+            raise HTTPException(status_code=404, detail="question not found")
+        path = _runs_dir() / run_id / "qa" / qid / "result.json"
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise HTTPException(status_code=404, detail="question not found") from exc
+
+    @app.post("/api/runs/{run_id}/questions/{qid}/stop", dependencies=[Depends(check_origin)])
+    async def stop_question(run_id: str, qid: str) -> dict[str, Any]:
+        if not (_RUN_ID_RE.fullmatch(run_id) and _QID_RE.fullmatch(qid)):
+            raise HTTPException(status_code=404, detail="question not found")
+        with app.state.qa_lock:
+            stop = app.state.qa_stops.get(qid)
+            if stop is not None:
+                stop.set()
+        if stop is None:
+            path = _runs_dir() / run_id / "qa" / qid / "result.json"
+            if not path.is_file():
+                raise HTTPException(status_code=404, detail="question not found")
+            return {"qid": qid, "changed": False}
+        return {"qid": qid, "changed": True}
 
     async def stream_start(
         run_id: str,

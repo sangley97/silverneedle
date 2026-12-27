@@ -21,7 +21,7 @@ const KNOWN_MESSAGES: Array<[RegExp, string]> = [
   [/referenced artifact was not completely inspected/i, "Một file được tham chiếu chưa được kiểm tra đầy đủ"],
   [/could not be fully resolved/i, "Máy quét không phân giải hết một biểu thức trong file, nên chưa rõ ý nghĩa"],
   [/not read as text/i, "File nhị phân (như font) nên không đọc nội dung"],
-  [/status degraded/i, "Một phân tích của máy quét chạy chưa đầy đủ"],
+  [/status:?\s*(degraded|failed|partial|skipped)/i, "Một phân tích của máy quét chạy chưa đầy đủ"],
   [/could not be fully evaluated/i, "Một đoạn văn bản bị làm rối chưa được đánh giá đầy đủ"],
   [/not fully inspected/i, "Một phần file chưa được đọc đầy đủ"],
   [/size_limit|too large|file size/i, "File quá lớn để máy quét đọc hết"],
@@ -54,4 +54,26 @@ export function summarizeReasons(lines: string[]): string[] {
   const items = [...counts].map(([text, count]) => (count > 1 ? `${text} (${count} lần)` : text));
   if (items.length <= MAX_REASON_LINES) return items;
   return [...items.slice(0, MAX_REASON_LINES), `và ${items.length - MAX_REASON_LINES} lý do khác`];
+}
+
+// Một dòng "Chưa quét" để hiện: câu tiếng Việt, và câu gốc của máy quét (để trong phần mở rộng).
+export interface GapText {
+  text: string;
+  count: number;
+  originals: string[];
+}
+
+// Gom các dòng "Chưa quét" theo câu tiếng Việt. Dòng không có câu tiếng Việt giữ nguyên chữ gốc.
+export function describeGaps(lines: string[]): GapText[] {
+  const groups = new Map<string, GapText>();
+  for (const line of lines) {
+    const message = messageOf(line);
+    const known = KNOWN_MESSAGES.find(([pattern]) => pattern.test(message));
+    const text = known ? known[1] : line;
+    const group = groups.get(text) ?? { text, count: 0, originals: [] };
+    group.count += 1;
+    if (!group.originals.includes(line)) group.originals.push(line);
+    groups.set(text, group);
+  }
+  return [...groups.values()];
 }

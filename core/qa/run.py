@@ -1,0 +1,378 @@
+"""Questions and answers about one checked skill, plugin or repo.
+
+Order and rules, for one question:
+  1. Code checks the question: 1 to 300 characters. Code answers the questions that ask for a verdict
+     ("có an toàn không", "có nên cài không") with the label and the reasons that code wrote for it.
+     No model is called for those, and the model is never asked to judge safety.
+  2. When the label is "Không nên cài", code refuses the questions about how to install or run it.
+     No model is called for those either.
+  3. Otherwise the answerer agent reads the files at the checked commit and replies with points, each
+     with file, line and quote. The citation gate checks each quote against its file. Code removes points
+     that judge safety, and points that give install or run steps under the "Không nên cài" label.
+  4. The reviewer agent checks each remaining point against its cited lines. It can only remove points.
+  5. The source is downloaded again for this question, at the same commit only, and deleted when the
+     question ends, whatever the outcome. If the repo has a newer commit, the question is refused (stale).
+
+The answer never changes the label. A question is answered from its own copy of the source, read-only.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import re
+import shutil
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from core.guide.loop import run_agent
+from core.guide.run import (
+    GUIDE_READ_CHARS,
+    REVIEWER_FILE,
+    _escape,
+    is_judgement,
+    plain_text,
+    point_problem,
+    review_gate,
+)
+from core.guide.schema import parse_review_reply
+from core.harness.actions import FormatError
+from core.harness.agent import AGENT_DIR, load_agent_prompt
+from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli
+from core.harness.loop import Limits, ModelCaller
+from core.harness.tools import ReadOnlyTools
+from core.qa.schema import ANSWER_EXAMPLE, Answer, AnswerPoint, parse_answer_lenient, parse_answer_reply
+from core.workflow.fetch import FetchError, fetch_source, remove_tree
+
+ANSWER_FILE = "answerer.md"
+QUESTION_MAX_CHARS = 300
+ANSWER_FAILED = "Chưa trả lời được câu hỏi này. Nhãn không bị ảnh hưởng."
+REVIEWER_FAILED = "Chưa soát lại được câu trả lời. Nhãn không bị ảnh hưởng."
+NOT_FOUND = "Không có thông tin về điều này trong các file của lượt kiểm tra."
+LABEL_NOT_RECOMMENDED = "NOT_RECOMMENDED"
+ANSWER_LIMITS = Limits(max_turns=12, max_seconds=240.0, max_tokens=300_000, max_format_retries=2)
+REVIEW_LIMITS = Limits(max_turns=8, max_seconds=180.0, max_tokens=200_000, max_format_retries=2)
+SCHEMA_VERSION = 1
+# Bump when the way an answer is produced changes what the reader sees.
+RULES_VERSION = 1
+
+# Questions that ask for a verdict. Code answers them from the label; the model is not asked.
+_VERDICT_WORDS = (
+    "nguy hiem", "co hai", "doc hai", "an toan", "tin cay", "dang tin", "yen tam", "nen cai", "nen dung",
+    "malicious", "dangerous", "safe", "trust", "harmful",
+)
+# Words that ask how to install or run. Under the "Không nên cài" label these get no answer.
+_HOW_TO_RE = re.compile(
+    r"\b(cai|chay|cach dung|huong dan|cau hinh|lenh|install|setup|npx|npm|pip|git clone|bat dau|run|config)\b"
+)
+NO_INSTALL_STEPS = "Nhãn là «Không nên cài», nên không hướng dẫn cách cài hoặc chạy skill này."
+VERDICT_EXPLAINED = (
+    "Nhãn do code quyết định từ kết quả quét, không do mô hình đánh giá. "
+    "Nhãn chỉ nói về phần đã quét, không phải lời cam kết về mọi rủi ro."
+)
+
+
+class QuestionError(ValueError):
+    """The question is not allowed. The message is shown to the reader in Vietnamese."""
+
+
+class QaStopped(BaseException):
+    """The reader stopped this question. A BaseException so that no retry or agent loop swallows it."""
+
+
+@dataclass(frozen=True)
+class QaJob:
+    qid: str
+    question: str
+    source_url: str
+    commit: str
+    label: str  # the label text, e.g. "Không nên cài"
+    label_key: str  # the label key, e.g. "NOT_RECOMMENDED"
+    reasons: tuple[str, ...]  # the reasons code wrote for the label, one sentence each
+    created_at: str
+
+
+@dataclass(frozen=True)
+class QaInput:
+    source: Path  # the folder the agents read: the checked commit, or the folder a link named
+    question: str
+    commit: str
+    label: str
+    label_key: str
+    reasons: tuple[str, ...]
+
+
+def normalize_question(text: str) -> str:
+    question = text.strip()
+    if not (1 <= len(question) <= QUESTION_MAX_CHARS):
+        raise QuestionError(f"câu hỏi phải có từ 1 đến {QUESTION_MAX_CHARS} ký tự")
+    if "\x00" in question:
+        raise QuestionError("câu hỏi có ký tự không hợp lệ")
+    return question
+
+
+def is_verdict_question(question: str) -> bool:
+    plain = plain_text(question)
+    return is_judgement(question) or any(word in plain for word in _VERDICT_WORDS)
+
+
+def is_how_to_question(question: str) -> bool:
+    return _HOW_TO_RE.search(plain_text(question)) is not None
+
+
+def has_how_to_words(text: str) -> bool:
+    return _HOW_TO_RE.search(plain_text(text)) is not None
+
+
+def label_answer(inp: QaInput) -> str:
+    """The answer to a verdict question: the label and the code's reasons. No model."""
+    lines = [f"Nhãn của lượt này là «{inp.label}». {VERDICT_EXPLAINED}"]
+    if inp.reasons:
+        lines.append("Lý do do code đưa ra:")
+        lines.extend(f"- {reason}" for reason in inp.reasons)
+    return "\n".join(lines)
+
+
+def answer(
+    inp: QaInput,
+    run_dir: Path,
+    model: ModelCaller | None,
+    *,
+    cancelled: Callable[[], bool] = lambda: False,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+    rng: random.Random | None = None,
+) -> dict[str, Any]:
+    """Answer one question from the files in inp.source. Never changes the label."""
+    question = normalize_question(inp.question)
+    if is_verdict_question(question):
+        return _result(inp, "done", "trả lời từ nhãn do code quyết định", answer=label_answer(inp))
+    if inp.label_key == LABEL_NOT_RECOMMENDED and is_how_to_question(question):
+        return _result(inp, "done", "nhãn không cho phép hướng dẫn cài hoặc chạy", answer=NO_INSTALL_STEPS)
+    if model is None:
+        return _result(inp, "failed", "chưa cài claude CLI, nên chưa trả lời được")
+
+    run_dir.mkdir(parents=True, exist_ok=True)
+    answerer = load_agent_prompt(AGENT_DIR / ANSWER_FILE)
+    reviewer = load_agent_prompt(AGENT_DIR / REVIEWER_FILE)
+    provenance = {"model_requested": DEFAULT_MODEL, "rules_version": RULES_VERSION}
+    checked = ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS)
+    stoppable = _StoppableModel(model, cancelled)
+
+    draft_run = run_agent(
+        "answerer", answerer, ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS), stoppable,
+        answer_task(inp, question), parse_answer_reply, _gate(checked), ANSWER_LIMITS,
+        example=ANSWER_EXAMPLE, salvage=_salvage(checked), clock=clock, sleep=sleep, rng=rng,
+        trace_path=run_dir / "trace.jsonl", provenance=provenance,
+    )
+    if not draft_run.completed:
+        return _result(inp, "failed", ANSWER_FAILED)
+    draft: Answer = draft_run.report
+    unknown = [u for u in draft.unknown if not is_judgement(u)]
+
+    points = [p for p in draft.points if not is_judgement(p.text)]
+    if inp.label_key == LABEL_NOT_RECOMMENDED:
+        points = [p for p in points if not has_how_to_words(p.text)]
+    if not points:
+        return _result(inp, "done", "không có ý nào đủ căn cứ", answer=NOT_FOUND, unknown=unknown)
+
+    review_run = run_agent(
+        "reviewer", reviewer, ReadOnlyTools(inp.source), stoppable,
+        review_task(points), parse_review_reply, review_gate(len(points)), REVIEW_LIMITS,
+        clock=clock, sleep=sleep, rng=rng, trace_path=run_dir / "trace.jsonl", provenance=provenance,
+    )
+    if not review_run.completed:
+        return _result(inp, "failed", REVIEWER_FAILED)
+    supported = {v.index for v in review_run.report.verdicts if v.supported}
+    kept = [p for i, p in enumerate(points, start=1) if i in supported]
+    if not kept:
+        return _result(inp, "done", "soát lại không giữ lại ý nào", answer=NOT_FOUND, unknown=unknown)
+    return _result(inp, "done", "hoàn tất", points=kept, unknown=unknown)
+
+
+def run_question(
+    job: QaJob,
+    qa_dir: Path,
+    *,
+    cancelled: Callable[[], bool],
+    fetch: Callable[[str, Path], Any] = fetch_source,
+    model: ModelCaller | None = None,
+) -> dict[str, Any]:
+    """The whole job for one question: fetch the same commit, answer, delete the source, write the result."""
+    qa_dir.mkdir(parents=True, exist_ok=True)
+    record(qa_dir, _job_row(job, "running", "đang trả lời"))
+    source = qa_dir / "source"
+    result: dict[str, Any]
+    try:
+        if cancelled():
+            result = _job_row(job, "stopped", "bạn đã dừng câu hỏi này")
+        else:
+            info = fetch(job.source_url, source)
+            if info.commit != job.commit:
+                result = _job_row(job, "stale", f"repo đã có commit mới; chỉ trả lời trên commit {job.commit} đã kiểm tra")
+            else:
+                scope = source / info.subdir if info.subdir else source
+                if model is None and shutil.which("claude") is not None:
+                    model = ClaudeCli(model=DEFAULT_MODEL)
+                body = answer(
+                    QaInput(scope, job.question, job.commit, job.label, job.label_key, job.reasons),
+                    qa_dir, model, cancelled=cancelled,
+                )
+                result = {**_job_row(job, body["status"], body["reason"]), **{k: body[k] for k in ("answer", "points", "unknown")}}
+    except QaStopped:
+        result = _job_row(job, "stopped", "bạn đã dừng câu hỏi này")
+    except FetchError as exc:
+        result = _job_row(job, "failed", f"không tải lại được repo: {exc}")
+    except Exception as exc:  # a failure is recorded for this question only; the label is not touched
+        result = _job_row(job, "failed", f"lỗi nội bộ: {type(exc).__name__}")
+    finally:
+        remove_tree(source)
+    record(qa_dir, result)
+    return result
+
+
+def record(qa_dir: Path, result: dict[str, Any]) -> None:
+    """Write result.json atomically. The API reads this file."""
+    qa_dir.mkdir(parents=True, exist_ok=True)
+    tmp = qa_dir / "result.json.tmp"
+    tmp.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(qa_dir / "result.json")
+
+
+def mark_orphan_questions(runs_dir: Path, reason: str) -> int:
+    """A question still queued or running when the API starts has no worker: mark it failed. Returns the count."""
+    changed = 0
+    for path in runs_dir.glob("*/qa/*/result.json"):
+        try:
+            row = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if row.get("status") in ("queued", "running"):
+            row.update(status="failed", reason=reason)
+            record(path.parent, row)
+            changed += 1
+    return changed
+
+
+def queued_row(job: QaJob) -> dict[str, Any]:
+    return _job_row(job, "queued", "đang chờ")
+
+
+def _job_row(job: QaJob, status: str, reason: str) -> dict[str, Any]:
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "rules_version": RULES_VERSION,
+        "qid": job.qid,
+        "status": status,
+        "reason": reason,
+        "question": job.question,
+        "commit": job.commit,
+        "label": job.label,
+        "created_at": job.created_at,
+        "answer": "",
+        "points": [],
+        "unknown": [],
+    }
+
+
+def _result(
+    inp: QaInput,
+    status: str,
+    reason: str,
+    *,
+    answer: str = "",
+    points: list[AnswerPoint] | None = None,
+    unknown: list[str] | None = None,
+) -> dict[str, Any]:
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "rules_version": RULES_VERSION,
+        "status": status,
+        "reason": reason,
+        "answer": answer,
+        "points": [
+            {"text": p.text, "citations": [{"file": c.file, "line": c.line, "quote": c.quote} for c in p.citations]}
+            for p in points or []
+        ],
+        "unknown": list(unknown or []),
+    }
+
+
+class _StoppableModel:
+    """Checks the stop flag before each model call. A stopped question makes no further call."""
+
+    def __init__(self, inner: ModelCaller, cancelled: Callable[[], bool]) -> None:
+        self._inner = inner
+        self._cancelled = cancelled
+
+    def ask(self, prompt: str, system: str, timeout: float):
+        if self._cancelled():
+            raise QaStopped()
+        return self._inner.ask(prompt, system, timeout)
+
+
+def answer_task(inp: QaInput, question: str) -> str:
+    reasons = "\n".join(inp.reasons) if inp.reasons else "không có"
+    return "\n".join([
+        "Answer the question below in Vietnamese, using only the files in the target folder.",
+        f"Commit: {inp.commit}",
+        f"<label>{_escape(inp.label, 'label')}</label>",
+        f"<reasons>{_escape(reasons, 'reasons')}</reasons>",
+        f"<question>{_escape(question, 'question')}</question>",
+    ])
+
+
+def review_task(points: list[AnswerPoint]) -> str:
+    lines = ["Check each numbered point against its cited lines in the target folder."]
+    for number, point in enumerate(points, start=1):
+        lines.append(f"{number}. {point.text}")
+        for cite in point.citations:
+            lines.append(f"   cites {cite.file}:{cite.line} quote: {cite.quote}")
+    return "<draft>\n" + _escape("\n".join(lines), "draft") + "\n</draft>"
+
+
+def _gate(tools: ReadOnlyTools) -> Callable[[Any], str | None]:
+    def gate(report: Answer) -> str | None:
+        for point in report.points:
+            problem = point_problem(tools, point)
+            if problem:
+                return problem
+        return None
+
+    return gate
+
+
+def _salvage(tools: ReadOnlyTools) -> Callable[[str], tuple[Answer, list[str]] | None]:
+    def salvage(raw: str) -> tuple[Answer, list[str]] | None:
+        try:
+            report, dropped = parse_answer_lenient(raw)
+        except FormatError:  # a bad top level: no answer from this reply
+            return None
+        kept = []
+        for point in report.points:
+            problem = point_problem(tools, point)
+            if problem is None:
+                kept.append(point)
+            else:
+                dropped.append(f"point: {problem}")
+        if not kept:
+            return None
+        return Answer(points=tuple(kept), unknown=report.unknown), dropped
+
+    return salvage
+
+__all__ = [
+    "QaInput",
+    "QaJob",
+    "QaStopped",
+    "QuestionError",
+    "answer",
+    "mark_orphan_questions",
+    "normalize_question",
+    "queued_row",
+    "record",
+    "run_question",
+]

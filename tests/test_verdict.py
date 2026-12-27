@@ -336,3 +336,27 @@ def test_every_rule_sentence_fits_the_note_limit_with_the_longest_reason():
                 assert len(note) <= SUMMARY_MAX, (rule, severity, len(note))
             reason = explain_reason(_finding(kind=KIND_CREDENTIAL_ACCESS, severity=severity, rule=rule))
             assert len(reason) <= SUMMARY_MAX, (rule, severity, len(reason))
+
+
+def test_agent_added_note_shows_the_agents_own_sentence():
+    from core.verdict.verdict import explain_note
+
+    concern = Finding(scanner="agent", rule_id="agent", severity="MEDIUM", kind=KIND_OTHER,
+                      message="Hàm này ghi thêm một file cấu hình ngoài thư mục skill.", file="scripts/a.py", line=4)
+    text = explain_note(concern)
+    assert text == (
+        "Agent (MEDIUM): Hàm này ghi thêm một file cấu hình ngoài thư mục skill. "
+        "Không đổi nhãn vì mức MEDIUM của loại này không đủ để đổi nhãn."
+    )
+    assert "một mẫu khác" not in text
+
+
+def test_raised_reason_keeps_the_rule_sentence_first_and_adds_the_agent_message():
+    from core.workflow.check import _raised_reason
+
+    raised = _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", rule="PE3", confidence=0.9)
+    reason = _raised_reason(raised, [raised], "đọc khoá SSH trong cùng hàm")
+    assert reason.startswith("PE3 (HIGH): code đọc file thông tin đăng nhập")
+    assert reason.endswith("Agent ghi: đọc khoá SSH trong cùng hàm")
+    assert len(reason) <= 200
+    assert _raised_reason(raised, [raised], None).startswith("PE3 (HIGH): ")
