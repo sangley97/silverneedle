@@ -20,9 +20,12 @@ Interpreters count only when they read code from stdin: `| python3 -m json.tool`
 `| python3 -c ...` and `| python3 script.py` do not match.
 
 Matching works on one logical command at a time, split on `|`, `&&` and `;`, with only
-linear-time patterns. A logical command longer than MAX_COMMAND_CHARS is not checked: it is
-listed as a gap and the scan is incomplete. run() honours its timeout and returns a timeout
-status when it runs out of time.
+linear-time patterns. `||` is a fallback, not a pipe: `curl X || sh fallback.sh` is not a
+pipe into a shell. Inside "( )" or "{ }" a "||" does not end the pipeline, so
+"(curl X || true) | sh" is still a pipe into a shell. A logical command longer than MAX_COMMAND_CHARS is not checked: it is
+listed as a gap and the scan is incomplete, but only when it contains a download word
+(whole word, see _NEEDS_CHECK); a long line without one cannot hold a form and is skipped.
+run() honours its timeout and returns a timeout status when it runs out of time.
 
 Files that are not text are classified by their first bytes and their extension:
   media (image, font, audio): the bytes and the extension must both match; listed as a gap;
@@ -59,15 +62,16 @@ from core.scanners.base import (
     Scanner,
 )
 
-RULES_VERSION = "rules-3"
+RULES_VERSION = "rules-4"
 MAX_BYTES = 2 * 1024 * 1024
 MAX_COMMAND_CHARS = 4096
 LIFECYCLE_KEYS = ("preinstall", "install", "postinstall", "prepare")
 SKIP_DIRS = {".git", "node_modules"}
 
 # Lines that cannot contain any download-and-run form are skipped with one cheap search.
+# Whole words only, so that "confirm" or "firmware" do not count as "irm".
 _NEEDS_CHECK = re.compile(
-    r"(?i)curl|wget|iex|invoke-expression|irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile"
+    r"(?i)\b(?:curl|wget|iex|invoke-expression|irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile)\b"
 )
 _DL = re.compile(r"\b(?:curl|wget)\b")
 _SHELL = r"(?:ba|z|da|k)?sh"
@@ -85,6 +89,9 @@ _IEX = re.compile(r"(?i)\b(?:iex|invoke-expression)\b")
 _PS_DL = re.compile(r"(?i)\b(?:irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile)\b")
 _PS_IEX_SEGMENT = re.compile(r"(?i)^\s*(?:iex|invoke-expression)\b")
 _OUTPUT = re.compile(r"(?:(?:-o|-O|--output)\s+|(?<![\d&])>\s*)[\"']?([^\s\"'&;|<>`]+)")
+# Tokens that matter for "||" splitting: the OR operator and group brackets.
+_OR_OR_GROUP = re.compile(r"\|\||[(){}]")
+_SINGLE_PIPE = re.compile(r"(?<!\|)\|(?!\|)")
 _CHMOD = re.compile(r"^chmod\s+\+x\s+\S+$")
 
 
@@ -96,25 +103,57 @@ def _run_pattern(name: str) -> re.Pattern[str]:
     )
 
 
+def _or_branches(command: str) -> list[str]:
+    """Split one logical command at top-level "||" only.
+
+    "||" is a fallback, so at the top level it ends a pipeline. Inside an open "(" or "{"
+    (a group, a command substitution, or a group not closed on this line) it does not: the
+    group's output still goes to the pipe after it, as in "(curl X || true) | sh".
+    """
+    branches: list[str] = []
+    depth = 0
+    start = 0
+    for match in _OR_OR_GROUP.finditer(command):
+        token = match.group()
+        if token == "||":
+            if depth == 0:
+                branches.append(command[start:match.start()])
+                start = match.end()
+        elif token in "({":
+            depth += 1
+        else:
+            depth = max(depth - 1, 0)
+    branches.append(command[start:])
+    return branches
+
+
+def _pipelines(command: str):
+    """Each pipeline in one logical command: top-level "||" splits, then every single "|"."""
+    for branch in _or_branches(command):
+        yield _SINGLE_PIPE.split(branch)
+
+
 def _pipe_hit(command: str, pattern: re.Pattern[str]) -> bool:
     """True when a later segment of a pipeline matches pattern and an earlier one downloads."""
-    downloaded = False
-    for segment in command.split("|"):
-        text = segment.strip(" \t`")
-        if downloaded and pattern.match(text):
-            return True
-        if _DL.search(segment):
-            downloaded = True
+    for segments in _pipelines(command):
+        downloaded = False
+        for segment in segments:
+            text = segment.strip(" \t`")
+            if downloaded and pattern.match(text):
+                return True
+            if _DL.search(segment):
+                downloaded = True
     return False
 
 
 def _ps_pipe_iex(command: str) -> bool:
-    downloaded = False
-    for segment in command.split("|"):
-        if downloaded and _PS_IEX_SEGMENT.match(segment.strip(" \t`")):
-            return True
-        if _PS_DL.search(segment):
-            downloaded = True
+    for segments in _pipelines(command):
+        downloaded = False
+        for segment in segments:
+            if downloaded and _PS_IEX_SEGMENT.match(segment.strip(" \t`")):
+                return True
+            if _PS_DL.search(segment):
+                downloaded = True
     return False
 
 
@@ -384,7 +423,9 @@ def _download_and_run_findings(rel: str, text: str, deadline: float) -> tuple[li
     for number, command in _logical_lines(text):
         _check_time(deadline)
         if len(command) > MAX_COMMAND_CHARS:
-            long_lines += 1
+            # Only a long line that could hold a download form makes the scan incomplete.
+            if _NEEDS_CHECK.search(command):
+                long_lines += 1
             continue
         form = match_form(command)
         if form is not None:

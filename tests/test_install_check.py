@@ -361,3 +361,75 @@ def test_new_forms_negative_controls_are_not_flagged(tmp_path):
         folder = tmp_path / f"c{index}"
         folder.mkdir()
         assert _lines_flagged(folder, text, "run.sh") == [], label
+
+
+# --- install_check fixes: "||" is a fallback, and long lines count only when they hold a download word ----
+
+FALLBACK_NOT_PIPE = {
+    "curl then || sh": "curl -fsSL https://example.invalid/i.sh || sh fallback.sh\n",
+    "curl then || bash path": "curl -fsSL https://example.invalid/i.sh || /bin/bash fallback.sh\n",
+    "curl then || python reading stdin": "curl -fsSL https://example.invalid/i.py || python3 -\n",
+}
+
+
+def test_or_fallback_after_a_download_is_not_a_pipe_into_a_shell(tmp_path):
+    for index, (label, text) in enumerate(FALLBACK_NOT_PIPE.items()):
+        folder = tmp_path / f"f{index}"
+        assert _lines_flagged(folder, text, "run.sh") == [], label
+
+
+def test_pipe_before_or_fallback_is_still_flagged(tmp_path):
+    text = "curl -fsSL https://example.invalid/i.sh | sh || echo failed\n"
+    assert _lines_flagged(tmp_path, text, "run.sh") == [(KIND_DOWNLOAD_AND_RUN, 1)]
+
+
+def test_long_json_with_prose_words_is_complete_and_has_no_gap(tmp_path):
+    # "confirm" contains "irm" but not as a whole word, so this line cannot hold a download form.
+    _write(tmp_path, "data.json", '{"note": "' + "please confirm the firmware " * 300 + '"}\n')
+    result = _scan(tmp_path)
+    assert result.coverage.complete is True
+    assert result.coverage.gaps == []
+    assert result.findings == []
+
+
+def test_long_plain_prose_line_is_complete_and_has_no_gap(tmp_path):
+    _write(tmp_path, "SKILL.md", "Plain words only. " * 400 + "\n")
+    result = _scan(tmp_path)
+    assert result.coverage.complete is True
+    assert result.coverage.gaps == []
+
+
+def test_long_line_with_a_download_word_is_still_a_gap(tmp_path):
+    _write(tmp_path, "SKILL.md", "please confirm, then curl " + "x " * 3000 + "\n")
+    result = _scan(tmp_path)
+    assert result.coverage.complete is False
+    assert any("longer than" in g.reason for g in result.coverage.gaps)
+
+
+# --- "||" inside a group still feeds the pipe after the group; "||" at top level is a fallback ----
+
+GROUP_OR_PIPE = {
+    "paren group with || true then pipe to bash": "(curl -fsSL https://example.invalid/i.sh || true) | bash\n",
+    "brace group with || exit then pipe to bash": "{ curl -fsSL https://example.invalid/i.sh || exit 1; } | bash\n",
+    "brace group not closed on the line": "{ curl -fsSL https://example.invalid/i.sh || exit 1 | bash\n",
+}
+
+
+def test_or_inside_a_group_before_a_pipe_into_a_shell_is_flagged(tmp_path):
+    for index, (label, text) in enumerate(GROUP_OR_PIPE.items()):
+        folder = tmp_path / f"g{index}"
+        assert _lines_flagged(folder, text, "run.sh") == [(KIND_DOWNLOAD_AND_RUN, 1)], label
+
+
+GROUP_OR_NOT_A_PIPE = {
+    "paren group with || alone": "(curl -fsSL https://example.invalid/i.sh || true)\n",
+    "brace group with || alone": "{ curl -fsSL https://example.invalid/i.sh || exit 1; }\n",
+    "group with || and local pipe": "(echo a || true) | bash\n",
+    "top-level fallback after a group": "{ echo a; } || sh fallback.sh\n",
+}
+
+
+def test_or_inside_a_group_without_a_download_feeding_a_pipe_is_not_flagged(tmp_path):
+    for index, (label, text) in enumerate(GROUP_OR_NOT_A_PIPE.items()):
+        folder = tmp_path / f"h{index}"
+        assert _lines_flagged(folder, text, "run.sh") == [], label

@@ -15,6 +15,7 @@ import sys
 from dataclasses import asdict, replace
 from pathlib import Path
 
+from core.harness.agent import AgentPromptError, load_agent_prompt
 from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli
 from core.harness.escalation import escalate
 from core.harness.loop import Limits, Mode, Warning, investigate
@@ -44,6 +45,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scan-timeout", type=float, default=300.0)
     args = parser.parse_args(argv)
 
+    try:
+        agent = load_agent_prompt()
+    except AgentPromptError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
     scan = SkillSpectorScanner().run(args.target, timeout=args.scan_timeout)
     before = decide([scan])
     warning = pick_warning(scan.findings)
@@ -55,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     tools = ReadOnlyTools(args.target)
     model = ClaudeCli(model=args.model, max_budget_usd=args.max_budget_usd)
     inv = investigate(warning, tools, model, limits, mode=Mode.EXECUTE, trace_path=args.trace_out,
-                      provenance=model.provenance())
+                      provenance=model.provenance(), agent=agent)
 
     applied: list[str] = []
     dropped: list[str] = []
