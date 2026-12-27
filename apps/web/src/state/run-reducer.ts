@@ -1,0 +1,244 @@
+import type { SilverNeedleEvent, StopReason } from "@/domain/types";
+import { STEP_TEXT, STOP_REASON_TEXT } from "@/domain/labels";
+
+export type Tone = "normal" | "ok" | "warn" | "bad";
+export type RunStatus = "running" | "done" | "failed" | "stopped";
+
+export interface LogLine {
+  seq: number;
+  text: string;
+  tone: Tone;
+}
+
+export interface ScannerInfo {
+  scanner: string;
+  version: string;
+  status: string;
+  scannedCount: number;
+  gaps: string[];
+}
+
+export interface FindingInfo {
+  seq: number;
+  scanner: string;
+  ruleId: string;
+  severity: string;
+  kind: string;
+  tier: "block" | "review" | "note";
+  file: string;
+  line: number;
+}
+
+export interface ApprovalInfo {
+  approvalId: string;
+  action: string;
+  reason: string;
+  decision: "approve" | "deny" | null;
+}
+
+export interface VerdictInfo {
+  label: string;
+  scanned: string[];
+  notScanned: string[];
+  errors: string[];
+}
+
+export interface RunState {
+  runId: string | null;
+  sourceUrl: string;
+  kind: "skill" | "plugin" | "repo" | null;
+  commit: string | null;
+  latestCommit: string | null;
+  status: RunStatus;
+  finishReason: string | null;
+  lastSeq: number;
+  steps: Record<string, "started" | "done" | "failed" | "skipped">;
+  log: LogLine[];
+  scanners: ScannerInfo[];
+  findings: FindingInfo[];
+  modelCalls: number;
+  inputTokens: number;
+  cacheTokens: number;
+  outputTokens: number;
+  toolsBlocked: number;
+  agentStop: StopReason | null;
+  agentTurns: number;
+  approvals: ApprovalInfo[];
+  verdict: VerdictInfo | null;
+}
+
+export const LOG_LIMIT = 300;
+
+export const initialRunState: RunState = {
+  runId: null,
+  sourceUrl: "",
+  kind: null,
+  commit: null,
+  latestCommit: null,
+  status: "running",
+  finishReason: null,
+  lastSeq: 0,
+  steps: {},
+  log: [],
+  scanners: [],
+  findings: [],
+  modelCalls: 0,
+  inputTokens: 0,
+  cacheTokens: 0,
+  outputTokens: 0,
+  toolsBlocked: 0,
+  agentStop: null,
+  agentTurns: 0,
+  approvals: [],
+  verdict: null,
+};
+
+export type RunAction =
+  | { type: "reset"; runId: string; sourceUrl: string }
+  | { type: "snapshot"; commit: string | null; latestCommit: string; status: RunStatus; kind: RunState["kind"] }
+  | { type: "event"; event: SilverNeedleEvent };
+
+export function pendingApprovals(state: RunState): ApprovalInfo[] {
+  return state.approvals.filter((a) => a.decision === null);
+}
+
+// Gộp các dòng giống nhau kèm số lượng, dùng cho danh sách phủ.
+export function groupCounts(lines: string[]): { text: string; count: number }[] {
+  const map = new Map<string, number>();
+  for (const l of lines) map.set(l, (map.get(l) ?? 0) + 1);
+  return [...map.entries()].map(([text, count]) => ({ text, count }));
+}
+
+export function runReducer(state: RunState, action: RunAction): RunState {
+  switch (action.type) {
+    case "reset":
+      return { ...initialRunState, runId: action.runId, sourceUrl: action.sourceUrl };
+    case "snapshot":
+      return {
+        ...state,
+        commit: action.commit,
+        latestCommit: action.latestCommit,
+        status: action.status,
+        kind: action.kind,
+      };
+    case "event":
+      return applyEvent(state, action.event);
+  }
+}
+
+// Sự kiện có seq <= lastSeq đã áp dụng rồi (do phát lại khi nối lại) nên bỏ qua.
+function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
+  if (e.seq <= state.lastSeq) return state;
+  const base: RunState = { ...state, lastSeq: e.seq };
+  const line = (text: string, tone: Tone = "normal"): RunState => ({
+    ...base,
+    log: [...base.log, { seq: e.seq, text, tone }].slice(-LOG_LIMIT),
+  });
+
+  switch (e.type) {
+    case "run.created":
+      return line(`Tạo lượt kiểm tra cho ${e.data.source_url}`);
+    case "run.resumed":
+      return line(`Chạy tiếp từ bước ${e.data.from_step}`, "warn");
+    case "run.finished": {
+      const status: RunStatus = e.data.status;
+      const text =
+        status === "done"
+          ? "Xong: đã có kết luận"
+          : status === "stopped"
+            ? "Đã dừng theo yêu cầu"
+            : "Thất bại";
+      return { ...line(text, status === "done" ? "ok" : "warn"), status, finishReason: e.data.reason };
+    }
+    case "step.started":
+      return {
+        ...line(`Bắt đầu: ${STEP_TEXT[e.data.step] ?? e.data.step}`),
+        steps: { ...base.steps, [e.data.step]: "started" },
+      };
+    case "step.finished":
+      return {
+        ...line(
+          `${e.data.status === "done" ? "Xong" : e.data.status === "failed" ? "Lỗi" : "Bỏ qua"}: ${STEP_TEXT[e.data.step] ?? e.data.step}`,
+          e.data.status === "failed" ? "bad" : "normal",
+        ),
+        steps: { ...base.steps, [e.data.step]: e.data.status },
+      };
+    case "scanner.finished": {
+      const info: ScannerInfo = {
+        scanner: e.data.scanner,
+        version: e.data.version,
+        status: e.data.status,
+        scannedCount: e.data.scanned_count,
+        gaps: e.data.gaps,
+      };
+      return {
+        ...line(`Máy quét ${e.data.scanner} ${e.data.status === "ok" ? "xong" : "không hoàn tất"}: ${e.data.scanned_count} file`, e.data.status === "ok" ? "normal" : "warn"),
+        scanners: [...base.scanners, info],
+      };
+    }
+    case "finding.added": {
+      const tone: Tone = e.data.tier === "block" ? "bad" : e.data.tier === "review" ? "warn" : "normal";
+      const f: FindingInfo = {
+        seq: e.seq,
+        scanner: e.data.scanner,
+        ruleId: e.data.rule_id,
+        severity: e.data.severity,
+        kind: e.data.kind,
+        tier: e.data.tier,
+        file: e.data.file,
+        line: e.data.line,
+      };
+      return {
+        ...line(`Phát hiện ${e.data.rule_id} (${e.data.severity}) ở ${e.data.file}:${e.data.line}`, tone),
+        findings: [...base.findings, f],
+      };
+    }
+    case "model.called":
+      return {
+        ...line(`Gọi mô hình ${e.data.model} (lần thử ${e.data.attempt})`),
+        modelCalls: base.modelCalls + 1,
+        inputTokens: base.inputTokens + e.data.input_tokens,
+        cacheTokens: base.cacheTokens + e.data.cache_read_tokens + e.data.cache_write_tokens,
+        outputTokens: base.outputTokens + e.data.output_tokens,
+      };
+    case "tool.finished":
+      return line(`Công cụ ${e.data.tool}: ${e.data.args_summary}`, e.data.status === "error" ? "warn" : "normal");
+    case "tool.blocked":
+      return { ...line(`Chặn ${e.data.tool}: ${e.data.rule}`, "warn"), toolsBlocked: base.toolsBlocked + 1 };
+    case "agent.finished":
+      return {
+        ...line(`Agent dừng: ${STOP_REASON_TEXT[e.data.stop_reason] ?? e.data.stop_reason}`, e.data.stop_reason === "completed" ? "ok" : "warn"),
+        agentStop: e.data.stop_reason,
+        agentTurns: e.data.turns,
+      };
+    case "approval.requested":
+      return {
+        ...line(`Chờ bạn duyệt: ${e.data.action}`, "warn"),
+        approvals: [
+          ...base.approvals,
+          { approvalId: e.data.approval_id, action: e.data.action, reason: e.data.reason, decision: null },
+        ],
+      };
+    case "approval.resolved":
+      return {
+        ...line(`Bạn đã ${e.data.decision === "approve" ? "duyệt" : "từ chối"}: ${e.data.action}`),
+        approvals: base.approvals.map((a) =>
+          a.approvalId === e.data.approval_id ? { ...a, decision: e.data.decision } : a,
+        ),
+      };
+    case "checkpoint.saved":
+      return line(`Đã lưu điểm chạy tiếp (bước ${e.data.step}, lượt ${e.data.turn})`);
+    case "verdict.decided":
+      return {
+        ...line(`Kết luận: ${e.data.label}`, "ok"),
+        verdict: {
+          label: e.data.label,
+          scanned: e.data.scanned,
+          notScanned: e.data.not_scanned,
+          errors: e.data.errors,
+        },
+      };
+    default:
+      return base;
+  }
+}

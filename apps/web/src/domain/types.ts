@@ -1,0 +1,100 @@
+// Hợp đồng sự kiện theo docs/events-api.md (PR 4). Đây là bản sao kiểu để UI
+// biết hình dạng dữ liệu; không import code từ PR 4 và không đọc core/ ở đây.
+
+export type EventType =
+  | "run.created"
+  | "run.resumed"
+  | "run.finished"
+  | "step.started"
+  | "step.finished"
+  | "scanner.finished"
+  | "finding.added"
+  | "model.called"
+  | "agent.finished"
+  | "tool.finished"
+  | "tool.blocked"
+  | "approval.requested"
+  | "approval.resolved"
+  | "checkpoint.saved"
+  | "verdict.decided";
+
+// 12 giá trị của StopReason trong core/harness/loop.py.
+export type StopReason =
+  | "completed"
+  | "max_turns"
+  | "repeated_action"
+  | "time_limit"
+  | "token_limit"
+  | "no_progress"
+  | "model_failed"
+  | "format_failed"
+  | "output_truncated"
+  | "tool_errors"
+  | "paused_too_long"
+  | "refused";
+
+export interface EventData {
+  "run.created": { source_url: string; commit: string | null; kind: "skill" | "plugin" | "repo" };
+  "run.resumed": { from_step: string; from_turn: number };
+  "run.finished": { status: "done" | "failed" | "stopped"; reason: string };
+  "step.started": { step: string };
+  "step.finished": { step: string; status: "done" | "failed" | "skipped"; duration_ms: number };
+  "scanner.finished": {
+    scanner: string;
+    version: string;
+    status: "ok" | "error" | "timeout";
+    duration_ms: number;
+    scanned_count: number;
+    gaps: string[];
+  };
+  "finding.added": {
+    scanner: string;
+    rule_id: string;
+    severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN";
+    kind: string;
+    tier: "block" | "review" | "note";
+    file: string;
+    line: number;
+  };
+  "model.called": {
+    model: string;
+    input_tokens: number;
+    cache_read_tokens: number;
+    cache_write_tokens: number;
+    output_tokens: number;
+    duration_ms: number;
+    attempt: number;
+  };
+  "agent.finished": { agent: string; stop_reason: StopReason; turns: number };
+  "tool.finished": { tool: string; args_summary: string; status: "ok" | "error"; duration_ms: number };
+  "tool.blocked": { tool: string; args_summary: string; rule: string };
+  "approval.requested": { approval_id: string; action: string; reason: string };
+  "approval.resolved": {
+    approval_id: string;
+    action: string;
+    reason: string;
+    decision: "approve" | "deny";
+  };
+  "checkpoint.saved": { step: string; turn: number; path: string };
+  "verdict.decided": {
+    label: string;
+    scanned: string[];
+    not_scanned: string[];
+    errors: string[];
+  };
+}
+
+export type SilverNeedleEvent = {
+  [K in EventType]: {
+    seq: number;
+    run_id: string;
+    trace_id: string;
+    span_id: string;
+    parent_span_id: string | null;
+    ts: string;
+    type: K;
+    actor: string;
+    schema_version: 1;
+    data: EventData[K];
+  };
+}[EventType];
