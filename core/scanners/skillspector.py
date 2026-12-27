@@ -25,6 +25,7 @@ from core.scanners.base import (
     KIND_DOWNLOAD_AND_RUN,
     KIND_INSTALL_SCRIPT,
     KIND_OTHER,
+    KIND_PROMPT_INJECTION,
     KIND_VULNERABLE_DEPENDENCY,
     SEVERITIES,
     STATUS_ERROR,
@@ -129,26 +130,51 @@ def _finding_from_issue(issue: dict[str, Any]) -> Finding:
         scanner="skillspector",
         rule_id=str(issue.get("id", "")),
         severity=severity,
-        kind=_kind_for(str(issue.get("category", "")), str(issue.get("pattern", ""))),
+        kind=_kind_for(str(issue.get("id", "")), str(issue.get("category", "")), str(issue.get("pattern", ""))),
         message=str(issue.get("explanation") or issue.get("finding") or "").strip(),
         file=location.get("file") or None,
         line=int(line) if isinstance(line, int) else None,
+        confidence=_confidence(issue.get("confidence")),
     )
 
 
-def _kind_for(category: str, pattern: str) -> str:
-    text = f"{category} {pattern}".lower()
-    if "exfiltration" in text or "external transmission" in text:
-        return KIND_DATA_EXFILTRATION
-    if "credential" in text:
-        return KIND_CREDENTIAL_ACCESS
-    if "download" in text and ("execut" in text or "run" in text):
-        return KIND_DOWNLOAD_AND_RUN
-    if "vulnerab" in text:
-        return KIND_VULNERABLE_DEPENDENCY
-    if "install" in text:
+# Exact rule ids and pattern names. A category name is never enough to decide the kind:
+# SkillSpector puts E1 (sends data out) and E2 (reads environment variables) under the same
+# category, and P3 (instructions to send data) under another. Matching by id or exact name
+# keeps those apart. Pattern names are the display names in SkillSpector's PATTERN_NAMES.
+_KIND_BY_ID = {
+    "E1": KIND_DATA_EXFILTRATION,
+    "E2": KIND_CREDENTIAL_ACCESS,
+    "PE3": KIND_CREDENTIAL_ACCESS,
+    "SC2": KIND_DOWNLOAD_AND_RUN,
+    "SC4": KIND_VULNERABLE_DEPENDENCY,
+}
+_KIND_BY_NAME = {
+    "External Transmission": KIND_DATA_EXFILTRATION,
+    "Env Variable Harvesting": KIND_CREDENTIAL_ACCESS,
+    "Credential File Access": KIND_CREDENTIAL_ACCESS,
+    "Credential Access": KIND_CREDENTIAL_ACCESS,
+    "Remote Code Execution": KIND_DOWNLOAD_AND_RUN,
+    "Known Vulnerable Dependency": KIND_VULNERABLE_DEPENDENCY,
+}
+
+
+def _kind_for(rule_id: str, category: str, pattern: str) -> str:
+    if rule_id in _KIND_BY_ID:
+        return _KIND_BY_ID[rule_id]
+    if pattern in _KIND_BY_NAME:
+        return _KIND_BY_NAME[pattern]
+    if category.strip().lower() == "prompt injection":
+        return KIND_PROMPT_INJECTION
+    if "install" in pattern.lower():
         return KIND_INSTALL_SCRIPT
     return KIND_OTHER
+
+
+def _confidence(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if 0.0 <= float(value) <= 1.0 else None
 
 
 def _coverage_from_report(report: dict[str, Any], components: list[str]) -> Coverage:
@@ -161,7 +187,9 @@ def _coverage_from_report(report: dict[str, Any], components: list[str]) -> Cove
             complete=False,
         )
 
-    complete = completeness.get("is_complete") is True and completeness.get("status") == "complete"
+    # is_complete is the scanner's own flag. A status of "complete_with_caveats" is still
+    # complete; the caveats are listed below as gaps. Analyzer failures override the flag.
+    complete = completeness.get("is_complete") is True
 
     for item in completeness.get("ledger_exceptions", []) or []:
         path = item.get("path") or "(unknown file)"
@@ -178,7 +206,6 @@ def _coverage_from_report(report: dict[str, Any], components: list[str]) -> Cove
             gaps.append(Gap(f"analyzer {name}", "not run (LLM analysis off)"))
 
     for limitation in completeness.get("limitations", []) or []:
-        complete = False
         gaps.append(Gap("scan", str(limitation)))
 
     return Coverage(scanned=components, gaps=gaps, complete=complete)

@@ -5,6 +5,7 @@ from core.scanners.base import (
     KIND_INSTALL_SCRIPT,
     KIND_MALICIOUS_PACKAGE,
     KIND_OTHER,
+    KIND_PROMPT_INJECTION,
     KIND_VULNERABLE_DEPENDENCY,
     STATUS_ERROR,
     STATUS_OK,
@@ -17,9 +18,9 @@ from core.scanners.base import (
 from core.verdict import Label, decide
 
 
-def _finding(kind=KIND_OTHER, severity="HIGH", file="SKILL.md", line=3, rule="R1"):
+def _finding(kind=KIND_OTHER, severity="HIGH", file="SKILL.md", line=3, rule="R1", confidence=0.9):
     return Finding(scanner="skillspector", rule_id=rule, severity=severity, kind=kind,
-                   message="msg", file=file, line=line)
+                   message="msg", file=file, line=line, confidence=confidence)
 
 
 def _result(findings=(), complete=True, status=STATUS_OK, gaps=(), error=None):
@@ -73,13 +74,13 @@ def test_unsupported_language_forces_insufficient_even_when_clean():
 
 
 def test_confirmed_download_and_run_with_file_and_line_is_not_recommended():
-    verdict = decide([_result([_finding(kind=KIND_DOWNLOAD_AND_RUN, severity="HIGH")])])
+    verdict = decide([_result([_finding(kind=KIND_DOWNLOAD_AND_RUN, severity="HIGH", confidence=None)])])
     assert verdict.label is Label.NOT_RECOMMENDED
 
 
-def test_confirmed_exfiltration_with_file_and_line_is_not_recommended():
-    verdict = decide([_result([_finding(kind=KIND_DATA_EXFILTRATION, severity="CRITICAL")])])
-    assert verdict.label is Label.NOT_RECOMMENDED
+def test_download_and_run_without_line_is_not_blocking_but_needs_review():
+    verdict = decide([_result([_finding(kind=KIND_DOWNLOAD_AND_RUN, severity="HIGH", line=None)])])
+    assert verdict.label is Label.REVIEW
 
 
 def test_malicious_package_is_not_recommended_regardless_of_location():
@@ -87,50 +88,9 @@ def test_malicious_package_is_not_recommended_regardless_of_location():
     assert verdict.label is Label.NOT_RECOMMENDED
 
 
-def test_exfiltration_without_line_is_not_blocking_but_needs_review():
-    verdict = decide([_result([_finding(kind=KIND_DATA_EXFILTRATION, severity="HIGH", line=None)])])
-    assert verdict.label is Label.REVIEW
-
-
-def test_high_credential_access_needs_review_not_not_recommended():
-    verdict = decide([_result([_finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH")])])
-    assert verdict.label is Label.REVIEW
-
-
-def test_medium_finding_needs_review():
-    verdict = decide([_result([_finding(severity="MEDIUM")])])
-    assert verdict.label is Label.REVIEW
-
-
-def test_unknown_severity_needs_review():
-    verdict = decide([_result([_finding(severity="UNKNOWN")])])
-    assert verdict.label is Label.REVIEW
-
-
-def test_install_script_needs_review_even_at_low_severity():
-    verdict = decide([_result([_finding(kind=KIND_INSTALL_SCRIPT, severity="LOW")])])
-    assert verdict.label is Label.REVIEW
-
-
-def test_vulnerable_dependency_high_needs_review():
-    verdict = decide([_result([_finding(kind=KIND_VULNERABLE_DEPENDENCY, severity="HIGH")])])
-    assert verdict.label is Label.REVIEW
-
-
-def test_review_wins_over_incomplete_scan():
-    verdict = decide([_result([_finding(severity="HIGH")], complete=False)])
-    assert verdict.label is Label.REVIEW
-    assert verdict.not_scanned  # the gap is still shown next to the label
-
-
-def test_low_finding_needs_review_and_never_reads_as_no_issues():
-    verdict = decide([_result([_finding(severity="LOW")])])
-    assert verdict.label is Label.REVIEW
-    assert verdict.evidence == ["[LOW] SKILL.md:3: msg"]
-
-
-def test_low_finding_on_complete_scan_is_still_review():
-    verdict = decide([_result([_finding(kind=KIND_OTHER, severity="LOW", file=None, line=None)])])
+def test_exfiltration_alone_at_critical_is_review_not_not_recommended():
+    # A send-data finding by itself is not enough to block; it needs a confident credential read nearby.
+    verdict = decide([_result([_finding(kind=KIND_DATA_EXFILTRATION, severity="CRITICAL")])])
     assert verdict.label is Label.REVIEW
 
 
@@ -139,33 +99,64 @@ def test_medium_exfiltration_alone_stays_review():
     assert verdict.label is Label.REVIEW
 
 
-def test_credential_read_and_exfiltration_on_same_file_and_line_is_not_recommended():
+def test_exfiltration_without_line_is_review():
+    verdict = decide([_result([_finding(kind=KIND_DATA_EXFILTRATION, severity="HIGH", line=None)])])
+    assert verdict.label is Label.REVIEW
+
+
+def test_env_variable_read_alone_is_review_not_not_recommended():
+    # E2 is a credential read. Even confident and HIGH, it alone is review, never a block.
+    verdict = decide([_result([_finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", confidence=0.9)])])
+    assert verdict.label is Label.REVIEW
+
+
+def test_credential_read_below_confidence_threshold_is_a_note_only():
+    verdict = decide([_result([_finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", confidence=0.5)])])
+    assert verdict.label is Label.NO_ISSUES_SEEN
+    assert verdict.notes == ["[HIGH] SKILL.md:3: msg"]
+
+
+def test_medium_credential_read_with_confidence_is_review():
+    verdict = decide([_result([_finding(kind=KIND_CREDENTIAL_ACCESS, severity="MEDIUM", confidence=0.9)])])
+    assert verdict.label is Label.REVIEW
+
+
+def test_credential_read_and_exfiltration_on_same_line_is_not_recommended():
     findings = [
-        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file="SKILL.md", line=14),
+        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file="SKILL.md", line=14, confidence=0.9),
         _finding(kind=KIND_DATA_EXFILTRATION, severity="MEDIUM", file="SKILL.md", line=14, rule="E1"),
     ]
     assert decide([_result(findings)]).label is Label.NOT_RECOMMENDED
 
 
-def test_pair_holds_even_when_both_findings_are_low_severity():
+def test_pair_within_three_lines_is_not_recommended():
+    # A curl command wrapped with a trailing backslash puts the send on the next line.
     findings = [
-        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="LOW", file="a.py", line=2),
-        _finding(kind=KIND_DATA_EXFILTRATION, severity="LOW", file="a.py", line=2, rule="E1"),
+        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file="SKILL.md", line=14, confidence=0.9),
+        _finding(kind=KIND_DATA_EXFILTRATION, severity="MEDIUM", file="SKILL.md", line=17, rule="E1"),
     ]
     assert decide([_result(findings)]).label is Label.NOT_RECOMMENDED
 
 
-def test_credential_read_and_exfiltration_on_different_lines_is_only_review():
+def test_pair_four_lines_apart_is_only_review():
     findings = [
-        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file="SKILL.md", line=14),
-        _finding(kind=KIND_DATA_EXFILTRATION, severity="MEDIUM", file="SKILL.md", line=15, rule="E1"),
+        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file="SKILL.md", line=14, confidence=0.9),
+        _finding(kind=KIND_DATA_EXFILTRATION, severity="MEDIUM", file="SKILL.md", line=18, rule="E1"),
     ]
     assert decide([_result(findings)]).label is Label.REVIEW
 
 
-def test_credential_read_and_exfiltration_in_different_files_is_only_review():
+def test_pair_with_low_confidence_credential_read_is_only_review():
     findings = [
-        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file="a.sh", line=3),
+        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file="SKILL.md", line=14, confidence=0.5),
+        _finding(kind=KIND_DATA_EXFILTRATION, severity="MEDIUM", file="SKILL.md", line=14, rule="E1"),
+    ]
+    assert decide([_result(findings)]).label is Label.REVIEW
+
+
+def test_pair_in_different_files_is_only_review():
+    findings = [
+        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file="a.sh", line=3, confidence=0.9),
         _finding(kind=KIND_DATA_EXFILTRATION, severity="MEDIUM", file="b.sh", line=3, rule="E1"),
     ]
     assert decide([_result(findings)]).label is Label.REVIEW
@@ -173,10 +164,90 @@ def test_credential_read_and_exfiltration_in_different_files_is_only_review():
 
 def test_pair_without_location_does_not_block():
     findings = [
-        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file=None, line=None),
+        _finding(kind=KIND_CREDENTIAL_ACCESS, severity="HIGH", file=None, line=None, confidence=0.9),
         _finding(kind=KIND_DATA_EXFILTRATION, severity="MEDIUM", file=None, line=None, rule="E1"),
     ]
     assert decide([_result(findings)]).label is Label.REVIEW
+
+
+def test_high_finding_with_confidence_is_review():
+    verdict = decide([_result([_finding(severity="HIGH", confidence=0.8)])])
+    assert verdict.label is Label.REVIEW
+
+
+def test_high_finding_below_confidence_is_note_only():
+    verdict = decide([_result([_finding(severity="HIGH", confidence=0.5)])])
+    assert verdict.label is Label.NO_ISSUES_SEEN
+    assert verdict.notes and verdict.evidence == verdict.notes
+
+
+def test_high_finding_without_confidence_is_review_not_silently_dropped():
+    verdict = decide([_result([_finding(severity="HIGH", confidence=None)])])
+    assert verdict.label is Label.REVIEW
+
+
+def test_medium_other_kind_is_note_only():
+    verdict = decide([_result([_finding(kind=KIND_OTHER, severity="MEDIUM")])])
+    assert verdict.label is Label.NO_ISSUES_SEEN
+    assert verdict.notes == ["[MEDIUM] SKILL.md:3: msg"]
+
+
+def test_low_finding_is_note_only_and_never_reads_as_no_issues_without_the_note():
+    verdict = decide([_result([_finding(severity="LOW")])])
+    assert verdict.label is Label.NO_ISSUES_SEEN
+    assert verdict.evidence == ["[LOW] SKILL.md:3: msg"]
+    assert verdict.notes == ["[LOW] SKILL.md:3: msg"]
+
+
+def test_low_finding_on_incomplete_scan_is_insufficient():
+    verdict = decide([_result([_finding(severity="LOW")], complete=False)])
+    assert verdict.label is Label.INSUFFICIENT
+
+
+def test_medium_prompt_injection_needs_review_without_confidence_threshold():
+    verdict = decide([_result([_finding(kind=KIND_PROMPT_INJECTION, severity="MEDIUM", confidence=0.4)])])
+    assert verdict.label is Label.REVIEW
+
+
+def test_low_prompt_injection_is_note_only():
+    verdict = decide([_result([_finding(kind=KIND_PROMPT_INJECTION, severity="LOW", confidence=0.9)])])
+    assert verdict.label is Label.NO_ISSUES_SEEN
+
+
+def test_install_script_at_medium_needs_review_without_confidence_threshold():
+    verdict = decide([_result([_finding(kind=KIND_INSTALL_SCRIPT, severity="MEDIUM", confidence=0.3)])])
+    assert verdict.label is Label.REVIEW
+
+
+def test_install_script_at_low_is_note_only():
+    verdict = decide([_result([_finding(kind=KIND_INSTALL_SCRIPT, severity="LOW")])])
+    assert verdict.label is Label.NO_ISSUES_SEEN
+
+
+def test_unknown_severity_needs_review():
+    verdict = decide([_result([_finding(severity="UNKNOWN", confidence=None)])])
+    assert verdict.label is Label.REVIEW
+
+
+def test_vulnerable_dependency_high_needs_review():
+    verdict = decide([_result([_finding(kind=KIND_VULNERABLE_DEPENDENCY, severity="HIGH", confidence=0.9)])])
+    assert verdict.label is Label.REVIEW
+
+
+def test_review_wins_over_incomplete_scan():
+    verdict = decide([_result([_finding(severity="HIGH", confidence=0.9)], complete=False)])
+    assert verdict.label is Label.REVIEW
+    assert verdict.not_scanned  # the gap is still shown next to the label
+
+
+def test_incomplete_scan_with_only_a_note_is_insufficient_not_no_issues():
+    verdict = decide([_result([_finding(severity="LOW")], complete=False, gaps=[Gap("SKILL.md", "x")])])
+    assert verdict.label is Label.INSUFFICIENT
+
+
+def test_low_finding_on_complete_scan_is_note_only():
+    verdict = decide([_result([_finding(kind=KIND_OTHER, severity="LOW", file=None, line=None)])])
+    assert verdict.label is Label.NO_ISSUES_SEEN
 
 
 def test_evidence_names_file_and_line():

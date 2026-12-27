@@ -19,6 +19,7 @@ KIND_DATA_EXFILTRATION = "data_exfiltration"  # sends local data to an outside h
 KIND_CREDENTIAL_ACCESS = "credential_access"  # reads keys or credential files
 KIND_INSTALL_SCRIPT = "install_script"  # runs code automatically on install
 KIND_VULNERABLE_DEPENDENCY = "vulnerable_dependency"  # known vulnerability in a library
+KIND_PROMPT_INJECTION = "prompt_injection"  # text that tries to override the agent's instructions
 KIND_OTHER = "other"
 
 SEVERITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL", "UNKNOWN")
@@ -38,6 +39,8 @@ class Finding:
     message: str
     file: str | None = None
     line: int | None = None
+    # Scanner's own confidence in 0..1, or None when the scanner gave none.
+    confidence: float | None = None
 
 
 @dataclass(frozen=True)

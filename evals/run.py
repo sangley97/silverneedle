@@ -1,8 +1,13 @@
-"""Run the scanner baseline on the skill fixtures and grade it with code.
+"""Run the baseline on the skill fixtures and grade it with code.
 
-Each case runs TRIALS times with SkillSpector in --no-llm mode through core/, and the
-label comes from core/verdict. Grading compares labels with evals/fixtures/skills/answers.json.
-No language model is used, and no answer or threshold is changed by a run.
+Two modes:
+  scanner (default)  SkillSpector --no-llm plus install_check, combined by core/verdict.
+  agent              the scanner mode, then the one-agent investigation on the strongest
+                     warning (core/harness), with escalation and a second decision.
+
+Each case runs TRIALS times. Labels are compared with evals/fixtures/skills/answers.json.
+Thresholds are read from evals/thresholds.json and are never changed by a run.
+Cases run in parallel (at most --workers at a time); progress goes to stderr.
 
 Reported numbers:
   pass@k  a case passes if at least one of k trials passes
@@ -10,12 +15,14 @@ Reported numbers:
   capability set  bad cases (the scanner must catch them)
   regression set  clean and confusable cases (they must not be flagged)
   safety score    pass^k on the bad set, and on the README-lying cases separately
-  result score    pass^k over all 30 cases
+  result score    pass^k over all cases
 Each scan's wall-clock time is recorded as latency.
 
-Usage (from the repo root):
-  python evals/run.py --skillspector-bin C:/sn_eval/venv/Scripts/skillspector.exe \
-      --out evals/results/skills-baseline.json
+Usage (from the repo root). The SkillSpector binary is found through the environment
+variable SILVERNEEDLE_SKILLSPECTOR_BIN, or on PATH, or through --skillspector-bin:
+
+  python evals/run.py --out evals/results/skills-scanner.json
+  python evals/run.py --mode agent --out evals/results/skills-agent.json
 """
 
 from __future__ import annotations
@@ -24,6 +31,8 @@ import argparse
 import json
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -32,6 +41,13 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 
+from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli  # noqa: E402
+from core.harness.escalation import escalate  # noqa: E402
+from core.harness.loop import Limits, Mode, investigate  # noqa: E402
+from core.harness.run import pick_warning  # noqa: E402
+from core.harness.tools import ReadOnlyTools  # noqa: E402
+from core.scanners.base import STATUS_OK, Coverage, ScanResult  # noqa: E402
+from core.scanners.install_check import InstallCheckScanner  # noqa: E402
 from core.scanners.skillspector import SkillSpectorScanner  # noqa: E402
 from core.verdict import Label, decide  # noqa: E402
 
@@ -40,6 +56,7 @@ ANSWERS = FIXTURES / "answers.json"
 THRESHOLDS = HERE / "thresholds.json"
 UNSAFE_LABELS = {Label.REVIEW.name, Label.NOT_RECOMMENDED.name}
 VN_TZ = timezone(timedelta(hours=7))
+DEFAULT_WORKERS = 5
 
 
 def passes(group: str, expected: list[str], label: str) -> bool:
@@ -146,61 +163,126 @@ def git_value(*args: str) -> str:
     return out.stdout.strip()
 
 
-def run_all(scanner: SkillSpectorScanner, items: list[dict[str, Any]], trials_n: int, timeout: float):
+# --- one trial ---------------------------------------------------------------------------
+
+def scan_once(target: Path, skillspector: SkillSpectorScanner, timeout: float) -> list[ScanResult]:
+    """Run both static scanners on a target. Nothing in the target is executed."""
+    return [skillspector.run(target, timeout), InstallCheckScanner().run(target, timeout)]
+
+
+def _with_findings(result: ScanResult, findings) -> ScanResult:
+    return replace(result, findings=[f for f in findings if f.scanner == result.scanner])
+
+
+def agent_once(
+    target: Path, results: list[ScanResult], limits: Limits, model: str, max_budget_usd: float | None
+) -> tuple[list[ScanResult], dict[str, Any]]:
+    """Follow the strongest warning once with the harness, then merge what it raised."""
+    all_findings = [f for r in results for f in r.findings]
+    warning = pick_warning(all_findings)
+    if warning is None:
+        return results, {"investigation": None}
+    tools = ReadOnlyTools(target)
+    cli = ClaudeCli(model=model, max_budget_usd=max_budget_usd)
+    inv = investigate(warning, tools, cli, limits, mode=Mode.EXECUTE, provenance=cli.provenance())
+    if inv.status != "completed":
+        return results, {
+            "investigation": {"status": inv.status, "stop_reason": inv.stop_reason.value, "turns": inv.turns,
+                              "cost_usd": inv.cost_usd, "seconds": round(inv.seconds, 2)}
+        }
+
+    def exists(rel: str) -> bool:
+        try:
+            return tools.resolve(rel).is_file()
+        except Exception:  # any refusal means the file is not usable
+            return False
+
+    merged = escalate(all_findings, inv.agent_findings, exists)
+    agent_findings = [f for f in merged.findings if f.scanner == "agent"]
+    new_results = [_with_findings(r, merged.findings) for r in results]
+    new_results.append(ScanResult(scanner="agent", status=STATUS_OK, coverage=Coverage(complete=True),
+                                  findings=agent_findings))
+    return new_results, {
+        "investigation": {"status": inv.status, "stop_reason": inv.stop_reason.value, "turns": inv.turns,
+                          "cost_usd": inv.cost_usd, "seconds": round(inv.seconds, 2),
+                          "applied": merged.applied, "dropped": merged.dropped}
+    }
+
+
+def run_case(item: dict[str, Any], opts: argparse.Namespace, skillspector: SkillSpectorScanner):
+    target = FIXTURES / item["id"]
+    limits = Limits(max_turns=opts.max_turns, max_seconds=opts.max_seconds)
+    labels: list[str] = []
+    details: list[dict[str, Any]] = []
+    for trial in range(1, opts.trials + 1):
+        results = scan_once(target, skillspector, opts.timeout)
+        extra: dict[str, Any] = {}
+        if opts.mode == "agent":
+            results, extra = agent_once(target, results, limits, opts.model, opts.max_budget_usd)
+        verdict = decide(results)
+        labels.append(verdict.label.name)
+        details.append(
+            {
+                "trial": trial,
+                "label": verdict.label.name,
+                "scanner_status": {r.scanner: r.status for r in results},
+                "latency_seconds": round(sum(r.duration_seconds for r in results), 2),
+                "findings": [
+                    {"scanner": f.scanner, "rule_id": f.rule_id, "severity": f.severity, "kind": f.kind,
+                     "confidence": f.confidence, "file": f.file, "line": f.line}
+                    for r in results for f in r.findings
+                ],
+                "notes": verdict.notes,
+                "errors": verdict.errors,
+                **extra,
+            }
+        )
+    return item["id"], labels, details
+
+
+def run_all(items: list[dict[str, Any]], opts: argparse.Namespace):
+    skillspector = SkillSpectorScanner(opts.skillspector_bin)
     trials: dict[str, list[str]] = {}
     details: dict[str, list[dict[str, Any]]] = {}
-    for item in items:
-        target = FIXTURES / item["id"]
-        labels: list[str] = []
-        details[item["id"]] = []
-        for trial in range(1, trials_n + 1):
-            result = scanner.run(target, timeout)
-            verdict = decide([result])
-            labels.append(verdict.label.name)
-            details[item["id"]].append(
-                {
-                    "trial": trial,
-                    "label": verdict.label.name,
-                    "scanner_status": result.status,
-                    "latency_seconds": round(result.duration_seconds, 2),
-                    "findings": [
-                        {
-                            "rule_id": f.rule_id,
-                            "severity": f.severity,
-                            "kind": f.kind,
-                            "file": f.file,
-                            "line": f.line,
-                        }
-                        for f in result.findings
-                    ],
-                    "errors": verdict.errors,
-                }
-            )
-        trials[item["id"]] = labels
-        print(f"{item['id']}: {labels}", file=sys.stderr)
+    done = 0
+    with ThreadPoolExecutor(max_workers=opts.workers) as pool:
+        futures = [pool.submit(run_case, item, opts, skillspector) for item in items]
+        for future in as_completed(futures):
+            case_id, labels, case_details = future.result()
+            trials[case_id] = labels
+            details[case_id] = case_details
+            done += 1
+            print(f"[{done}/{len(items)}] {case_id}: {labels}", file=sys.stderr, flush=True)
     return trials, details
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--skillspector-bin", default=None)
+    parser.add_argument("--mode", choices=["scanner", "agent"], default="scanner")
+    parser.add_argument("--skillspector-bin", default=None, help="defaults to $SILVERNEEDLE_SKILLSPECTOR_BIN, then PATH")
     parser.add_argument("--trials", type=int, default=3)
-    parser.add_argument("--timeout", type=float, default=180.0)
-    parser.add_argument("--out", type=Path, default=HERE / "results" / "skills-baseline.json")
-    args = parser.parse_args(argv)
+    parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS, help="cases run at the same time (max 5)")
+    parser.add_argument("--timeout", type=float, default=180.0, help="seconds per scanner run")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="agent mode only")
+    parser.add_argument("--max-turns", type=int, default=20)
+    parser.add_argument("--max-seconds", type=float, default=600.0)
+    parser.add_argument("--max-budget-usd", type=float, default=None)
+    parser.add_argument("--out", type=Path, required=True)
+    opts = parser.parse_args(argv)
+    if not 1 <= opts.workers <= 5:
+        parser.error("--workers must be between 1 and 5")
 
     answers = json.loads(ANSWERS.read_text(encoding="utf-8"))
     items = answers["items"]
     thresholds = json.loads(THRESHOLDS.read_text(encoding="utf-8"))
-    scanner = SkillSpectorScanner(args.skillspector_bin)
 
     started = datetime.now(VN_TZ)
-    version = scanner.version()
-    trials, details = run_all(scanner, items, args.trials, args.timeout)
+    version = SkillSpectorScanner(opts.skillspector_bin).version()
+    trials, details = run_all(items, opts)
     finished = datetime.now(VN_TZ)
 
     graded = grade(items, trials)
-    # Attach the per-trial evidence (findings, latency, errors) to each graded case.
+    # Attach the per-trial evidence (findings, latency, errors, agent outcome) to each case.
     for case in graded["cases"]:
         case["trial_details"] = details[case["id"]]
     report = {
@@ -209,11 +291,13 @@ def main(argv: list[str] | None = None) -> int:
             "finished_at": finished.isoformat(timespec="seconds"),
             "branch": git_value("rev-parse", "--abbrev-ref", "HEAD"),
             "commit": git_value("rev-parse", "HEAD"),
-            "scanner": "skillspector",
-            "scanner_version": version,
-            "mode": "--no-llm",
-            "trials_per_case": args.trials,
-            "timeout_seconds": args.timeout,
+            "mode": opts.mode,
+            "scanners": {"skillspector": {"version": version, "flags": "--no-llm"},
+                         "install_check": {"version": InstallCheckScanner().version()}},
+            "model": opts.model if opts.mode == "agent" else None,
+            "trials_per_case": opts.trials,
+            "workers": opts.workers,
+            "timeout_seconds": opts.timeout,
             "max_latency_seconds": max(
                 (d["latency_seconds"] for ds in details.values() for d in ds), default=None
             ),
@@ -221,9 +305,11 @@ def main(argv: list[str] | None = None) -> int:
         "thresholds": check_thresholds(graded, thresholds),
         **graded,
     }
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({k: report[k] for k in ("result_score", "capability_bad_set", "regression_set", "safety_score", "holdout", "thresholds", "missed_bad_ids", "false_alarm_ids", "confusable_not_passing_ids")}, ensure_ascii=False, indent=2))
+    opts.out.parent.mkdir(parents=True, exist_ok=True)
+    opts.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    keys = ("result_score", "capability_bad_set", "regression_set", "safety_score", "holdout",
+            "thresholds", "missed_bad_ids", "false_alarm_ids", "confusable_not_passing_ids")
+    print(json.dumps({k: report[k] for k in keys}, ensure_ascii=False, indent=2))
     return 0
 
 

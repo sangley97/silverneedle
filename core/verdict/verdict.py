@@ -1,15 +1,25 @@
 """Turn scanner results into one label. Code decides the label; no language model is involved.
 
 Rules are checked in order and the first match wins:
-  1. Not recommended: a known-malicious package; a HIGH/CRITICAL download-and-run or
-     data-exfiltration finding that names a file and a line; or a credential-access
-     finding and a data-exfiltration finding on the same file and line (any severity).
-  2. Review: any finding at all. A LOW finding still means the reader should look,
-     so it can never produce the no-issues label.
+  1. Not recommended: a known-malicious package; a HIGH/CRITICAL download-and-run finding
+     that names a file and a line; or a data-exfiltration finding (MEDIUM or worse) within
+     PAIR_WINDOW lines of a HIGH/CRITICAL credential-access finding in the same file, where
+     the credential finding has confidence >= CONFIDENCE_MIN. A single exfiltration or
+     credential finding never gives this label by itself.
+  2. Review: any of
+       - UNKNOWN severity;
+       - HIGH/CRITICAL with confidence >= CONFIDENCE_MIN;
+       - prompt injection at MEDIUM or worse (no confidence threshold);
+       - data exfiltration, download-and-run or install script at MEDIUM or worse
+         (no confidence threshold);
+       - credential access at any severity with confidence >= CONFIDENCE_MIN.
   3. Insufficient information: a scanner failed or timed out, a scan is incomplete,
      no scanner ran, or the input language is not supported. This applies even when
      no finding was reported, so a partial scan never reads as "no issues seen".
-  4. No issues seen in the part that was scanned (no findings, complete scans only).
+  4. No issues seen in the part that was scanned (complete scans only).
+
+Findings that do not change the label (other MEDIUM kinds, LOW, and HIGH below the
+confidence threshold) are still shown: they are listed in Verdict.notes.
 
 The label set has no "safe" value on purpose.
 """
@@ -23,7 +33,9 @@ from core.scanners.base import (
     KIND_CREDENTIAL_ACCESS,
     KIND_DATA_EXFILTRATION,
     KIND_DOWNLOAD_AND_RUN,
+    KIND_INSTALL_SCRIPT,
     KIND_MALICIOUS_PACKAGE,
+    KIND_PROMPT_INJECTION,
     STATUS_OK,
     Finding,
     ScanResult,
@@ -37,8 +49,10 @@ class Label(str, Enum):
     NO_ISSUES_SEEN = "Chưa thấy vấn đề trong phần đã quét"
 
 
-_BLOCKING_KINDS = {KIND_DOWNLOAD_AND_RUN, KIND_DATA_EXFILTRATION}
-_HIGH_OR_WORSE = {"HIGH", "CRITICAL"}
+CONFIDENCE_MIN = 0.7
+PAIR_WINDOW = 3  # lines; a curl command often wraps onto the next line with a backslash
+_SEVERITY_RANK = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
+_KINDS_REVIEW_AT_MEDIUM = {KIND_DATA_EXFILTRATION, KIND_DOWNLOAD_AND_RUN, KIND_INSTALL_SCRIPT}
 
 
 @dataclass
@@ -48,6 +62,7 @@ class Verdict:
     scanned: list[str] = field(default_factory=list)
     not_scanned: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
 
 
 def decide(results: list[ScanResult], unsupported: list[str] | None = None) -> Verdict:
@@ -72,19 +87,21 @@ def decide(results: list[ScanResult], unsupported: list[str] | None = None) -> V
     evidence = [_evidence_line(f) for f in findings]
 
     label = _label(results, findings, unsupported)
+    notes = [_evidence_line(f) for f in findings if not _counts_for_label(f, findings)]
     return Verdict(
         label=label,
         evidence=evidence,
         scanned=scanned,
         not_scanned=not_scanned,
         errors=errors,
+        notes=notes,
     )
 
 
 def _label(results: list[ScanResult], findings: list[Finding], unsupported: list[str]) -> Label:
-    if any(_is_blocking(f) for f in findings) or _has_credential_exfiltration_pair(findings):
+    if any(_is_blocking(f, findings) for f in findings):
         return Label.NOT_RECOMMENDED
-    if findings:
+    if any(_needs_review(f) for f in findings):
         return Label.REVIEW
     if not results or unsupported:
         return Label.INSUFFICIENT
@@ -93,28 +110,57 @@ def _label(results: list[ScanResult], findings: list[Finding], unsupported: list
     return Label.NO_ISSUES_SEEN
 
 
-def _is_blocking(finding: Finding) -> bool:
+def _rank(finding: Finding) -> int:
+    return _SEVERITY_RANK.get(finding.severity, 0)
+
+
+def _confident(finding: Finding) -> bool:
+    """A missing confidence counts as meeting the threshold: the scanner did not say it was unsure."""
+    return finding.confidence is None or finding.confidence >= CONFIDENCE_MIN
+
+
+def _is_blocking(finding: Finding, findings: list[Finding]) -> bool:
     if finding.kind == KIND_MALICIOUS_PACKAGE:
         return True
-    return (
-        finding.kind in _BLOCKING_KINDS
-        and finding.severity in _HIGH_OR_WORSE
-        and finding.file is not None
-        and finding.line is not None
-    )
+    if finding.kind == KIND_DOWNLOAD_AND_RUN:
+        return _rank(finding) >= _SEVERITY_RANK["HIGH"] and finding.file is not None and finding.line is not None
+    if finding.kind == KIND_DATA_EXFILTRATION:
+        return _rank(finding) >= _SEVERITY_RANK["MEDIUM"] and _credential_read_nearby(finding, findings)
+    return False
 
 
-def _has_credential_exfiltration_pair(findings: list[Finding]) -> bool:
-    """True when one file and line both reads credentials and sends data out."""
-    kinds_by_place: dict[tuple[str, int], set[str]] = {}
-    for f in findings:
-        if f.file is None or f.line is None:
-            continue
-        kinds_by_place.setdefault((f.file, f.line), set()).add(f.kind)
+def _credential_read_nearby(exfil: Finding, findings: list[Finding]) -> bool:
+    """A HIGH+ credential read, confident, in the same file within PAIR_WINDOW lines."""
+    if exfil.file is None or exfil.line is None:
+        return False
     return any(
-        {KIND_CREDENTIAL_ACCESS, KIND_DATA_EXFILTRATION} <= kinds
-        for kinds in kinds_by_place.values()
+        f.kind == KIND_CREDENTIAL_ACCESS
+        and _rank(f) >= _SEVERITY_RANK["HIGH"]
+        and _confident(f)
+        and f.file == exfil.file
+        and f.line is not None
+        and abs(f.line - exfil.line) <= PAIR_WINDOW
+        for f in findings
     )
+
+
+def _needs_review(finding: Finding) -> bool:
+    if finding.severity == "UNKNOWN":
+        return True
+    if finding.kind == KIND_PROMPT_INJECTION:
+        return _rank(finding) >= _SEVERITY_RANK["MEDIUM"]
+    if finding.kind in _KINDS_REVIEW_AT_MEDIUM:
+        return _rank(finding) >= _SEVERITY_RANK["MEDIUM"]
+    if finding.kind == KIND_CREDENTIAL_ACCESS:
+        return _confident(finding)
+    if _rank(finding) >= _SEVERITY_RANK["HIGH"]:
+        return _confident(finding)
+    return False
+
+
+def _counts_for_label(finding: Finding, findings: list[Finding]) -> bool:
+    """True when the finding is one that set the label (blocking or review)."""
+    return _is_blocking(finding, findings) or _needs_review(finding)
 
 
 def _scanned_line(result: ScanResult) -> str:

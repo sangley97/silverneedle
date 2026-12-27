@@ -38,5 +38,5 @@ api = [
 api-test = ["httpx==0.28.1", "pytest==8.4.2"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "evals/tests"]
 pythonpath = ["."]

@@ -63,13 +63,13 @@ def test_agent_file_that_does_not_exist_is_dropped():
 
 def test_agent_raise_cannot_create_a_block_without_a_scanner_pair():
     # The scanner saw only a MEDIUM data-exfiltration line. The agent raises it to HIGH.
-    # That gives REVIEW-or-block only through the normal HIGH rule, which needs file and line.
+    # A sending-data finding alone never gives NOT_RECOMMENDED; it gives REVIEW.
     base = [_f("MEDIUM", kind="data_exfiltration", rule="E1")]
     out = escalate(base, [AgentFinding("SKILL.md", 14, "q", "HIGH", "sends data")], _exists)
     assert out.findings[0].severity == "HIGH"
     result = ScanResult(scanner="skillspector", status=STATUS_OK, coverage=Coverage(scanned=["x"], complete=True),
                         findings=out.findings)
-    assert decide([result]).label is Label.NOT_RECOMMENDED
+    assert decide([result]).label is Label.REVIEW
 
 
 # --- claude CLI wrapper, with subprocess faked -----------------------------------------

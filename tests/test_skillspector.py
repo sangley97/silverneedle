@@ -80,9 +80,17 @@ def test_partial_ledger_marks_scan_incomplete_and_lists_the_gap():
     assert "status degraded" in reasons
 
 
-def test_limitations_make_scan_incomplete():
+def test_limitations_are_gaps_not_incomplete_when_is_complete_is_true():
+    # is_complete is the scanner's own flag; a caveat is listed but does not flip it.
     result = _parse(_report(limitations=["something was skipped"]))
-    assert result.coverage.complete is False
+    assert result.coverage.complete is True
+    assert any("something was skipped" in g.reason for g in result.coverage.gaps)
+
+
+def test_limitations_with_is_complete_false_make_scan_incomplete():
+    report = _report(limitations=["something was skipped"])
+    report["analysis_completeness"]["is_complete"] = False
+    assert _parse(report).coverage.complete is False
 
 
 def test_missing_completeness_block_is_incomplete_not_clean():
@@ -189,3 +197,59 @@ def test_real_skillspector_on_inert_clean_skill(tmp_path):
     result = SkillSpectorScanner().run(skill, timeout=300)
     assert result.status == STATUS_OK
     assert result.findings == []
+
+
+# --- P1: exact kind mapping, confidence, completeness flag -----------------------------
+
+def _issue_with(rule_id, category, pattern, severity="HIGH", confidence=0.9):
+    issue = _issue(category, pattern, severity)
+    issue["id"] = rule_id
+    issue["confidence"] = confidence
+    return issue
+
+
+def test_env_variable_harvesting_is_credential_access_not_exfiltration():
+    # last30days case: E2 sits under the "Data Exfiltration" category but only reads env vars.
+    issue = _issue_with("E2", "Data Exfiltration", "Env Variable Harvesting")
+    finding = parse_report(_report(issues=[issue]), exit_code=1, duration_seconds=0, version=None, command=[]).findings[0]
+    assert finding.kind == "credential_access"
+
+
+def test_external_transmission_is_data_exfiltration():
+    issue = _issue_with("E1", "Data Exfiltration", "External Transmission")
+    finding = parse_report(_report(issues=[issue]), exit_code=1, duration_seconds=0, version=None, command=[]).findings[0]
+    assert finding.kind == "data_exfiltration"
+
+
+def test_external_transmission_instructions_is_not_data_exfiltration():
+    issue = _issue_with("P3", "Prompt Injection", "External Transmission Instructions")
+    finding = parse_report(_report(issues=[issue]), exit_code=1, duration_seconds=0, version=None, command=[]).findings[0]
+    assert finding.kind == "prompt_injection"
+
+
+def test_credential_access_by_pattern_name_and_category_fallback():
+    issue = _issue_with("PE3", "Privilege Escalation", "Credential Access")
+    finding = parse_report(_report(issues=[issue]), exit_code=1, duration_seconds=0, version=None, command=[]).findings[0]
+    assert finding.kind == "credential_access"
+
+
+def test_confidence_is_parsed_and_bad_values_become_none():
+    good = _issue_with("E2", "x", "Env Variable Harvesting", confidence=0.8)
+    bad = _issue_with("E2", "x", "Env Variable Harvesting", confidence="high")
+    missing = _issue("x", "Env Variable Harvesting", "HIGH")
+    findings = parse_report(_report(issues=[good, bad, missing]), exit_code=1, duration_seconds=0,
+                            version=None, command=[]).findings
+    assert [f.confidence for f in findings] == [0.8, None, None]
+
+
+def test_complete_with_caveats_counts_as_complete_when_is_complete_is_true():
+    report = _report()
+    report["analysis_completeness"]["status"] = "complete_with_caveats"
+    result = parse_report(report, exit_code=0, duration_seconds=0, version=None, command=[])
+    assert result.coverage.complete is True
+
+
+def test_failed_analyzer_makes_scan_incomplete_even_when_is_complete_is_true():
+    report = _report(analyzers=[{"analyzer_id": "llm", "status": "failed"}])
+    result = parse_report(report, exit_code=0, duration_seconds=0, version=None, command=[])
+    assert result.coverage.complete is False

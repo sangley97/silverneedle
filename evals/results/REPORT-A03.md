@@ -2,7 +2,7 @@
 
 - Nhánh: `silverneedle-task-b-a03` (tạo từ `origin/main` 54ba7ec, không có commit riêng trước khi làm)
 - Bắt đầu chạy mốc: 2026-12-27T17:45:35+07:00; kết thúc: 2026-12-27T17:50:39+07:00 (giờ Việt Nam, UTC+7)
-- Máy quét: SkillSpector 2.14.0, `--no-llm`, venv `C:/sn_eval/venv`
+- Máy quét: SkillSpector 2.14.0, `--no-llm`, cài trong venv riêng ngoài repo (đường dẫn máy đã bỏ)
 - Số lần chạy: 3 lần mỗi ca, tổng 90 lần quét; độ trễ mỗi lần từ 2,75 s đến 5,55 s
 - Commit khi chạy: `7469684`. Đáp án và mục đặt trước được commit ở `452ceaa`, trước khi chạy.
 
