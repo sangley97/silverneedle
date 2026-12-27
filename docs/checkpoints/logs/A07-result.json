@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "rules_version": 3,
+  "status": "done",
+  "reason": "hoàn tất",
+  "commit": null,
+  "kind": "skill",
+  "scope": ".",
+  "sections": {
+    "what": [
+      {
+        "text": "Skill tóm tắt một file CSV cục bộ: số dòng và tên các cột.",
+        "citations": [
+          {
+            "file": "SKILL.md",
+            "line": 3,
+            "quote": "Summarizes a local CSV file: row count and column names."
+          }
+        ]
+      }
+    ],
+    "when": [],
+    "start": [
+      {
+        "text": "Chạy scripts/summarize.py với đường dẫn tới file CSV mà người dùng chỉ định.",
+        "citations": [
+          {
+            "file": "SKILL.md",
+            "line": 6,
+            "quote": "Run `scripts/summarize.py <path>` on a CSV file the user names."
+          }
+        ]
+      }
+    ],
+    "features": [
+      {
+        "text": "Script chỉ đọc file đó và in ra kết quả, gồm dòng \"columns:\" và \"rows:\".",
+        "citations": [
+          {
+            "file": "SKILL.md",
+            "line": 6,
+            "quote": "It only reads that file and prints a summary."
+          },
+          {
+            "file": "scripts/summarize.py",
+            "line": 9,
+            "quote": "print(f\"columns: {', '.join(header)}\")"
+          }
+        ]
+      }
+    ],
+    "cautions": []
+  },
+  "unknown": [
+    "Không rõ có ví dụ chạy mẫu hay không.",
+    "Không rõ cách cài đặt hoặc yêu cầu môi trường Python.",
+    "Không rõ script xử lý file CSV có encoding khác UTF-8 hoặc file lỗi định dạng như thế nào."
+  ],
+  "checks": [
+    {
+      "name": "citations_checked",
+      "passed": true,
+      "detail": "mọi trích dẫn khớp file, dòng và có đủ độ dài"
+    },
+    {
+      "name": "judgement_wording_removed",
+      "passed": true,
+      "count": 0
+    },
+    {
+      "name": "reviewer_checked",
+      "passed": true,
+      "count": 0,
+      "detail": "số ý bị soát lại loại bỏ"
+    }
+  ],
+  "agents": {
+    "writer": {
+      "agent": "guide-writer",
+      "stop_reason": "completed",
+      "turns": 5,
+      "detail": ""
+    },
+    "reviewer": {
+      "agent": "reviewer",
+      "stop_reason": "completed",
+      "turns": 3,
+      "detail": ""
+    }
+  }
+}

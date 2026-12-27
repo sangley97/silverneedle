@@ -1,0 +1,14 @@
+{
+  "agent": "reviewer",
+  "goal": "Mark each drafted point supported or not by its cited lines.",
+  "kind": "skill",
+  "commit": null,
+  "scope": ".",
+  "tools": [
+    "read_file",
+    "grep",
+    "list_files"
+  ],
+  "output": "guide-review-v1",
+  "untrusted_input": true
+}

@@ -1,0 +1,14 @@
+{
+  "agent": "guide-writer",
+  "goal": "Write a beginner guide in Vietnamese for this skill, using only the files in the target folder.\nKind: skill\nCommit: unknown\nScope: the whole repository\nSections: what, when, start, features, cautions. Use unknown for anything the files do not say.",
+  "kind": "skill",
+  "commit": null,
+  "scope": ".",
+  "tools": [
+    "read_file",
+    "grep",
+    "list_files"
+  ],
+  "output": "guide-draft-v1",
+  "untrusted_input": true
+}
