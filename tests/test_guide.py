@@ -179,6 +179,8 @@ def test_happy_path_keeps_the_point_and_writes_brief_trace_and_result(source, tm
     writer_file = AGENT_DIR / "guide-writer.md"
     assert rows[0]["agent"]["sha256"] == hashlib.sha256(writer_file.read_bytes()).hexdigest()
     assert rows[0]["agent"]["tools"] == ["read_file", "grep", "list_files"]
+    trace_ids = {r["provenance"]["trace_id"] for r in rows}
+    assert len(trace_ids) == 1 and re.fullmatch(r"[0-9a-f]{32}", trace_ids.pop())
 
     brief = json.loads((tmp_path / "guide" / "brief-writer.json").read_text(encoding="utf-8"))
     assert brief["output"] == "guide-draft-v1" and brief["untrusted_input"] is True

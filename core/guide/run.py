@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import random
 import re
+import secrets
 import shutil
 import time
 import unicodedata
@@ -244,7 +245,8 @@ def write_guide(
     reviewer = load_agent_prompt(AGENT_DIR / REVIEWER_FILE)
     run_dir.mkdir(parents=True, exist_ok=True)
     checked = ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS)
-    provenance = {"model_requested": DEFAULT_MODEL, "rules_version": RULES_VERSION}
+    # One trace_id per guide run, the same 32 hex characters the event store uses. Writer and reviewer rows share it.
+    provenance = {"model_requested": DEFAULT_MODEL, "rules_version": RULES_VERSION, "trace_id": secrets.token_hex(16)}
 
     writer_brief = Brief(
         agent=writer.name, goal=WRITER_GOAL.format(kind=inp.kind), kind=inp.kind, commit=inp.commit,
