@@ -18,6 +18,7 @@ packages = [
     "core.harness",
     "core.scanners",
     "core.verdict",
+    "core.workflow",
     "apps",
     "apps.api",
 ]

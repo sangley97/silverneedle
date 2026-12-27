@@ -30,6 +30,7 @@ Quy tắc trạng thái, kiểm tra và ghi nằm trong cùng một giao dịch 
 | run.created | source_url, commit (có thể trống khi tạo), kind (skill, plugin, repo) |
 | run.resumed | from_step, from_turn. Chỉ hợp lệ khi lượt đang `failed` hoặc `stopped`; mở lại lượt về `running` |
 | run.finished | status (done, failed, stopped), reason |
+| source.fetched | commit (40 ký tự hex, commit thật đã tải và quét), files, total_bytes. Ghi sau bước tải; snapshot lấy `commit` từ đây |
 | step.started | step |
 | step.finished | step, status (done, failed, skipped), duration_ms |
 | scanner.finished | scanner, version, status (ok, error, timeout), duration_ms, scanned_count, gaps (mỗi dòng tối đa 200 ký tự) |
@@ -84,8 +85,17 @@ python -m venv <thư mục ngoài repo>
 
 Các phiên bản được ghim trong `pyproject.toml`. Chạy: `python -m apps.api.main`.
 
+## Workflow kiểm tra (core/workflow)
+
+`POST /api/runs` ghi `run.created`, rồi chạy `core.workflow.check.run_check` trên một luồng nền. Các bước: `fetch` (tải repo công khai bằng `git clone --depth 1` vào `runs/<run_id>/source`, bỏ `.git`, giới hạn 5000 file, 100 MB, 120 giây), `scan` (install_check và SkillSpector), `investigate` (chỉ khi có cảnh báo; chạy `claude` CLI nếu đã cài, không thì ghi `skipped` và nêu trong "chưa quét"), rồi `verdict.decided` và `run.finished`.
+
+- Repo không tải được hoặc vượt trần: `run.finished` với `status=failed` và lý do tiếng Việt.
+- Lỗi bất ngờ: `run.finished failed` với `lỗi nội bộ: <tên lớp lỗi>`, không có đường dẫn hay traceback.
+- Người dùng bấm dừng trước: workflow thoát ngay ở lần ghi kế tiếp, không ghi thêm gì.
+- Test dùng `create_app(store, start=None)` để không chạy workflow nền.
+- Chưa có: chạy tiếp sau lỗi (A02), hỏi đáp, hướng dẫn, duyệt từ UI (agent chưa xin duyệt ghi), nhiều lượt song song có giới hạn.
+
 ## Ranh giới với phần khác
 
-- Runner (A02, chạy tiếp) chưa nối vào API. API chỉ tạo lượt và ghi sự kiện; ai chạy bước nào là việc của runner.
-- `POST /stop` ghi `run.finished` ngay để UI thấy. Runner phải kiểm tra sự kiện `run.finished` trước khi ghi kết thúc của mình.
-- Không có đọc/ghi tới `core/harness`, `core/scanners`, `core/verdict` và `evals/`. Ví dụ `verdict.label` là chuỗi tự do, không khoá vào nhãn của `core/verdict`.
+- `POST /stop` ghi `run.finished` ngay để UI thấy. Workflow không ghi kết thúc của mình khi đã thấy lượt đã kết thúc (ConflictError).
+- `verdict.label` là chuỗi nhãn của `core/verdict` (`Label.value`), UI ánh xạ về khoá nhãn.

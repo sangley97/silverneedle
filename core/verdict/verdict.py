@@ -102,6 +102,15 @@ def decide(results: list[ScanResult], unsupported: list[str] | None = None) -> V
     )
 
 
+def tier_of(finding: Finding, findings: list[Finding]) -> str:
+    """How a finding counts in the label: block, review, or note. Used for the event log."""
+    if _is_blocking(finding, findings):
+        return "block"
+    if _needs_review(finding):
+        return "review"
+    return "note"
+
+
 def _label(results: list[ScanResult], findings: list[Finding], unsupported: list[str]) -> Label:
     if any(_is_blocking(f, findings) for f in findings):
         return Label.NOT_RECOMMENDED

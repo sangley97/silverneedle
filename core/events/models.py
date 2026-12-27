@@ -49,6 +49,13 @@ class StepFinished(_Data):
     duration_ms: int = Field(ge=0)
 
 
+class SourceFetched(_Data):
+    # The exact commit that was downloaded and scanned, and how much of it.
+    commit: str = Field(min_length=7, max_length=64)
+    files: int = Field(ge=0)
+    total_bytes: int = Field(ge=0)
+
+
 class ScannerFinished(_Data):
     scanner: str = Field(max_length=64)
     version: str = Field(max_length=64)
@@ -150,6 +157,7 @@ EVENT_MODELS: dict[str, type[_Data]] = {
     "run.finished": RunFinished,
     "step.started": StepStarted,
     "step.finished": StepFinished,
+    "source.fetched": SourceFetched,
     "scanner.finished": ScannerFinished,
     "finding.added": FindingAdded,
     "model.called": ModelCalled,

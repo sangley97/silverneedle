@@ -15,8 +15,10 @@ import asyncio
 import os
 import re
 import secrets
+import threading
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -28,10 +30,12 @@ from starlette.concurrency import run_in_threadpool
 
 from core.events import Event, EventError, EventStore
 from core.events.store import MAX_SEQ, ConflictError, NotFoundError
+from core.workflow.check import RunRef, run_check
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("SILVERNEEDLE_PORT", "8765"))
 DEFAULT_DB = "runs/events.sqlite3"
+DEFAULT_RUNS_DIR = "runs"
 POLL_SECONDS = 0.5
 _LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 _GITHUB_PREFIX = "https://github.com/"
@@ -79,6 +83,22 @@ def _event_json(event: Event) -> dict[str, Any]:
     }
 
 
+StartWorkflow = Callable[[EventStore, RunRef], None]
+
+
+def _start_in_background(store: EventStore, ref: RunRef) -> None:
+    """Run the check on its own thread so the POST returns at once. Each run writes only its own events."""
+    runs_dir = Path(os.environ.get("SILVERNEEDLE_RUNS", DEFAULT_RUNS_DIR))
+    thread = threading.Thread(
+        target=run_check,
+        args=(store, ref),
+        kwargs={"runs_dir": runs_dir},
+        name=f"check-{ref.run_id}",
+        daemon=True,
+    )
+    thread.start()
+
+
 def _origin_ok(origin: str | None) -> bool:
     if origin is None:
         return True  # non-browser clients (curl, tests) send no Origin
@@ -100,6 +120,9 @@ def _snapshot(events: list[Event]) -> dict[str, Any] | None:
     created = next((e for e in events if e.type == "run.created"), None)
     if created is None:
         return None
+    # The commit that was actually scanned is known only after the download; before that, the requested one.
+    fetched = [e for e in events if e.type == "source.fetched"]
+    commit = fetched[-1].data["commit"] if fetched else created.data["commit"]
     resolved = {e.data["approval_id"] for e in events if e.type == "approval.resolved"}
     pending = [
         {"approval_id": e.data["approval_id"], "action": e.data["action"], "reason": e.data["reason"]}
@@ -112,13 +135,14 @@ def _snapshot(events: list[Event]) -> dict[str, Any] | None:
         "status": _status_from_events(events),
         "last_seq": events[-1].seq,
         "source_url": created.data["source_url"],
-        "commit": created.data["commit"],
+        "commit": commit,
         "kind": created.data["kind"],
         "pending_approvals": pending,
     }
 
 
-def create_app(store: EventStore | None = None) -> FastAPI:
+def create_app(store: EventStore | None = None, start: StartWorkflow | None = _start_in_background) -> FastAPI:
+    """`start` runs the check for a new run. Pass None to create runs without running them (tests)."""
     app = FastAPI(title="SilverNeedle API", version="0.1.0")
     app.state.store = store or EventStore(os.environ.get("SILVERNEEDLE_DB", DEFAULT_DB))
 
@@ -150,6 +174,8 @@ def create_app(store: EventStore | None = None) -> FastAPI:
             trace_id=trace_id,
             span_id=_new_span_id(),
         )
+        if start is not None:
+            start(store, RunRef(run_id=run_id, trace_id=trace_id, source_url=body.source_url, kind=body.kind))
         return {"run_id": run_id, "trace_id": trace_id, "last_seq": seq}
 
     @app.get("/api/runs/{run_id}")

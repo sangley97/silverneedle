@@ -9,6 +9,7 @@ SilverNeedle giải thích một skill, plugin hoặc repo và kiểm tra rủi 
 - `core/harness/agent.py`: đọc `.claude/agents/investigator.md`. Đây là nguồn duy nhất của system prompt và danh sách công cụ của agent. Thiếu file hoặc frontmatter sai thì báo lỗi rõ và không gọi model.
 - `core/verdict/`: quyết định nhãn từ kết quả quét và agent.
 - `core/events/`: nhật ký sự kiện cho giao diện và trace.
+- `core/workflow/`: luồng kiểm tra một lượt (tải repo, quét, điều tra, ra nhãn), ghi sự kiện qua `core/events`.
 - `apps/api/`: API cục bộ.
 - `evals/`: chạy đánh giá trên bộ mẫu. Ngưỡng nằm trong `evals/thresholds.json`.
 - `docs/checkpoints/`: ghi chú A01, A03, A04.

@@ -24,7 +24,7 @@ def store(tmp_path):
 
 @pytest.fixture
 def client(store):
-    with TestClient(create_app(store)) as c:
+    with TestClient(create_app(store, start=None)) as c:
         yield c
 
 
@@ -251,7 +251,7 @@ def live(tmp_path):
     port = sock.getsockname()[1]
     sock.close()
     store = EventStore(tmp_path / "live.sqlite3")
-    server = uvicorn.Server(uvicorn.Config(create_app(store), host="127.0.0.1", port=port, log_level="warning"))
+    server = uvicorn.Server(uvicorn.Config(create_app(store, start=None), host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     while not server.started:

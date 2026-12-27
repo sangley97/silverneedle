@@ -132,7 +132,8 @@ def test_db_is_wal_and_append_only_by_design(store, tmp_path):
 
 
 def test_every_registered_type_has_a_model():
-    assert len(EVENT_MODELS) == 15
+    # 16 types: the 15 of the events design plus source.fetched (the commit actually scanned).
+    assert len(EVENT_MODELS) == 16
     assert all(issubclass(m, BaseModel) for m in EVENT_MODELS.values())
 
 
