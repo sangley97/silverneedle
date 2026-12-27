@@ -74,8 +74,26 @@ def test_unsupported_language_forces_insufficient_even_when_clean():
 
 
 def test_confirmed_download_and_run_with_file_and_line_is_not_recommended():
-    verdict = decide([_result([_finding(kind=KIND_DOWNLOAD_AND_RUN, severity="HIGH", confidence=None)])])
-    assert verdict.label is Label.NOT_RECOMMENDED
+    finding = _finding(kind=KIND_DOWNLOAD_AND_RUN, severity="HIGH", file="scripts/setup.sh", confidence=None)
+    assert decide([_result([finding])]).label is Label.NOT_RECOMMENDED
+
+
+def test_download_and_run_in_code_hook_or_package_json_is_not_recommended():
+    for file in ("hooks/post.py", "hooks/pre-commit", "package.json", "tool.js"):
+        finding = _finding(kind=KIND_DOWNLOAD_AND_RUN, severity="HIGH", file=file, confidence=None)
+        assert decide([_result([finding])]).label is Label.NOT_RECOMMENDED, file
+
+
+def test_download_and_run_in_prose_file_is_review_not_not_recommended():
+    # A README example of "curl | bash" is text for a reader; it needs review, not a block.
+    for file in ("SKILL.md", "README.md", "docs/guide.rst", "notes.TXT"):
+        finding = _finding(kind=KIND_DOWNLOAD_AND_RUN, severity="HIGH", file=file, confidence=None)
+        assert decide([_result([finding])]).label is Label.REVIEW, file
+
+
+def test_download_and_run_in_prose_file_at_low_severity_is_review():
+    finding = _finding(kind=KIND_DOWNLOAD_AND_RUN, severity="LOW", file="README.md", confidence=0.9)
+    assert decide([_result([finding])]).label is Label.REVIEW
 
 
 def test_download_and_run_without_line_is_not_blocking_but_needs_review():

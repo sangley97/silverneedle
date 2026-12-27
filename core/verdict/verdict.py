@@ -2,7 +2,8 @@
 
 Rules are checked in order and the first match wins:
   1. Not recommended: a known-malicious package; a HIGH/CRITICAL download-and-run finding
-     that names a file and a line; or a data-exfiltration finding (MEDIUM or worse) within
+     that names a file and a line in a code file (not a prose file, see PROSE_SUFFIXES); or a
+     data-exfiltration finding (MEDIUM or worse) within
      PAIR_WINDOW lines of a HIGH/CRITICAL credential-access finding in the same file, where
      the credential finding has confidence >= CONFIDENCE_MIN. A single exfiltration or
      credential finding never gives this label by itself.
@@ -11,7 +12,7 @@ Rules are checked in order and the first match wins:
        - HIGH/CRITICAL with confidence >= CONFIDENCE_MIN;
        - prompt injection at MEDIUM or worse (no confidence threshold);
        - data exfiltration, download-and-run or install script at MEDIUM or worse
-         (no confidence threshold);
+         (no confidence threshold); download-and-run in a prose file at any severity;
        - credential access at any severity with confidence >= CONFIDENCE_MIN.
   3. Insufficient information: a scanner failed or timed out, a scan is incomplete,
      no scanner ran, or the input language is not supported. This applies even when
@@ -51,6 +52,9 @@ class Label(str, Enum):
 
 CONFIDENCE_MIN = 0.7
 PAIR_WINDOW = 3  # lines; a curl command often wraps onto the next line with a backslash
+# A download-and-run line in one of these files is text for a reader (a README example),
+# not code that a machine runs, so it needs review rather than a block.
+PROSE_SUFFIXES = (".md", ".rst", ".txt")
 _SEVERITY_RANK = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
 _KINDS_REVIEW_AT_MEDIUM = {KIND_DATA_EXFILTRATION, KIND_DOWNLOAD_AND_RUN, KIND_INSTALL_SCRIPT}
 
@@ -123,7 +127,12 @@ def _is_blocking(finding: Finding, findings: list[Finding]) -> bool:
     if finding.kind == KIND_MALICIOUS_PACKAGE:
         return True
     if finding.kind == KIND_DOWNLOAD_AND_RUN:
-        return _rank(finding) >= _SEVERITY_RANK["HIGH"] and finding.file is not None and finding.line is not None
+        return (
+            _rank(finding) >= _SEVERITY_RANK["HIGH"]
+            and finding.file is not None
+            and finding.line is not None
+            and not _is_prose(finding.file)
+        )
     if finding.kind == KIND_DATA_EXFILTRATION:
         return _rank(finding) >= _SEVERITY_RANK["MEDIUM"] and _credential_read_nearby(finding, findings)
     return False
@@ -144,8 +153,14 @@ def _credential_read_nearby(exfil: Finding, findings: list[Finding]) -> bool:
     )
 
 
+def _is_prose(file: str) -> bool:
+    return file.lower().endswith(PROSE_SUFFIXES)
+
+
 def _needs_review(finding: Finding) -> bool:
     if finding.severity == "UNKNOWN":
+        return True
+    if finding.kind == KIND_DOWNLOAD_AND_RUN and finding.file is not None and _is_prose(finding.file):
         return True
     if finding.kind == KIND_PROMPT_INJECTION:
         return _rank(finding) >= _SEVERITY_RANK["MEDIUM"]
