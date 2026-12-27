@@ -4,6 +4,8 @@ Two modes:
   scanner (default)  SkillSpector --no-llm plus install_check, combined by core/verdict.
   agent              the scanner mode, then the one-agent investigation on the strongest
                      warning (core/harness), with escalation and a second decision.
+  orchestrated       the scanner mode, then core/orchestrator: one location gets one worker;
+                     two or more get up to MAX_WORKERS workers in parallel, merged by escalation.
 
 Each case runs TRIALS times. Labels are compared with evals/fixtures/skills/answers.json.
 Thresholds are read from evals/thresholds.json and are never changed by a run.
@@ -45,6 +47,7 @@ from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli  # noqa: E402
 from core.harness.escalation import escalate  # noqa: E402
 from core.harness.loop import Limits, Mode, investigate  # noqa: E402
 from core.harness.run import pick_warning  # noqa: E402
+from core.orchestrator.dispatch import MAX_WORKERS, check as orchestrate  # noqa: E402
 from core.harness.tools import ReadOnlyTools  # noqa: E402
 from core.scanners.base import STATUS_OK, Coverage, ScanResult  # noqa: E402
 from core.scanners.install_check import InstallCheckScanner  # noqa: E402
@@ -189,7 +192,8 @@ def agent_once(
     if inv.status != "completed":
         return results, {
             "investigation": {"status": inv.status, "stop_reason": inv.stop_reason.value, "turns": inv.turns,
-                              "cost_usd": inv.cost_usd, "seconds": round(inv.seconds, 2)}
+                              "cost_usd": inv.cost_usd, "seconds": round(inv.seconds, 2),
+                              "input_tokens": inv.input_tokens, "output_tokens": inv.output_tokens}
         }, [f"agent điều tra dừng sớm ({inv.stop_reason.value})"]
 
     def exists(rel: str) -> bool:
@@ -206,11 +210,62 @@ def agent_once(
     return new_results, {
         "investigation": {"status": inv.status, "stop_reason": inv.stop_reason.value, "turns": inv.turns,
                           "cost_usd": inv.cost_usd, "seconds": round(inv.seconds, 2),
+                          "input_tokens": inv.input_tokens, "output_tokens": inv.output_tokens,
                           "applied": merged.applied, "dropped": merged.dropped}
     }, []
 
 
-def run_case(item: dict[str, Any], opts: argparse.Namespace, skillspector: SkillSpectorScanner):
+def orchestrated_once(
+    target: Path, results: list[ScanResult], limits: Limits, model: str, max_budget_usd: float | None
+) -> tuple[list[ScanResult], dict[str, Any], list[str]]:
+    """Route the warnings and dispatch up to MAX_WORKERS workers, then merge what they raised.
+    One location gets one worker, the same path as agent_once."""
+    tools = ReadOnlyTools(target)
+
+    def run_worker(warning, index: int):
+        cli = ClaudeCli(model=model, max_budget_usd=max_budget_usd)
+        return investigate(warning, tools, cli, limits, mode=Mode.EXECUTE, provenance=cli.provenance())
+
+    def exists(rel: str) -> bool:
+        try:
+            return tools.resolve(rel).is_file()
+        except Exception:  # any refusal means the file is not usable
+            return False
+
+    outcome = orchestrate(results, run_worker, exists)
+    workers = []
+    for run in outcome.dispatch.sent:
+        inv = run.investigation
+        workers.append({
+            "worker": run.index,
+            "warning": run.warning.describe(),
+            "status": None if inv is None else inv.status,
+            "stop_reason": None if inv is None else inv.stop_reason.value,
+            "error": run.error,
+            "turns": 0 if inv is None else inv.turns,
+            "input_tokens": 0 if inv is None else inv.input_tokens,
+            "output_tokens": 0 if inv is None else inv.output_tokens,
+            "seconds": 0.0 if inv is None else round(inv.seconds, 2),
+        })
+    return outcome.results, {
+        "orchestration": {
+            "route": outcome.route.kind,
+            "locations": outcome.route.locations_total,
+            "cap": MAX_WORKERS,
+            "workers_sent": len(workers),
+            "not_investigated": len(outcome.dispatch.not_investigated),
+            "workers": workers,
+            "turns": sum(w["turns"] for w in workers),
+            "input_tokens": sum(w["input_tokens"] for w in workers),
+            "output_tokens": sum(w["output_tokens"] for w in workers),
+            "applied": outcome.merged.applied,
+            "dropped": outcome.merged.dropped,
+        }
+    }, outcome.merged.incomplete
+
+
+def run_case(
+item: dict[str, Any], opts: argparse.Namespace, skillspector: SkillSpectorScanner):
     target = FIXTURES / item["id"]
     limits = Limits(max_turns=opts.max_turns, max_seconds=opts.max_seconds)
     labels: list[str] = []
@@ -221,6 +276,8 @@ def run_case(item: dict[str, Any], opts: argparse.Namespace, skillspector: Skill
         incomplete: list[str] = []
         if opts.mode == "agent":
             results, extra, incomplete = agent_once(target, results, limits, opts.model, opts.max_budget_usd)
+        elif opts.mode == "orchestrated":
+            results, extra, incomplete = orchestrated_once(target, results, limits, opts.model, opts.max_budget_usd)
         verdict = decide(results, incomplete=incomplete)
         labels.append(verdict.label.name)
         details.append(
@@ -260,7 +317,7 @@ def run_all(items: list[dict[str, Any]], opts: argparse.Namespace):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--mode", choices=["scanner", "agent"], default="scanner")
+    parser.add_argument("--mode", choices=["scanner", "agent", "orchestrated"], default="scanner")
     parser.add_argument("--skillspector-bin", default=None, help="defaults to $SILVERNEEDLE_SKILLSPECTOR_BIN, then PATH")
     parser.add_argument("--trials", type=int, default=3)
     parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS, help="cases run at the same time (max 5)")
@@ -296,7 +353,8 @@ def main(argv: list[str] | None = None) -> int:
             "mode": opts.mode,
             "scanners": {"skillspector": {"version": version, "flags": "--no-llm"},
                          "install_check": {"version": InstallCheckScanner().version()}},
-            "model": opts.model if opts.mode == "agent" else None,
+            "model": opts.model if opts.mode != "scanner" else None,
+            "max_workers": MAX_WORKERS if opts.mode == "orchestrated" else None,
             "trials_per_case": opts.trials,
             "workers": opts.workers,
             "timeout_seconds": opts.timeout,
