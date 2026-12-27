@@ -74,7 +74,7 @@ from core.scanners.base import (
     Scanner,
 )
 
-RULES_VERSION = "rules-7"
+RULES_VERSION = "rules-9"
 MAX_BYTES = 2 * 1024 * 1024
 MAX_COMMAND_CHARS = 4096
 LIFECYCLE_KEYS = ("preinstall", "install", "postinstall", "prepare")
@@ -112,17 +112,18 @@ _CHMOD = re.compile(r"^chmod\s+\+x\s+\S+$")
 _RUN_PATH = re.compile(
     r"(?:(?<![\w./~\\-])(?:python3?|bash|sh|zsh|node|pwsh|source)[ \t]+(?:-\w+[ \t]+)?|"
     r"(?:^|(?<=[\s`;&|(]))\.[\\/])[\"']?"
-    r"((?:[\w.-]+[\\/])*[\w.-]+\.(?:py|sh|bash|zsh|js|mjs|cjs|ts|ps1|bat|cmd|rb|pl))(?![\w.-])",
+    r"((?:[\w.-]+[\\/])*[\w.-]+\.(?:py|sh|bash|zsh|js|mjs|cjs|ts|ps1|bat|cmd|rb|pl))(?![\w\\/-]|\.\w)",
     re.MULTILINE,
 )
 # A path to a document or media file written anywhere in the text.
 _DOC_REF = re.compile(
     r"(?<![\w/\\.~-])((?:[\w.-]+[\\/])*[\w.-]+\.(?:pdf|docx|xlsx|pptx|md|txt|rst|json|ya?ml|xsd|csv|html?|"
-    r"png|jpe?g|gif|svg|ttf|otf|woff2?|mp3|wav|ogg|zip|tar|gz))(?![\w\\/.-])",
+    r"png|jpe?g|gif|svg|ttf|otf|woff2?|mp3|wav|ogg|zip|tar|gz))(?![\w\\/-]|\.\w)",
     re.IGNORECASE,
 )
-# A keyword that makes "./NAME" an import or a require, not a command.
-_MODULE_KEYWORD = re.compile(r"\b(?:import|require|from|export)\b")
+# Text just before a "./NAME" that makes it an import or a require, not a command:
+# require( or from or import, then an optional quote or backtick, at the end of the text before it.
+_MODULE_PREFIX = re.compile(r"(?:\brequire\s*\(|\bfrom\s+|\bimport\s+)[\"'`]?$")
 # Printable runs of ASCII, as `strings` would print them.
 _READABLE_RUN = re.compile(rb"[\x20-\x7e\t]{4,}")
 
@@ -425,18 +426,39 @@ def _read_media(path: Path, rel: str, media: _Media, gap) -> str | None:
     raw = path.read_bytes()
     if b"\x00" not in raw:
         return raw.decode("utf-8", errors="replace")
-    # A NUL can split a word (cur\x00l) or sit between two words. Each variant below keeps the
-    # line structure of the file; the last one is the readable runs only, as `strings` shows them.
-    variants = [
-        raw.replace(b"\x00", b" ").decode("utf-8", errors="replace"),
-        raw.replace(b"\x00", b"").decode("utf-8", errors="replace"),
-        b"\n".join(_READABLE_RUN.findall(raw)).decode("ascii"),
-    ]
-    for text in variants:
+    for text in _media_variants(raw):
         if _has_download_form(text):
             return text
     gap(rel, f"{media.name} file; not read as text", False)
     return None
+
+
+def _media_variants(raw: bytes) -> list[str]:
+    """Texts to check for a media file that has NUL bytes.
+
+    A NUL can split a word (cur\\x00l) or sit between two words. Each variant keeps the line
+    structure of the file; the last one is the readable runs only, as `strings` shows them.
+    """
+    return [
+        raw.replace(b"\x00", b" ").decode("utf-8", errors="replace"),
+        raw.replace(b"\x00", b"").decode("utf-8", errors="replace"),
+        b"\n".join(_READABLE_RUN.findall(raw)).decode("ascii"),
+    ]
+
+
+def media_exempt(path: Path) -> bool:
+    """True when path is a media file that install_check exempts (see the module docstring)."""
+    with path.open("rb") as handle:
+        head = handle.read(512)
+    media = _media_kind(head)
+    if media is None or path.suffix.lower() not in media.extensions:
+        return False
+    if path.stat().st_size > MAX_BYTES:
+        return False
+    raw = path.read_bytes()
+    if b"\x00" not in raw:
+        return False
+    return not any(_has_download_form(text) for text in _media_variants(raw))
 
 
 def _has_download_form(text: str) -> bool:
@@ -452,7 +474,7 @@ def _has_download_form(text: str) -> bool:
     return False
 
 
-def _resolves_in_folder(root: Path, source_rel: str, path: str) -> bool:
+def resolves_in_folder(root: Path, source_rel: str, path: str) -> bool:
     """True when path names an existing file inside the scanned folder, found from the referencing file.
 
     The search starts in the folder of the file that holds the reference and goes up, one folder
@@ -472,32 +494,43 @@ def _resolves_in_folder(root: Path, source_rel: str, path: str) -> bool:
         folder = folder.parent
 
 
+def run_paths_in(text: str) -> list[str]:
+    """Paths that a command in text runs, with slashes normalised, in order of appearance."""
+    return [m.group(1).replace("\\", "/") for m in _RUN_PATH.finditer(text)]
+
+
 def _reference_gaps(root: Path, rel: str, text: str) -> list[tuple[str, str, bool]]:
-    """Gaps for file references in one text file: (item, reason, blocking), one per missing path.
+    """Gaps for file references in one text file: (item, reason, blocking), one per file and kind.
 
     A missing path after a command is blocking; any other missing document or media path is a
-    gap that keeps the scan complete. A "./" after a quote, or on a line with an import, require,
-    from or export keyword, is not a command.
+    gap that keeps the scan complete. The paths of one kind in one file share one line. A "./"
+    that follows require(, from or import (with an optional quote) is a module path, not a command.
     """
-    gaps: list[tuple[str, str, bool]] = []
+    run_missing: list[str] = []
     run_paths: set[str] = set()
     for match in _RUN_PATH.finditer(text):
         path = match.group(1).replace("\\", "/")
         if path in run_paths:
             continue
-        if match.group(0).startswith(".") and _MODULE_KEYWORD.search(_line_before(text, match.start())):
+        if match.group(0).startswith(".") and _MODULE_PREFIX.search(_line_before(text, match.start())):
             continue
         run_paths.add(path)
-        if not _resolves_in_folder(root, rel, path):
-            gaps.append((rel, f"chạy {path} nhưng file không có trong skill", True))
+        if not resolves_in_folder(root, rel, path):
+            run_missing.append(path)
+    doc_missing: list[str] = []
     seen: set[str] = set()
     for match in _DOC_REF.finditer(text):
         path = match.group(1).replace("\\", "/")
         if path in run_paths or path in seen:
             continue
         seen.add(path)
-        if not _resolves_in_folder(root, rel, path):
-            gaps.append((rel, f"nhắc tới {path} nhưng file không có trong skill; không quét", False))
+        if not resolves_in_folder(root, rel, path):
+            doc_missing.append(path)
+    gaps: list[tuple[str, str, bool]] = []
+    if run_missing:
+        gaps.append((rel, f"chạy {', '.join(run_missing)} nhưng file không có trong skill", True))
+    if doc_missing:
+        gaps.append((rel, f"nhắc tới {', '.join(doc_missing)} nhưng file không có trong skill; không quét", False))
     return gaps
 
 
