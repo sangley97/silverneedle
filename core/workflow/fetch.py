@@ -207,7 +207,11 @@ def _check_subdir(root: Path, subdir: str) -> None:
 
 def _clone_error(stderr: str) -> str:
     text = stderr.lower()
-    if "not found" in text or "does not exist" in text or "could not read from remote" in text:
+    # A private repo asks for a login; with prompts off git says so instead. Same message as not found,
+    # because from outside the two cannot be told apart.
+    if ("not found" in text or "does not exist" in text or "could not read from remote" in text
+            or "terminal prompts disabled" in text or "could not read username" in text
+            or "authentication failed" in text):
         return "không tìm thấy repo, hoặc repo không công khai, hoặc nhánh không tồn tại"
     if "could not resolve host" in text or "unable to access" in text:
         return "không kết nối được tới GitHub"
@@ -253,3 +257,9 @@ def _make_writable(func, path, _exc_info) -> None:
     os.chmod(path, stat.S_IWRITE)
     func(path)
 
+
+def remove_tree(path: Path) -> None:
+    """Delete a downloaded checkout, including read-only git pack files. Errors are ignored:
+    a leftover folder is reported by the caller's own checks, never by a crash."""
+    if path.exists():
+        shutil.rmtree(path, onerror=_make_writable, ignore_errors=True)

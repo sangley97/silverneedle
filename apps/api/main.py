@@ -42,6 +42,9 @@ _LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 _SEQ_RE = re.compile(r"^[0-9]{1,19}$")
 
 
+ORPHAN_REASON = "API khởi động lại khi lượt đang chạy"
+
+
 class RunCreate(BaseModel):
     source_url: str = Field(min_length=19, max_length=300)
     kind: Literal["skill", "plugin", "repo"]
@@ -145,6 +148,8 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
     """`start` runs the check for a new run. Pass None to create runs without running them (tests)."""
     app = FastAPI(title="SilverNeedle API", version="0.1.0")
     app.state.store = store or EventStore(os.environ.get("SILVERNEEDLE_DB", DEFAULT_DB))
+    # A run that is still "running" at startup has no worker in this process: fail it so it is not stuck.
+    app.state.store.fail_orphaned_runs(ORPHAN_REASON)
 
     def get_store(request: Request) -> EventStore:
         return request.app.state.store

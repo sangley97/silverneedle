@@ -112,7 +112,7 @@ def test_unsuccessful_execution_is_an_error():
 def test_run_treats_exit_1_as_findings_not_error(monkeypatch, tmp_path):
     payload = json.dumps(_report(issues=[_issue("Data Exfiltration", "External Transmission", "HIGH")]))
 
-    def fake(args, timeout, cwd=None):
+    def fake(args, timeout, cwd=None, cancelled=None):
         if args[1:2] == ["--version"]:
             return CommandOutput(0, "SkillSpector v2.14.0\n", "", 0.1)
         return CommandOutput(1, payload, "", 2.0)
@@ -128,7 +128,7 @@ def test_run_treats_exit_1_as_findings_not_error(monkeypatch, tmp_path):
 def test_run_uses_stdout_json_and_no_output_flag(monkeypatch, tmp_path):
     seen = {}
 
-    def fake(args, timeout, cwd=None):
+    def fake(args, timeout, cwd=None, cancelled=None):
         if args[1:2] == ["--version"]:
             return CommandOutput(0, "SkillSpector v2.14.0", "", 0.1)
         seen["args"] = args
@@ -143,7 +143,7 @@ def test_run_uses_stdout_json_and_no_output_flag(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("code", [2, 3, 127])
 def test_run_other_exit_codes_are_scanner_errors(monkeypatch, tmp_path, code):
-    def fake(args, timeout, cwd=None):
+    def fake(args, timeout, cwd=None, cancelled=None):
         if args[1:2] == ["--version"]:
             return CommandOutput(0, "SkillSpector v2.14.0", "", 0.1)
         return CommandOutput(code, "", "Error: something", 0.5)
@@ -156,7 +156,7 @@ def test_run_other_exit_codes_are_scanner_errors(monkeypatch, tmp_path, code):
 
 
 def test_run_invalid_json_is_an_error(monkeypatch, tmp_path):
-    def fake(args, timeout, cwd=None):
+    def fake(args, timeout, cwd=None, cancelled=None):
         if args[1:2] == ["--version"]:
             return CommandOutput(0, "", "", 0.1)
         return CommandOutput(0, "not json", "", 0.5)
@@ -168,7 +168,7 @@ def test_run_invalid_json_is_an_error(monkeypatch, tmp_path):
 
 
 def test_run_timeout_is_reported(monkeypatch, tmp_path):
-    def fake(args, timeout, cwd=None):
+    def fake(args, timeout, cwd=None, cancelled=None):
         if args[1:2] == ["--version"]:
             return CommandOutput(0, "", "", 0.1)
         return CommandOutput(None, "", "", 60.0, timed_out=True)

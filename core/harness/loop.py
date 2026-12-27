@@ -51,6 +51,10 @@ MAX_OBSERVATION_CHARS = 4_000
 _TOOL_TAG = "tool_output"
 
 
+REPEAT_READ_NOTE = (
+    "Nội dung file này đã có ở lượt trước. Hãy báo cáo dựa trên nội dung đó, không đọc lại."
+)
+
 class Mode(str, Enum):
     PLAN = "plan"  # tool actions are recorded as plan steps and never run
     EXECUTE = "execute"  # read-only tools run
@@ -309,6 +313,12 @@ def investigate(
             row["outcome"] = "repeated_action"
             trace.append(row)
             return finish(StopReason.REPEATED_ACTION, f"same call requested {seen_calls[key]} times: {asked}")
+        if seen_calls[key] == 2 and action.name == ACTION_READ:
+            # The text of this file is already in the history. Send a reminder, not the file again.
+            row["outcome"] = "repeat_note"
+            trace.append(row)
+            history.append((asked, REPEAT_READ_NOTE))
+            continue
 
         try:
             result_text = _execute_checked(tools, action, mode, granted)

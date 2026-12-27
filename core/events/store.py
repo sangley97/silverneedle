@@ -193,6 +193,29 @@ class EventStore:
             )
             return StopResult(changed=True, status="stopped", seq=seq)
 
+    def fail_orphaned_runs(self, reason: str) -> list[str]:
+        """Mark every run still `running` as failed with `reason`. Called when the API starts:
+        a run that was running then has no worker any more. Returns the run ids it changed."""
+        changed: list[str] = []
+        with self._write() as conn:
+            rows = conn.execute(
+                "SELECT run_id, trace_id FROM events WHERE type = 'run.created' ORDER BY seq"
+            ).fetchall()
+            for row in rows:
+                if _run_status(conn, row["run_id"]) != "running":
+                    continue
+                _insert(
+                    conn,
+                    run_id=row["run_id"],
+                    type="run.finished",
+                    actor="system",
+                    payload={"status": "failed", "reason": reason},
+                    trace_id=row["trace_id"],
+                    span_id=_new_span_id(),
+                )
+                changed.append(row["run_id"])
+        return changed
+
     def resolve_approval(self, approval_id: str, decision: str) -> int:
         """Record approve/deny once. Refused if already decided or the run is finished."""
         if decision not in ("approve", "deny"):

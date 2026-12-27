@@ -346,3 +346,21 @@ def test_prompt_drops_oldest_steps_when_too_long(target, monkeypatch):
     prompt = L.build_prompt(WARNING, history, 5)
     assert "earlier steps omitted" in prompt
     assert "step9" in prompt and "step0" not in prompt
+
+
+def test_second_identical_read_gets_a_reminder_not_the_file_again(target, monkeypatch):
+    read = json.dumps({"action": "read_file", "path": "SKILL.md"})
+    calls = []
+    real = L._execute
+    monkeypatch.setattr(L, "_execute", lambda t, a: calls.append(a) or real(t, a))
+    result, model = run(target, [R(read), R(read), R(REPORT)])
+    assert result.stop_reason is StopReason.COMPLETED
+    assert len(calls) == 1  # the second identical read is not executed
+    assert L.REPEAT_READ_NOTE in model.prompts[-1]  # the model is told the text is already above
+
+
+def test_third_identical_read_still_stops(target):
+    read = json.dumps({"action": "read_file", "path": "SKILL.md"})
+    result, _ = run(target, [R(read), R(read), R(read), R(REPORT)])
+    assert result.stop_reason is StopReason.REPEATED_ACTION
+

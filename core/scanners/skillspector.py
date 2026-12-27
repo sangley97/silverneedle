@@ -13,6 +13,8 @@ The tool's own recommendation field is not carried into ScanResult, so its
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import json
 import os
 import re
@@ -61,9 +63,19 @@ class SkillSpectorScanner(Scanner):
         match = re.search(r"(\d+\.\d+\.\d+)", out.stdout)
         return match.group(1) if match else None
 
-    def run(self, target: Path, timeout: float) -> ScanResult:
+    def run(self, target: Path, timeout: float, cancelled: Callable[[], bool] | None = None) -> ScanResult:
         args = [self.binary, "scan", str(target), "--no-llm", "--format", "json"]
-        out = run_command(args, timeout=timeout)
+        out = run_command(args, timeout=timeout, cancelled=cancelled)
+        if out.cancelled:
+            return ScanResult(
+                scanner=self.name,
+                status=STATUS_ERROR,
+                version=None,
+                duration_seconds=out.duration_seconds,
+                command=args,
+                coverage=Coverage(gaps=[Gap("skill", "stopped by the user; the scanner was killed")]),
+                error="stopped by the user",
+            )
         version = self.version()
         if out.timed_out:
             return ScanResult(

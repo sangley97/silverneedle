@@ -94,8 +94,13 @@ Các phiên bản được ghim trong `pyproject.toml`. Chạy: `python -m apps.
 - Repo không tải được hoặc vượt trần: `run.finished` với `status=failed` và lý do tiếng Việt.
 - Lỗi bất ngờ: `run.finished failed` với `lỗi nội bộ: <tên lớp lỗi>`, không có đường dẫn hay traceback.
 - Người dùng bấm dừng trước: workflow thoát ngay ở lần ghi kế tiếp, không ghi thêm gì.
+- Link thư mục `/tree/<nhánh>/<thư mục>`: chỉ quét thư mục đó. Repo có nhiều `SKILL.md` (không có ở gốc): quét một skill (nông nhất, rồi theo tên), các skill còn lại ghi vào "chưa quét". Không có `SKILL.md` nào thì quét cả repo.
+- Dừng: kiểm tra trạng thái trước mỗi lần gọi model, mỗi lần gọi công cụ, trước mỗi máy quét; máy quét đang chạy được dừng ngay (cây tiến trình bị kết thúc). Một lần gọi `claude` đang chạy chỉ dừng khi nó hết thời gian.
+- Tối đa 2 lượt chạy cùng lúc; lượt thứ ba trở đi chờ trong hàng đợi (không ghi sự kiện nào cho tới khi bắt đầu). Dừng khi đang chờ thì không ghi gì thêm.
+- Xong (kể cả lỗi): xóa `runs/<run_id>/source`. Giữ nhật ký sự kiện và `runs/<run_id>/agent/trace.jsonl`.
+- Khi API khởi động: mọi lượt còn `running` được ghi `run.finished failed` với lý do "API khởi động lại khi lượt đang chạy" (actor `system`).
 - Test dùng `create_app(store, start=None)` để không chạy workflow nền.
-- Chưa có: chạy tiếp sau lỗi (A02), hỏi đáp, hướng dẫn, duyệt từ UI (agent chưa xin duyệt ghi), nhiều lượt song song có giới hạn.
+- Chưa có: chạy tiếp sau lỗi (A02), hỏi đáp, hướng dẫn, duyệt từ UI (agent chưa xin duyệt ghi).
 
 ## Ranh giới với phần khác
 

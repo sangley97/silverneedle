@@ -11,8 +11,10 @@ never to a clean result.
 
 from __future__ import annotations
 
+import os
 import secrets
 import shutil
+import threading
 import time
 from typing import Any
 from collections.abc import Callable
@@ -32,7 +34,7 @@ from core.scanners.install_check import InstallCheckScanner
 from core.scanners.skillspector import SkillSpectorScanner
 from core.verdict import decide
 from core.verdict.verdict import tier_of
-from core.workflow.fetch import FetchError, SourceInfo, fetch_source
+from core.workflow.fetch import FetchError, SourceInfo, fetch_source, remove_tree
 
 SUMMARY_MAX = 200
 LIST_MAX = 200
@@ -51,6 +53,16 @@ NOT_SCANNED_ALWAYS = (
 Fetcher = Callable[[str, Path], SourceInfo]
 Investigator = Callable[[Warning, Path, Path, "Observer"], Investigation | None]
 LFS_NOTE_LIMIT = 20
+MAX_CONCURRENT_RUNS = 2  # more runs than this wait in a queue; a queued run writes nothing until it starts
+QUEUE_POLL_SECONDS = 0.5
+SKILL_FILE = "SKILL.md"
+SKILL_NOTE_LIMIT = 20
+_SLOTS = threading.BoundedSemaphore(MAX_CONCURRENT_RUNS)
+
+
+class _Stopped(BaseException):
+    """Raised at a check point once the user has stopped the run. BaseException so that no
+    `except Exception` in the investigation or the scanners can swallow it."""
 
 
 @dataclass(frozen=True)
@@ -93,18 +105,73 @@ def run_check(
     scanners: list | None = None,
     investigator: Investigator = real_investigator,
     scan_timeout: float = SCAN_TIMEOUT,
+    slots: threading.BoundedSemaphore | None = None,
 ) -> None:
-    """Run the whole check. Never raises; the outcome is in the run log."""
+    """Run the whole check. Never raises; the outcome is in the run log.
+
+    At most MAX_CONCURRENT_RUNS checks run at once; the others wait for a slot. The downloaded
+    source is deleted when the run ends, whatever the outcome; the events and the agent trace stay.
+    """
     emitter = _Emitter(store, ref)
+    run_dir = runs_dir / ref.run_id
+    gate = slots or _SLOTS
+    acquired = False
     try:
-        _check(emitter, ref, runs_dir / ref.run_id, fetch, scanners or default_scanners(), investigator, scan_timeout)
-    except ConflictError:
+        acquired = _acquire_slot(gate, emitter)
+        if not acquired:
+            return  # stopped while queued; run.finished(stopped) is already the outcome
+        _check(emitter, ref, run_dir, fetch, scanners or default_scanners(), investigator, scan_timeout)
+    except (_Stopped, ConflictError):
         return  # the run was stopped or finished elsewhere; that write is the outcome
     except Exception as exc:  # internal error: record the type only, no traceback or paths
         try:
             emitter.finish("failed", f"lỗi nội bộ: {type(exc).__name__}")
         except ConflictError:
             return
+    finally:
+        if acquired:
+            gate.release()
+        remove_tree(run_dir / "source")
+
+
+def _acquire_slot(gate: threading.BoundedSemaphore, em: "_Emitter") -> bool:
+    """Wait for a free slot. Returns False if the run is stopped while it waits."""
+    while not gate.acquire(timeout=QUEUE_POLL_SECONDS):
+        if em.is_stopped():
+            return False
+    return True
+
+
+def choose_scan_target(source: Path, subdir: str | None) -> tuple[Path, list[str]]:
+    """The folder to scan, and notes about the rest.
+
+    A link to a folder (/tree/<ref>/<dir>) scans that folder. Otherwise: a repo whose root has
+    SKILL.md is scanned as a whole; a repo with several SKILL.md files scans one of them, the
+    shallowest and then the first by name, and lists the others as not scanned. Without any
+    SKILL.md the whole repo is scanned, as before.
+    """
+    if subdir is not None:
+        return source / subdir, []
+    folders = _skill_folders(source)
+    if not folders or folders[0] == ".":
+        return source, []
+    chosen, others = folders[0], folders[1:]
+    shown = ", ".join(others[:SKILL_NOTE_LIMIT])
+    more = f" và {len(others) - SKILL_NOTE_LIMIT} nữa" if len(others) > SKILL_NOTE_LIMIT else ""
+    note = f"repo có {len(folders)} skill; chỉ quét {chosen}, chưa quét: {shown}{more}"
+    return source / chosen, [note]
+
+
+def _skill_folders(source: Path) -> list[str]:
+    """Folders (relative, posix; "." for the root) that hold a regular SKILL.md, shallowest first."""
+    found: list[str] = []
+    for dirpath, dirnames, filenames in os.walk(source, followlinks=False):
+        dirnames.sort()
+        if SKILL_FILE in filenames:
+            skill = Path(dirpath) / SKILL_FILE
+            if not skill.is_symlink() and skill.is_file():
+                found.append(Path(dirpath).relative_to(source).as_posix())
+    return sorted(found, key=lambda rel: (0 if rel == "." else rel.count("/") + 1, rel))
 
 
 def _check(
@@ -121,6 +188,7 @@ def _check(
     incomplete: list[str] = []  # the agent should have finished but did not: label is at least INSUFFICIENT
 
     # 1. fetch
+    em.check_stop()
     started = time.monotonic()
     em.step_started("fetch")
     try:
@@ -132,15 +200,17 @@ def _check(
     em.event("source.fetched", {"commit": info.commit, "files": info.files, "total_bytes": info.total_bytes})
     em.step_finished("fetch", "done", started)
     notes.extend(_lfs_notes(info.lfs_pointers))
-    # A link to a folder (/tree/<ref>/<dir>) scans only that folder; the rest of the repo is not read.
-    scan_root = source / info.subdir if info.subdir else source
+    scan_root, skill_notes = choose_scan_target(source, info.subdir)
+    notes.extend(skill_notes)
 
     # 2. scan
     started = time.monotonic()
     em.step_started("scan")
     results: list[ScanResult] = []
     for scanner in scanners:
-        result = scanner.run(scan_root, timeout=scan_timeout)
+        em.check_stop()
+        result = scanner.run(scan_root, timeout=scan_timeout, cancelled=em.is_stopped)
+        em.check_stop()
         results.append(result)
         em.scanner_finished(result)
     all_findings = [f for r in results for f in r.findings]
@@ -260,6 +330,7 @@ class _RecordedModel:
         self._failed = 0  # failed attempts since the last reply; the next reply is attempt failed+1
 
     def ask(self, prompt: str, system: str, timeout: float) -> ModelReply:
+        self._em.check_stop()  # a stopped run makes no further model call
         try:
             reply = self._inner.ask(prompt, system, timeout)
         except ModelError:
@@ -301,6 +372,7 @@ class _RecordedTools:
         return self._run("grep", f"tìm \"{text}\" trong {path}", lambda: self._inner.grep(text, path))
 
     def _run(self, tool: str, summary: str, call) -> str:
+        self._em.check_stop()
         started = time.monotonic()
         try:
             out = call()
@@ -345,6 +417,14 @@ class _Emitter:
     def __init__(self, store: EventStore, ref: RunRef) -> None:
         self.store = store
         self.ref = ref
+
+    def is_stopped(self) -> bool:
+        """True once the run has a run.finished, i.e. the user stopped it (or it was finished elsewhere)."""
+        return self.store.run_status(self.ref.run_id) != "running"
+
+    def check_stop(self) -> None:
+        if self.is_stopped():
+            raise _Stopped()
 
     def event(self, type: str, data: dict, actor: str = "workflow") -> None:
         self.store.append(

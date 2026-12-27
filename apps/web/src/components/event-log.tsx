@@ -1,12 +1,34 @@
+import { useEffect, useRef } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { LogLine } from "@/state/run-reducer";
 import { cn } from "@/lib/utils";
+import { isAtBottom } from "@/lib/follow-scroll";
 
 // Dòng mới trượt vào; người dùng bật giảm chuyển động thì không trượt.
+// Khung tự cuộn xuống dòng mới nhất, trừ khi người dùng đã cuộn lên xem dòng cũ.
 export function EventLog({ lines }: { lines: LogLine[] }) {
   const reduce = useReducedMotion();
+  const box = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+
+  useEffect(() => {
+    const el = box.current;
+    if (el && following.current) el.scrollTop = el.scrollHeight;
+  }, [lines.length]);
+
+  function onScroll() {
+    const el = box.current;
+    if (el) following.current = isAtBottom(el.scrollTop, el.scrollHeight, el.clientHeight);
+  }
+
   return (
-    <div className="mono h-80 overflow-y-auto rounded-md border border-[var(--line)] bg-white p-3" aria-live="polite" aria-label="Diễn biến">
+    <div
+      ref={box}
+      onScroll={onScroll}
+      className="mono h-80 overflow-y-auto rounded-md border border-[var(--line)] bg-white p-3"
+      aria-live="polite"
+      aria-label="Diễn biến"
+    >
       {lines.length === 0 && <p className="text-[var(--muted)]">Chưa có sự kiện nào.</p>}
       <AnimatePresence initial={false}>
         {lines.map((l) => (

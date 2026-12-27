@@ -53,6 +53,7 @@ from pathlib import Path
 from core.scanners.base import (
     KIND_DOWNLOAD_AND_RUN,
     KIND_INSTALL_SCRIPT,
+    STATUS_ERROR,
     STATUS_OK,
     STATUS_TIMEOUT,
     Coverage,
@@ -261,7 +262,7 @@ class InstallCheckScanner(Scanner):
     def version(self) -> str:
         return RULES_VERSION
 
-    def run(self, target: Path, timeout: float) -> ScanResult:
+    def run(self, target: Path, timeout: float, cancelled=None) -> ScanResult:
         started = time.monotonic()
         deadline = started + timeout
         findings: list[Finding] = []
@@ -277,6 +278,16 @@ class InstallCheckScanner(Scanner):
         try:
             for path, rel in _walk_files(target, gap, deadline):
                 _check_time(deadline)
+                if cancelled is not None and cancelled():
+                    return ScanResult(
+                        scanner=self.name,
+                        status=STATUS_ERROR,
+                        version=RULES_VERSION,
+                        duration_seconds=time.monotonic() - started,
+                        findings=findings,
+                        coverage=Coverage(scanned=scanned, gaps=gaps + [Gap("scan", "stopped by the user")], complete=False),
+                        error="stopped by the user",
+                    )
                 text = _read_text(path, rel, gap)
                 if text is None:
                     continue

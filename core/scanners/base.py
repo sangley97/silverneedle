@@ -6,8 +6,10 @@ so adding a scanner means writing one adapter that fills it in.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import time
+from collections.abc import Callable
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -79,29 +81,30 @@ class CommandOutput:
     duration_seconds: float
     timed_out: bool = False
     not_found: bool = False
+    cancelled: bool = False
 
 
-def run_command(args: list[str], timeout: float, cwd: Path | None = None) -> CommandOutput:
-    """Run a program without a shell. Only stdout is returned as data; stderr is kept apart."""
+def run_command(
+    args: list[str],
+    timeout: float,
+    cwd: Path | None = None,
+    cancelled: Callable[[], bool] | None = None,
+) -> CommandOutput:
+    """Run a program without a shell. Only stdout is returned as data; stderr is kept apart.
+
+    cancelled is checked about five times a second. When it returns True, the process tree is
+    killed and the result has cancelled=True, so a stop takes effect while a scanner is running.
+    """
     started = time.monotonic()
     try:
-        proc = subprocess.run(
+        proc = subprocess.Popen(
             args,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=timeout,
             cwd=str(cwd) if cwd else None,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        return CommandOutput(
-            returncode=None,
-            stdout=_as_text(exc.stdout),
-            stderr=_as_text(exc.stderr),
-            duration_seconds=time.monotonic() - started,
-            timed_out=True,
         )
     except FileNotFoundError:
         return CommandOutput(
@@ -111,12 +114,43 @@ def run_command(args: list[str], timeout: float, cwd: Path | None = None) -> Com
             duration_seconds=time.monotonic() - started,
             not_found=True,
         )
+    deadline = started + timeout
+    while True:
+        try:
+            out, err = proc.communicate(timeout=0.2)
+            break
+        except subprocess.TimeoutExpired:
+            stop_reason = None
+            if cancelled is not None and cancelled():
+                stop_reason = "cancelled"
+            elif time.monotonic() >= deadline:
+                stop_reason = "timed_out"
+            if stop_reason is None:
+                continue
+            kill_tree(proc)
+            out, err = proc.communicate()
+            return CommandOutput(
+                returncode=None,
+                stdout=_as_text(out),
+                stderr=_as_text(err),
+                duration_seconds=time.monotonic() - started,
+                timed_out=stop_reason == "timed_out",
+                cancelled=stop_reason == "cancelled",
+            )
     return CommandOutput(
         returncode=proc.returncode,
-        stdout=proc.stdout,
-        stderr=proc.stderr,
+        stdout=_as_text(out),
+        stderr=_as_text(err),
         duration_seconds=time.monotonic() - started,
     )
+
+
+def kill_tree(proc: subprocess.Popen) -> None:
+    """Kill the process and its children. On Windows a plain kill leaves children running."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, check=False)
+    else:
+        proc.kill()
 
 
 def _as_text(value: bytes | str | None) -> str:
