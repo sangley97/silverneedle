@@ -41,6 +41,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     _import_core(repo)
     from core.harness.agent import load_agent_prompt
     from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli
+    from core.harness import loop as loop_module
     from core.harness.loop import Limits, Mode, investigate
     from core.harness.run import pick_warning
     from core.harness.tools import ReadOnlyTools
@@ -75,7 +76,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         files = {f.file for f in inv.agent_findings}
         turns = [
             {"turn": row.get("turn"), "input_tokens": row.get("input_tokens"),
-             "output_tokens": row.get("output_tokens"), "outcome": row.get("outcome")}
+             "output_tokens": row.get("output_tokens"), "outcome": row.get("outcome"),
+             "asked": row.get("asked"), "note": row.get("note")}
             for row in inv.trace
         ]
         return {
@@ -103,7 +105,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         "model": DEFAULT_MODEL,
         "agent_sha256": agent.sha256,
         "trials_per_case": args.trials,
-        "limits": {"max_turns": Limits().max_turns, "keep_full_results": getattr(Limits(), "keep_full_results", None)},
+        "limits": {"max_turns": Limits().max_turns},
+        # Before the compaction change, the setting was Limits.keep_full_results; after it, a module constant.
+        "keep_full_results": getattr(loop_module, "KEEP_FULL_RESULTS", None) or getattr(Limits(), "keep_full_results", None),
         "trials": rows,
     }
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -120,6 +124,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
         rows = arm["trials"]
         done = [r for r in rows if "error" not in r]
         turns_long = [r for r in done if r["turns"] >= 6]
+        right = [r for r in done if r.get("correct")]
         return {
             "tree_commit": arm["tree_commit"],
             "trials": len(rows),
@@ -128,6 +133,10 @@ def cmd_compare(args: argparse.Namespace) -> int:
             "context_max_mean": _mean([r["context_max"] for r in done]),
             "context_max_worst": max((r["context_max"] for r in done), default=None),
             "tokens_per_investigation_mean": _mean([r["input_tokens_total"] + r["output_tokens_total"] for r in done]),
+            # The same two numbers over the correct trials only.
+            "context_max_mean_correct": _mean([r["context_max"] for r in right]),
+            "tokens_per_investigation_mean_correct": _mean(
+                [r["input_tokens_total"] + r["output_tokens_total"] for r in right]),
             "turns_mean": _mean([r["turns"] for r in done]),
             "trials_with_6_or_more_turns": len(turns_long),
             "per_case": {
@@ -149,6 +158,10 @@ def cmd_compare(args: argparse.Namespace) -> int:
             "context_max_mean_pct": _pct(before["context_max_mean"], after["context_max_mean"]),
             "tokens_per_investigation_mean_pct": _pct(before["tokens_per_investigation_mean"],
                                                       after["tokens_per_investigation_mean"]),
+            "context_max_mean_correct_pct": _pct(before["context_max_mean_correct"],
+                                                 after["context_max_mean_correct"]),
+            "tokens_per_investigation_mean_correct_pct": _pct(before["tokens_per_investigation_mean_correct"],
+                                                              after["tokens_per_investigation_mean_correct"]),
         },
         "source": {"before": Path(args.before).name, "after": Path(args.after).name},
     }
