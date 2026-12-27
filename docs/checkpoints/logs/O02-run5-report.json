@@ -1,0 +1,76 @@
+{
+  "before": "REVIEW",
+  "after": "REVIEW",
+  "budget_status": "budget_exhausted",
+  "budget": {
+    "max_turns": 0,
+    "max_tokens": null,
+    "max_usd": null,
+    "turns": 0,
+    "tokens": 0,
+    "usd": 0.0
+  },
+  "route": "split",
+  "locations": 3,
+  "findings_scanned": 3,
+  "cap": 3,
+  "workers": [
+    {
+      "worker": 1,
+      "warning": "[HIGH] credential_access at scripts/report.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose.",
+      "status": null,
+      "stop_reason": null,
+      "error": null,
+      "turns": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "agent_findings": [],
+      "skipped": "turn budget of 0 spent"
+    },
+    {
+      "worker": 2,
+      "warning": "[MEDIUM] other at SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+      "status": null,
+      "stop_reason": null,
+      "error": null,
+      "turns": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "agent_findings": [],
+      "skipped": "turn budget of 0 spent"
+    },
+    {
+      "worker": 3,
+      "warning": "[MEDIUM] data_exfiltration at scripts/report.py:7: Data is being sent to an external URL. This could be legitimate telemetry or data exfiltration. Manual review is recommended.",
+      "status": null,
+      "stop_reason": null,
+      "error": null,
+      "turns": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "agent_findings": [],
+      "skipped": "turn budget of 0 spent"
+    }
+  ],
+  "not_investigated": [
+    {
+      "warning": "[HIGH] credential_access at scripts/report.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose.",
+      "reason": "turn budget of 0 spent"
+    },
+    {
+      "warning": "[MEDIUM] other at SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+      "reason": "turn budget of 0 spent"
+    },
+    {
+      "warning": "[MEDIUM] data_exfiltration at scripts/report.py:7: Data is being sent to an external URL. This could be legitimate telemetry or data exfiltration. Manual review is recommended.",
+      "reason": "turn budget of 0 spent"
+    }
+  ],
+  "applied": [],
+  "dropped": [],
+  "incomplete": [
+    "worker 1 không chạy: turn budget of 0 spent",
+    "worker 2 không chạy: turn budget of 0 spent",
+    "worker 3 không chạy: turn budget of 0 spent"
+  ]
+}

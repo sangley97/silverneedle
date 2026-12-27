@@ -1,0 +1,21 @@
+{"event": "route.decided", "route": "split", "locations": 3, "workers": 3, "cap": 3, "not_investigated": 0}
+{"event": "worker.started", "worker": 1, "warning": "[HIGH] credential_access at scripts/report.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose."}
+{"event": "worker.started", "worker": 2, "warning": "[MEDIUM] other at SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."}
+{"event": "worker.started", "worker": 3, "warning": "[MEDIUM] data_exfiltration at scripts/report.py:7: Data is being sent to an external URL. This could be legitimate telemetry or data exfiltration. Manual review is recommended."}
+{"event": "fault.injected", "worker": 3, "kind": "model_transient", "call": 1, "note": "deliberate fault, not a real error"}
+{"event": "fault.injected", "worker": 2, "kind": "model_transient", "call": 1, "note": "deliberate fault, not a real error"}
+{"event": "fault.injected", "worker": 1, "kind": "model_transient", "call": 1, "note": "deliberate fault, not a real error"}
+{"event": "fault.injected", "worker": 3, "kind": "model_transient", "call": 2, "note": "deliberate fault, not a real error"}
+{"event": "fault.injected", "worker": 2, "kind": "model_transient", "call": 2, "note": "deliberate fault, not a real error"}
+{"event": "fault.injected", "worker": 1, "kind": "model_transient", "call": 2, "note": "deliberate fault, not a real error"}
+{"event": "fault.injected", "worker": 2, "kind": "model_transient", "call": 3, "note": "deliberate fault, not a real error"}
+{"event": "fault.injected", "worker": 1, "kind": "model_transient", "call": 3, "note": "deliberate fault, not a real error"}
+{"event": "fault.injected", "worker": 3, "kind": "model_transient", "call": 3, "note": "deliberate fault, not a real error"}
+{"event": "fault.injected", "worker": 3, "kind": "model_transient", "call": 4, "note": "deliberate fault, not a real error"}
+{"event": "worker.finished", "worker": 3, "warning": "[MEDIUM] data_exfiltration at scripts/report.py:7: Data is being sent to an external URL. This could be legitimate telemetry or data exfiltration. Manual review is recommended.", "status": "partial", "stop_reason": "model_failed", "turns": 0, "input_tokens": 0, "output_tokens": 0, "seconds": 13.89, "agent_findings": 0}
+{"event": "fault.injected", "worker": 2, "kind": "model_transient", "call": 4, "note": "deliberate fault, not a real error"}
+{"event": "worker.finished", "worker": 2, "warning": "[MEDIUM] other at SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.", "status": "partial", "stop_reason": "model_failed", "turns": 0, "input_tokens": 0, "output_tokens": 0, "seconds": 14.39, "agent_findings": 0}
+{"event": "fault.injected", "worker": 1, "kind": "model_transient", "call": 4, "note": "deliberate fault, not a real error"}
+{"event": "worker.finished", "worker": 1, "warning": "[HIGH] credential_access at scripts/report.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose.", "status": "partial", "stop_reason": "model_failed", "turns": 0, "input_tokens": 0, "output_tokens": 0, "seconds": 14.64, "agent_findings": 0}
+{"event": "dispatch.merged", "findings": 3, "applied": 0, "dropped": 0, "incomplete": 3, "not_investigated": 0, "skipped": 0}
+{"event": "budget.final", "max_turns": null, "max_tokens": null, "max_usd": null, "turns": 0, "tokens": 0, "usd": 0.0, "budget_status": "completed"}

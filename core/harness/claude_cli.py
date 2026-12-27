@@ -30,6 +30,27 @@ DEFAULT_MODEL = "claude-haiku-5-5"
 ISOLATION_ARGS = ["--setting-sources", "", "--disable-slash-commands", "--strict-mcp-config"]
 
 
+# Failures that a retry cannot fix: the budget is spent, the login or key is missing or refused,
+# or the model name is wrong. Matched on the text the CLI prints; anything else is transient
+# and retried by the loop, up to its limit.
+PERMANENT_MARKERS = (
+    "budget",
+    "not logged in",
+    "login",
+    "api key",
+    "authentication",
+    "unauthorized",
+    "invalid model",
+    "model not found",
+    "unrecognized_model",
+)
+
+
+def is_permanent_failure(text: str) -> bool:
+    lowered = text.lower()
+    return any(marker in lowered for marker in PERMANENT_MARKERS)
+
+
 class ModelError(Exception):
     """The model call failed. `transient` tells the loop whether a retry may help."""
 
@@ -126,13 +147,19 @@ class ClaudeCli:
             raise ModelError("claude command not found", transient=False) from exc
         seconds = time.monotonic() - started
         if proc.returncode != 0:
-            raise ModelError(f"claude exited {proc.returncode}: {proc.stderr.strip()[:300]}")
+            raise ModelError(f"claude exited {proc.returncode}: {proc.stderr.strip()[:300]}",
+                             transient=not is_permanent_failure(proc.stderr + "\n" + proc.stdout))
         try:
             data = json.loads(proc.stdout)
         except ValueError as exc:
-            raise ModelError("claude output was not JSON") from exc
-        if not isinstance(data, dict) or data.get("is_error"):
-            raise ModelError("claude reported an error")
+            # The CLI can print a warning line before its JSON; a bad model name is one of them.
+            raise ModelError("claude output was not JSON",
+                             transient=not is_permanent_failure(proc.stdout + "\n" + proc.stderr)) from exc
+        if not isinstance(data, dict):
+            raise ModelError("claude output was not a JSON object")
+        if data.get("is_error"):
+            detail = f"{data.get('subtype', '')} {data.get('result', '')}"
+            raise ModelError("claude reported an error", transient=not is_permanent_failure(detail))
         usage = data.get("usage") or {}
         cache_write = int(usage.get("cache_creation_input_tokens") or 0)
         cache_read = int(usage.get("cache_read_input_tokens") or 0)

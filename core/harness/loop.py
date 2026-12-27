@@ -48,6 +48,7 @@ from core.harness.actions import (
     FormatError,
     parse_action,
 )
+from core.harness.budget import Budget
 from core.harness.claude_cli import ModelError, ModelReply
 from core.harness.tools import TOOL_SPECS, ReadOnlyTools, ToolError
 
@@ -102,6 +103,7 @@ class Warning:
 class Limits:
     max_turns: int = 20
     max_identical: int = 3  # the third identical call stops the run; it is not run
+    max_tool_retries: int = 2  # transient tool read failures (OSError) retried this many times, read-only
     max_seconds: float = 600.0
     max_tokens: int = 400_000  # input (including CLI cache) plus output
     per_call_timeout: float = 180.0
@@ -127,6 +129,7 @@ class StopReason(str, Enum):
     TOOL_ERRORS = "tool_errors"
     PAUSED_TOO_LONG = "paused_too_long"
     REFUSED = "refused"
+    BUDGET_EXHAUSTED = "budget_exhausted"  # the shared Budget is spent; the run keeps what it has
 
 
 class ModelCaller(Protocol):
@@ -181,6 +184,7 @@ def investigate(
     resume: dict[str, Any] | None = None,
     checkpoint: Callable[[dict[str, Any]], None] | None = None,
     keep_full: int | None = None,  # None: every result verbatim, as before compaction; pass KEEP_FULL_RESULTS to compact
+    budget: Budget | None = None,  # shared across workers; checked before each model call, charged after each reply
 ) -> Investigation:
     # The system prompt and the granted tools come only from the agent definition file.
     # A missing or invalid definition raises AgentPromptError before any model call.
@@ -264,6 +268,9 @@ def investigate(
         if checkpoint is not None and turns != last_checkpoint_turn:
             checkpoint(snapshot())
             last_checkpoint_turn = turns
+        spent = budget.exhausted() if budget is not None else None
+        if spent:
+            return finish(StopReason.BUDGET_EXHAUSTED, spent)
         elapsed = clock() - started
         if turns >= limits.max_turns:
             return finish(StopReason.MAX_TURNS, f"{limits.max_turns} turns used without a finished report")
@@ -286,6 +293,8 @@ def investigate(
         turns += 1
         in_tokens += reply.input_tokens
         out_tokens += reply.output_tokens
+        if budget is not None:
+            budget.charge(1, reply.input_tokens + reply.output_tokens, reply.cost_usd)
         cost_total = None if (cost_total is None or reply.cost_usd is None) else cost_total + reply.cost_usd
         row: dict[str, Any] = {
             "turn": turns,
@@ -377,7 +386,7 @@ def investigate(
             continue
 
         try:
-            result_text = _execute_checked(tools, action, mode, granted)
+            result_text, tool_retries = _execute_with_retry(tools, action, mode, granted, limits, clock, started, sleep, rng)
         except PermissionDenied as exc:
             plan.append(asked)
             observation = f"PLAN MODE: step recorded, not run. ({exc})"
@@ -402,6 +411,8 @@ def investigate(
         progressed = bool(new_lines)
         no_progress = 0 if progressed else no_progress + 1
         row.update(outcome="ok", progress=progressed, result_chars=len(result_text))
+        if tool_retries:
+            row["tool_retries"] = tool_retries
         trace.append(row)
         history.append((asked, result_text))
         observations.append(f"{asked} -> {result_text[:300]}")
@@ -559,6 +570,37 @@ def _asked_text(action: Action) -> str:
 def _execute_checked(tools: ReadOnlyTools, action: Action, mode: Mode, granted: frozenset[str]) -> str:
     check_permission(mode, action.name, granted)
     return _execute(tools, action)
+
+
+def _execute_with_retry(
+    tools: ReadOnlyTools,
+    action: Action,
+    mode: Mode,
+    granted: frozenset[str],
+    limits: Limits,
+    clock: Callable[[], float],
+    started: float,
+    sleep: Callable[[float], None],
+    rng: random.Random,
+) -> tuple[str, int]:
+    """Repeat a read-only tool call that failed with OSError (a transient read failure), with backoff.
+
+    A refusal (ToolError) and a permission denial are permanent and are not retried. Repeating a
+    read has no side effect, and each retry waits; when the retries or the time run out, the
+    failure is raised as ToolError so the loop counts it like any other tool error.
+    """
+    retries = 0
+    while True:
+        try:
+            return _execute_checked(tools, action, mode, granted), retries
+        except OSError as exc:
+            if retries >= limits.max_tool_retries:
+                raise ToolError(f"transient read failure after {retries} retries: {type(exc).__name__}") from exc
+            delay = limits.backoff_base * (2 ** retries) * (1 + limits.backoff_jitter * (2 * rng.random() - 1))
+            if clock() - started + delay >= limits.max_seconds:
+                raise ToolError("transient read failure; no time left to retry") from exc
+            retries += 1
+            sleep(delay)
 
 
 def _execute(tools: ReadOnlyTools, action: Action) -> str:

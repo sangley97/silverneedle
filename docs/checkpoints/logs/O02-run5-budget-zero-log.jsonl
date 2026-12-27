@@ -1,0 +1,6 @@
+{"event": "route.decided", "route": "split", "locations": 3, "workers": 3, "cap": 3, "not_investigated": 0}
+{"event": "worker.skipped", "worker": 1, "reason": "turn budget of 0 spent"}
+{"event": "worker.skipped", "worker": 2, "reason": "turn budget of 0 spent"}
+{"event": "worker.skipped", "worker": 3, "reason": "turn budget of 0 spent"}
+{"event": "dispatch.merged", "findings": 3, "applied": 0, "dropped": 0, "incomplete": 3, "not_investigated": 0, "skipped": 3}
+{"event": "budget.final", "max_turns": 0, "max_tokens": null, "max_usd": null, "turns": 0, "tokens": 0, "usd": 0.0, "budget_status": "budget_exhausted"}

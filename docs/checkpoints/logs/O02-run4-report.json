@@ -1,0 +1,22 @@
+{
+  "before": "INSUFFICIENT",
+  "after": "INSUFFICIENT",
+  "budget_status": "completed",
+  "budget": {
+    "max_turns": null,
+    "max_tokens": null,
+    "max_usd": null,
+    "turns": 0,
+    "tokens": 0,
+    "usd": 0.0
+  },
+  "route": "none",
+  "locations": 0,
+  "findings_scanned": 0,
+  "cap": 3,
+  "workers": [],
+  "not_investigated": [],
+  "applied": [],
+  "dropped": [],
+  "incomplete": []
+}
