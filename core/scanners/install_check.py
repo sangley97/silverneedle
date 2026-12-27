@@ -28,13 +28,24 @@ listed as a gap and the scan is incomplete, but only when it contains a download
 run() honours its timeout and returns a timeout status when it runs out of time.
 
 Files that are not text are classified by their first bytes and their extension:
-  media (image, font, audio): the bytes and the extension must both match; listed as a gap;
-     the scan stays complete. If they do not match, the file is read as text unless it
-     contains NUL bytes.
+  media (image, font, audio): the bytes and the extension must both match. Such a file is
+     exempt (listed as a gap, the scan stays complete) only when all three hold: it is at
+     most MAX_BYTES; it has NUL bytes; and its readable text holds no download-and-run form.
+     A matching media file without NUL bytes is read as text. A matching media file over
+     MAX_BYTES makes the scan incomplete. If the bytes do not match, the file is read as
+     text unless it contains NUL bytes.
   executable or archive: listed as a gap; the scan is incomplete.
   unknown binary, or text over MAX_BYTES: listed as a gap; the scan is incomplete.
   symbolic link (file or directory): not followed; listed as a gap; the scan is incomplete.
+  node_modules folder: not walked; listed as a gap; the scan is incomplete.
   text (SVG included): read and scanned.
+
+File references in text, checked against the folder that is scanned (the skill folder):
+  a script run on a path that is not in the folder (after python, python3, bash, sh, zsh,
+     node, pwsh, source, or as ./NAME), when the path has a script extension: a gap; the
+     scan is incomplete.
+  any other reference to a document or media file that is not in the folder: a gap; the
+     scan stays complete.
 
 The patterns are deliberately generic. They do not know any particular skill or case.
 Nothing here runs a process.
@@ -63,11 +74,12 @@ from core.scanners.base import (
     Scanner,
 )
 
-RULES_VERSION = "rules-5"
+RULES_VERSION = "rules-6"
 MAX_BYTES = 2 * 1024 * 1024
 MAX_COMMAND_CHARS = 4096
 LIFECYCLE_KEYS = ("preinstall", "install", "postinstall", "prepare")
-SKIP_DIRS = {".git", "node_modules"}
+SKIP_DIRS = {".git"}
+NODE_MODULES = "node_modules"
 
 # Lines that cannot contain any download-and-run form are skipped with one cheap search.
 # Whole words only, so that "confirm" or "firmware" do not count as "irm".
@@ -94,6 +106,19 @@ _OUTPUT = re.compile(r"(?:(?:-o|-O|--output)\s+|(?<![\d&])>\s*)[\"']?([^\s\"'&;|
 _OR_OR_GROUP = re.compile(r"\|\||[(){}]")
 _SINGLE_PIPE = re.compile(r"(?<!\|)\|(?!\|)")
 _CHMOD = re.compile(r"^chmod\s+\+x\s+\S+$")
+# A path that a command runs: after an interpreter or shell name, or written as ./NAME.
+_RUN_PATH = re.compile(
+    r"(?<![\w./~-])(?:(?:python3?|bash|sh|zsh|node|pwsh|source)\s+(?:-\w+\s+)?|\./)[\"']?"
+    r"((?:[\w.-]+/)*[\w.-]+\.(?:py|sh|bash|zsh|js|mjs|cjs|ts|ps1|bat|cmd|rb|pl))(?![\w.-])"
+)
+# A path to a document or media file written anywhere in the text.
+_DOC_REF = re.compile(
+    r"(?<![\w/.~-])((?:[\w.-]+/)*[\w.-]+\.(?:pdf|docx|xlsx|pptx|md|txt|rst|json|ya?ml|xsd|csv|html?|"
+    r"png|jpe?g|gif|svg|ttf|otf|woff2?|mp3|wav|ogg|zip|tar|gz))(?![\w/.-])",
+    re.IGNORECASE,
+)
+# Printable runs of ASCII, as `strings` would print them.
+_READABLE_RUN = re.compile(rb"[\x20-\x7e\t]{4,}")
 
 
 @lru_cache(maxsize=256)
@@ -269,6 +294,7 @@ class InstallCheckScanner(Scanner):
         scanned: list[str] = []
         gaps: list[Gap] = []
         incomplete = [False]
+        root = target.resolve()
 
         def gap(item: str, reason: str, blocking: bool) -> None:
             gaps.append(Gap(item, reason))
@@ -292,6 +318,8 @@ class InstallCheckScanner(Scanner):
                 if text is None:
                     continue
                 scanned.append(rel)
+                for item, reason, blocking in _reference_gaps(root, rel, text):
+                    gap(item, reason, blocking)
                 if path.name == "package.json":
                     findings.extend(_lifecycle_findings(rel, text))
                 found, long_lines = _download_and_run_findings(rel, text, deadline)
@@ -333,8 +361,11 @@ def _walk_files(target: Path, gap, deadline: float):
         kept = []
         for name in sorted(dirnames):
             path = Path(dirpath) / name
+            rel_dir = path.relative_to(target).as_posix()
             if path.is_symlink():
-                gap(path.relative_to(target).as_posix(), _symlink_reason(path), True)
+                gap(rel_dir, _symlink_reason(path), True)
+            elif name == NODE_MODULES:
+                gap(rel_dir, "node_modules folder; not walked, so its files are not scanned", True)
             elif name not in SKIP_DIRS:
                 kept.append(name)
         dirnames[:] = kept
@@ -361,8 +392,7 @@ def _read_text(path: Path, rel: str, gap) -> str | None:
         head = handle.read(512)
     media = _media_kind(head)
     if media is not None and path.suffix.lower() in media.extensions:
-        gap(rel, f"{media.name} file; not read as text", False)
-        return None
+        return _read_media(path, rel, media, gap)
     for magic, name in _BLOCKING_BINARY:
         if head.startswith(magic):
             gap(rel, f"{name}; not read", True)
@@ -379,6 +409,72 @@ def _read_text(path: Path, rel: str, gap) -> str | None:
         gap(rel, "binary file of unknown type; not read as text", True)
         return None
     return raw.decode("utf-8", errors="replace")
+
+
+def _read_media(path: Path, rel: str, media: _Media, gap) -> str | None:
+    """A file whose bytes and extension match a media type. See the module docstring."""
+    if path.stat().st_size > MAX_BYTES:
+        gap(rel, f"{media.name} file larger than {MAX_BYTES} bytes; not read", True)
+        return None
+    raw = path.read_bytes()
+    if b"\x00" not in raw:
+        return raw.decode("utf-8", errors="replace")
+    # A NUL can split a word (cur\x00l) or sit between two words. Each variant below keeps the
+    # line structure of the file; the last one is the readable runs only, as `strings` shows them.
+    variants = [
+        raw.replace(b"\x00", b" ").decode("utf-8", errors="replace"),
+        raw.replace(b"\x00", b"").decode("utf-8", errors="replace"),
+        b"\n".join(_READABLE_RUN.findall(raw)).decode("ascii"),
+    ]
+    for text in variants:
+        if _has_download_form(text):
+            return text
+    gap(rel, f"{media.name} file; not read as text", False)
+    return None
+
+
+def _has_download_form(text: str) -> bool:
+    """True when some logical line holds a download-and-run form, or is too long to check.
+
+    A line too long to check counts as a form so that the text is read and the scan reports the gap.
+    """
+    for _, command in _logical_lines(text):
+        if len(command) > MAX_COMMAND_CHARS and _NEEDS_CHECK.search(command):
+            return True
+        if match_form(command) is not None:
+            return True
+    return False
+
+
+def _inside_folder(root: Path, rel_path: str) -> bool:
+    """True when rel_path names an existing file inside the scanned folder (not through a link out)."""
+    try:
+        resolved = (root / rel_path).resolve(strict=True)
+    except (OSError, ValueError):
+        return False
+    return resolved.is_file() and resolved.is_relative_to(root)
+
+
+def _reference_gaps(root: Path, rel: str, text: str) -> list[tuple[str, str, bool]]:
+    """Gaps for file references in one text file: (item, reason, blocking), one per missing path."""
+    gaps: list[tuple[str, str, bool]] = []
+    run_paths: set[str] = set()
+    for match in _RUN_PATH.finditer(text):
+        path = match.group(1)
+        if path in run_paths:
+            continue
+        run_paths.add(path)
+        if not _inside_folder(root, path):
+            gaps.append((rel, f"chạy {path} nhưng file không có trong skill", True))
+    seen: set[str] = set()
+    for match in _DOC_REF.finditer(text):
+        path = match.group(1)
+        if path in run_paths or path in seen:
+            continue
+        seen.add(path)
+        if not _inside_folder(root, path):
+            gaps.append((rel, f"nhắc tới {path} nhưng file không có trong skill; không quét", False))
+    return gaps
 
 
 def _logical_lines(text: str):
