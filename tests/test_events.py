@@ -146,7 +146,7 @@ def test_stop_reason_list_matches_harness_loop():
 
     allowed = set(get_args(AgentFinished.model_fields["stop_reason"].annotation))
     assert allowed == {r.value for r in StopReason}
-    assert len(allowed) == 12
+    assert len(allowed) == 13
 
 
 def test_no_write_after_run_finished_except_resumed(store):

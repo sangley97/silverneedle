@@ -23,6 +23,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from core.harness.budget import Budget
 from core.harness.escalation import escalate
 from core.harness.loop import Investigation, Warning
 from core.orchestrator.route import ROUTE_NONE, Route, route
@@ -41,6 +42,7 @@ class WorkerRun:
     warning: Warning
     investigation: Investigation | None = None
     error: str | None = None  # exception type name when the worker raised; no message, no paths
+    skipped: str | None = None  # reason no worker ran (the budget was spent before it could start)
 
 
 @dataclass
@@ -64,9 +66,11 @@ class Outcome:
     dispatch: Dispatch
     merged: Merged
     results: list[ScanResult]  # the scan results, with the merged findings on the first one
+    status: str = "completed"  # "budget_exhausted" when the shared Budget stopped any worker or skipped one
 
 
-def dispatch(route_: Route, run_worker: WorkerRunner, *, log: LogSink | None = None) -> Dispatch:
+def dispatch(route_: Route, run_worker: WorkerRunner, *, log: LogSink | None = None,
+             budget: Budget | None = None) -> Dispatch:
     planned = route_.warnings[:MAX_WORKERS]
     result = Dispatch(route=route_, not_investigated=list(route_.warnings[MAX_WORKERS:]))
     if route_.kind == ROUTE_NONE:
@@ -80,10 +84,16 @@ def dispatch(route_: Route, run_worker: WorkerRunner, *, log: LogSink | None = N
         "cap": MAX_WORKERS,
         "not_investigated": len(result.not_investigated),
     })
-    for run in runs:
-        _emit(log, {"event": "worker.started", "worker": run.index, "warning": run.warning.describe()})
+    futures = {}
     with ThreadPoolExecutor(max_workers=len(runs)) as pool:
-        futures = {pool.submit(run_worker, run.warning, run.index): run for run in runs}
+        for run in runs:
+            spent = budget.exhausted() if budget is not None else None
+            if spent:
+                run.skipped = spent
+                _emit(log, {"event": "worker.skipped", "worker": run.index, "reason": spent})
+                continue
+            _emit(log, {"event": "worker.started", "worker": run.index, "warning": run.warning.describe()})
+            futures[pool.submit(run_worker, run.warning, run.index)] = run
         for future in as_completed(futures):
             run = futures[future]
             try:
@@ -101,6 +111,9 @@ def merge(findings: list[Finding], dispatched: Dispatch, file_exists: FileExists
     merged = Merged(findings=current)
     for run in dispatched.sent:
         inv = run.investigation
+        if run.skipped is not None:
+            merged.incomplete.append(f"worker {run.index} không chạy: {run.skipped}")
+            continue
         if inv is None:
             merged.incomplete.append(f"worker {run.index} lỗi {run.error}, kết luận chỉ dựa trên máy quét")
             continue
@@ -119,18 +132,26 @@ def merge(findings: list[Finding], dispatched: Dispatch, file_exists: FileExists
         "dropped": len(merged.dropped),
         "incomplete": len(merged.incomplete),
         "not_investigated": len(dispatched.not_investigated),
+        "skipped": sum(1 for run in dispatched.sent if run.skipped is not None),
     })
     return merged
 
 
 def check(results: list[ScanResult], run_worker: WorkerRunner, file_exists: FileExists,
-          *, log: LogSink | None = None) -> Outcome:
-    """Route the scan findings, dispatch the workers, merge, and return the findings for decide()."""
+          *, log: LogSink | None = None, budget: Budget | None = None) -> Outcome:
+    """Route the scan findings, dispatch the workers, merge, and return the findings for decide().
+
+    With a budget, the status says whether it ran out: the findings still hold every completed
+    report and every scanner finding, so the caller gets the best result there is, with the status."""
     all_findings = [f for r in results for f in r.findings]
     chosen = route(all_findings)
-    sent = dispatch(chosen, run_worker, log=log)
+    sent = dispatch(chosen, run_worker, log=log, budget=budget)
     merged = merge(all_findings, sent, file_exists, log=log)
-    return Outcome(route=chosen, dispatch=sent, merged=merged, results=with_findings(results, merged.findings))
+    stopped = any(r.skipped is not None or (r.investigation is not None and
+                                            r.investigation.stop_reason.value == "budget_exhausted")
+                  for r in sent.sent)
+    return Outcome(route=chosen, dispatch=sent, merged=merged, results=with_findings(results, merged.findings),
+                   status="budget_exhausted" if stopped else "completed")
 
 
 def with_findings(results: list[ScanResult], findings: list[Finding]) -> list[ScanResult]:

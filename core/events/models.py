@@ -123,6 +123,7 @@ class AgentFinished(_Data):
         "output_truncated",
         "tool_errors",
         "paused_too_long",
+        "budget_exhausted",
         "refused",
     ]
     turns: int = Field(ge=0)
