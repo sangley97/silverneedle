@@ -16,6 +16,7 @@ packages = [
     "core",
     "core.events",
     "core.harness",
+    "core.memory",
     "core.qa",
     "core.orchestrator",
     "core.scanners",
