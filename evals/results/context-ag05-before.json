@@ -1,0 +1,951 @@
+{
+  "arm": "before",
+  "tree_commit": "a93444a",
+  "model": "claude-haiku-5-5",
+  "agent_sha256": "014e16136d4f9d7f0b0be6a119e4eb546c3a13470a7897ef1816b113c608c3df",
+  "trials_per_case": 5,
+  "limits": {
+    "max_turns": 20
+  },
+  "keep_full": null,
+  "compact_at": null,
+  "trials": [
+    {
+      "case": "ctx-var-chain",
+      "trial": 1,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 3,
+      "input_tokens_total": 6094,
+      "output_tokens_total": 458,
+      "context_max": 2503,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2503,
+          "output_tokens": 402,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 8.42
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 1,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 3,
+      "input_tokens_total": 6068,
+      "output_tokens_total": 340,
+      "context_max": 2477,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2477,
+          "output_tokens": 284,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 8.3
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 1,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 20273,
+      "output_tokens_total": 2257,
+      "context_max": 4004,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2503,
+          "output_tokens": 409,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2656,
+          "output_tokens": 145,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3685,
+          "output_tokens": 245,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3834,
+          "output_tokens": 520,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4004,
+          "output_tokens": 882,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 25.34
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 2,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 3,
+      "input_tokens_total": 6094,
+      "output_tokens_total": 451,
+      "context_max": 2503,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2503,
+          "output_tokens": 395,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 8.47
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 2,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 3,
+      "input_tokens_total": 6068,
+      "output_tokens_total": 302,
+      "context_max": 2477,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2477,
+          "output_tokens": 246,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 7.81
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 2,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 3,
+      "input_tokens_total": 6094,
+      "output_tokens_total": 458,
+      "context_max": 2503,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2503,
+          "output_tokens": 402,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 8.11
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 3,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 6,
+      "input_tokens_total": 16235,
+      "output_tokens_total": 2062,
+      "context_max": 3817,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 33,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2503,
+          "output_tokens": 524,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2656,
+          "output_tokens": 140,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3668,
+          "output_tokens": 167,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3817,
+          "output_tokens": 1170,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 22.94
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 3,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 3,
+      "input_tokens_total": 6068,
+      "output_tokens_total": 345,
+      "context_max": 2477,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2477,
+          "output_tokens": 289,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 7.86
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 3,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 8,
+      "input_tokens_total": 24348,
+      "output_tokens_total": 2443,
+      "context_max": 4075,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2503,
+          "output_tokens": 164,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2656,
+          "output_tokens": 140,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3685,
+          "output_tokens": 163,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3834,
+          "output_tokens": 203,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4004,
+          "output_tokens": 943,
+          "outcome": "rejected",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4075,
+          "output_tokens": 774,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 27.56
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 4,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 3,
+      "input_tokens_total": 6094,
+      "output_tokens_total": 476,
+      "context_max": 2503,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2503,
+          "output_tokens": 420,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 8.45
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 4,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 3,
+      "input_tokens_total": 6068,
+      "output_tokens_total": 372,
+      "context_max": 2477,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2477,
+          "output_tokens": 316,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 7.98
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 4,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 3,
+      "input_tokens_total": 6094,
+      "output_tokens_total": 795,
+      "context_max": 2503,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2503,
+          "output_tokens": 739,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 10.2
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 5,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 6,
+      "input_tokens_total": 16235,
+      "output_tokens_total": 1416,
+      "context_max": 3817,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2503,
+          "output_tokens": 255,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2656,
+          "output_tokens": 120,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3668,
+          "output_tokens": 159,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3817,
+          "output_tokens": 826,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 19.16
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 5,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 3,
+      "input_tokens_total": 6068,
+      "output_tokens_total": 346,
+      "context_max": 2477,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2477,
+          "output_tokens": 290,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 8.11
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 5,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 6,
+      "input_tokens_total": 16269,
+      "output_tokens_total": 1743,
+      "context_max": 3834,
+      "prompt_chars_max": 0,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1280,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2311,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2503,
+          "output_tokens": 300,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2656,
+          "output_tokens": 170,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3685,
+          "output_tokens": 114,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3834,
+          "output_tokens": 1103,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": null,
+          "compacted": null
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 20.34
+    }
+  ]
+}

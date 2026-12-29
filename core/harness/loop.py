@@ -55,6 +55,10 @@ from core.harness.tools import TOOL_SPECS, ReadOnlyTools, ToolError
 MAX_PROMPT_CHARS = 60_000
 # The newest N tool results go to the model verbatim; older ones become one-line summaries.
 KEEP_FULL_RESULTS = 2
+# Compaction starts on a turn when the verbatim prompt has reached this share of MAX_PROMPT_CHARS,
+# the harness's own prompt budget. None means compaction is off unless keep_full is passed.
+# The value is set from the measurement in docs/checkpoints/AG05.md, not chosen in advance.
+DEFAULT_COMPACT_AT: float | None = None
 MAX_OBSERVATION_CHARS = 4_000
 _TOOL_TAG = "tool_output"
 
@@ -188,6 +192,7 @@ def investigate(
     resume: dict[str, Any] | None = None,
     checkpoint: Callable[[dict[str, Any]], None] | None = None,
     keep_full: int | None = None,  # None: every result verbatim, as before compaction; pass KEEP_FULL_RESULTS to compact
+    compact_at: float | None = DEFAULT_COMPACT_AT,  # share of MAX_PROMPT_CHARS at which a turn compacts; used only when keep_full is None
     budget: Budget | None = None,  # shared across workers; checked before each model call, charged after each reply
 ) -> Investigation:
     # The system prompt and the granted tools come only from the agent definition file.
@@ -196,6 +201,8 @@ def investigate(
         agent = load_agent_prompt()
     granted = frozenset(agent.tools)
     rng = rng or random.Random()
+    if compact_at is not None and not 0 < compact_at <= 1:
+        raise ValueError(f"compact_at must be a share between 0 and 1, not {compact_at}")
 
     # resume is a snapshot taken by an earlier run (see snapshot() below). Every counter, the
     # history, and the elapsed time come from it, so limits are not reset by a restart.
@@ -283,8 +290,14 @@ def investigate(
         if in_tokens + out_tokens >= limits.max_tokens:
             return finish(StopReason.TOKEN_LIMIT, f"token limit of {limits.max_tokens} reached")
 
+        # Compaction is decided per turn from the verbatim prompt, so it starts once the context is large enough.
+        active_keep = keep_full
+        if keep_full is None and compact_at is not None:
+            verbatim = build_prompt(warning, history, limits.max_turns - turns, notes=notes, keep_full=None)
+            if len(verbatim) >= compact_at * MAX_PROMPT_CHARS:
+                active_keep = KEEP_FULL_RESULTS
         prompt = build_prompt(warning, history, limits.max_turns - turns,
-                              notes=notes, keep_full=keep_full)
+                              notes=notes, keep_full=active_keep)
         try:
             reply, used_retries = call_with_retry(model, prompt, agent.text, limits, clock, started, sleep, rng)
         except TimeUp as exc:
@@ -310,6 +323,8 @@ def investigate(
             "output_tokens": reply.output_tokens,
             "model_used": reply.models_used,
             "retries": used_retries,
+            "prompt_chars": len(prompt),
+            "compacted": active_keep is not None,
         }
         sr = reply.stop_reason
 
@@ -383,7 +398,7 @@ def investigate(
             trace.append(row)
             return finish(StopReason.REPEATED_ACTION, f"same call requested {seen_calls[key]} times: {asked}")
         last = _last_index(history, asked)
-        still_verbatim = keep_full is None or (last is not None and len(history) - last <= keep_full)
+        still_verbatim = active_keep is None or (last is not None and len(history) - last <= active_keep)
         if seen_calls[key] == 2 and action.name == ACTION_READ and still_verbatim:
             # The text of this file is still in the prompt. Send a reminder, not the file again.
             row["outcome"] = "repeat_note"
