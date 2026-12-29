@@ -22,6 +22,12 @@ export interface QaPoint {
   citations: GuideCitation[];
 }
 
+// Việc đã xảy ra với ghi nhớ của câu hỏi: kết quả lưu (không có nội dung ghi nhớ) và số dòng ghi nhớ đã đọc.
+export interface QaMemory {
+  saved: string;
+  linesRead: number;
+}
+
 export interface QaRow {
   qid: string;
   question: string;
@@ -33,6 +39,29 @@ export interface QaRow {
   commit: string;
   label: string;
   createdAt: string;
+  memory: QaMemory | null;
+}
+
+// Lý do từ máy chủ viết bằng tiếng Anh cho nhật ký; trang hiện câu tiếng Việt tương ứng.
+const REFUSED_TEXT: [string, string][] = [
+  ["credential", "nội dung giống mật khẩu hoặc khoá truy cập"],
+  ["model call failed", "chưa gọi được model"],
+  ["memory is full", "ghi nhớ đã đầy"],
+  ["verbatim", "không xác định được phần cần nhớ trong câu hỏi"],
+];
+
+// Một dòng cho người đọc về ghi nhớ của câu hỏi, hoặc null khi không có gì để nói.
+export function memoryNote(memory: QaMemory | null): string | null {
+  if (!memory) return null;
+  if (memory.saved.startsWith("saved ")) {
+    const key = memory.saved.slice("saved ".length).split(":")[0].trim();
+    return `Đã lưu vào ghi nhớ: «${key}».`;
+  }
+  if (memory.saved.startsWith("refused")) {
+    const known = REFUSED_TEXT.find(([part]) => memory.saved.includes(part));
+    return `Chưa lưu vào ghi nhớ: ${known ? known[1] : "nội dung này không lưu được"}.`;
+  }
+  return memory.linesRead > 0 ? "Đã dùng ghi nhớ để chọn cách trả lời." : null;
 }
 
 // Đếm ký tự theo điểm mã, như máy chủ đếm, để hai bên cùng giới hạn 300.
@@ -63,6 +92,11 @@ function parsePoint(v: unknown): QaPoint | null {
   return valid.length === 0 ? null : { text: v.text, citations: valid };
 }
 
+function parseMemory(v: unknown): QaMemory | null {
+  if (!isObject(v) || typeof v.saved !== "string" || typeof v.lines_read !== "number") return null;
+  return { saved: v.saved, linesRead: v.lines_read };
+}
+
 export function parseQaRow(value: unknown): QaRow | null {
   if (!isObject(value)) return null;
   const { qid, question, status, reason, answer, commit, label, created_at: createdAt } = value;
@@ -81,5 +115,6 @@ export function parseQaRow(value: unknown): QaRow | null {
     commit: typeof commit === "string" ? commit : "",
     label: typeof label === "string" ? label : "",
     createdAt: typeof createdAt === "string" ? createdAt : "",
+    memory: parseMemory(value.memory),
   };
 }

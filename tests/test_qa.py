@@ -310,3 +310,23 @@ def test_is_absence_matches_only_the_statements_that_say_something_is_missing():
     assert is_absence("Lịch sử thay đổi chưa có mục nào cho bản 2.0.")
     assert not is_absence("Nhật ký không ghi giá trị đã đổi.")  # a real fact about the skill
     assert not is_absence("Skill không gửi dữ liệu ra ngoài máy.")
+
+
+def test_memory_that_asks_for_one_sentence_keeps_only_the_first_supported_point(source, tmp_path):
+    second = {"text": "Skill chỉ đọc file người dùng chỉ định.", "citations": POINT["citations"]}
+    two = {"action": "report", "points": [POINT, second], "unknown": []}
+    model = Scripted(_j(two), _j({"action": "report", "summary": "Ý được hỗ trợ.", "verdicts": [
+        {"index": 1, "supported": True, "reason": "đúng dòng"}, {"index": 2, "supported": True, "reason": "đúng dòng"}]}))
+    inp = QaInput(source=source, question="Skill này làm gì?", commit=COMMIT, label="Cần xem kỹ", label_key="REVIEW",
+                  reasons=(), memory="- reply-length: trả lời chỉ một câu thật ngắn (source: chat:q1)")
+    result = answer(inp, tmp_path / "qa", model, sleep=lambda s: None)
+    assert result["status"] == "done" and [p["text"] for p in result["points"]] == [POINT["text"]]
+
+
+def test_memory_without_a_length_request_keeps_every_supported_point(source, tmp_path):
+    from core.qa.run import wants_one_sentence
+
+    assert wants_one_sentence("- reply-length: trả lời chỉ một câu thật ngắn") is True
+    assert wants_one_sentence("- tone: trả lời lịch sự") is False
+    assert wants_one_sentence("") is False
+    assert wants_one_sentence("- vi-du: mỗi khi mình hỏi một câu thì thêm ví dụ") is False

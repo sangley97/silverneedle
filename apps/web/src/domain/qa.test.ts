@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isActive, parseQaRow, questionLength, questionProblem, QA_MAX_CHARS } from "@/domain/qa";
+import { isActive, memoryNote, parseQaRow, questionLength, questionProblem, QA_MAX_CHARS } from "@/domain/qa";
 
 const CITE = { file: "SKILL.md", line: 3, quote: "Dùng để tóm tắt văn bản." };
 
@@ -42,5 +42,27 @@ describe("parseQaRow", () => {
     expect(isActive("queued")).toBe(true);
     expect(isActive("running")).toBe(true);
     expect(isActive("done")).toBe(false);
+  });
+});
+
+describe("memoryNote", () => {
+  it("nói rõ mục đã lưu, mục bị từ chối, và không nói gì khi không có ghi nhớ", () => {
+    expect(memoryNote({ saved: "saved reply-length: created", linesRead: 1 })).toBe("Đã lưu vào ghi nhớ: «reply-length».");
+    expect(memoryNote({ saved: "refused: proposal is not a verbatim part of the question", linesRead: 0 }))
+      .toBe("Chưa lưu vào ghi nhớ: không xác định được phần cần nhớ trong câu hỏi.");
+    expect(memoryNote({ saved: "", linesRead: 0 })).toBeNull();
+    expect(memoryNote({ saved: "", linesRead: 2 })).toBe("Đã dùng ghi nhớ để chọn cách trả lời.");
+    expect(memoryNote(null)).toBeNull();
+  });
+
+  it("parseQaRow đọc ghi nhớ của câu hỏi, và không đọc nội dung ghi nhớ", () => {
+    const row = parseQaRow({
+      qid: "a".repeat(32), question: "Ghi nhớ: trả lời ngắn", status: "done", reason: "hoàn tất", answer: "",
+      commit: "b".repeat(40), label: "Cần xem kỹ", created_at: "2026-12-28T00:00:00+00:00", points: [], unknown: [],
+      memory: { saved: "saved reply-length: created", lines_read: 0 },
+    });
+    expect(row?.memory).toEqual({ saved: "saved reply-length: created", linesRead: 0 });
+    const plain = parseQaRow({ qid: "a".repeat(32), question: "x", status: "done", points: [], unknown: [] });
+    expect(plain?.memory).toBeNull();
   });
 });

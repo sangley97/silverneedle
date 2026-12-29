@@ -173,6 +173,11 @@ def is_absence(text: str) -> bool:
     return any(phrase in plain for phrase in _ABSENCE_PHRASES)
 
 
+def wants_one_sentence(memory: str) -> bool:
+    """True when the saved memory asks for one short sentence. It sets the length only."""
+    return re.search(r"\b(?:chi|dung|toi da)\b[^.\n]{0,30}\bmot cau\b(?! hoi)", plain_text(memory)) is not None
+
+
 def label_answer(inp: QaInput) -> str:
     """The answer to a verdict question: the label and the code's reasons. No model."""
     lines = [f"Nhãn của lượt này là «{inp.label}». {VERDICT_EXPLAINED}"]
@@ -237,6 +242,8 @@ def answer(
     kept = [p for i, p in enumerate(points, start=1) if i in supported]
     if not kept:
         return _result(inp, "done", "soát lại không giữ lại ý nào", answer=NOT_FOUND, unknown=unknown)
+    if wants_one_sentence(inp.memory):
+        kept = kept[:1]  # the memory asks for one short sentence: length only, the kept point is still supported
     return _result(inp, "done", "hoàn tất", points=kept, unknown=unknown)
 
 
@@ -428,7 +435,7 @@ def review_task(points: list[AnswerPoint], question: str = "") -> str:
              "A point is supported only if it gives part of the answer to the question above. A point that is true "
              "but is about another subject is not supported: another version, another feature, another language, "
              "or a description of what the skill does when the question asks about something else. Example: the question "
-             "asks about version 2.0, and the point gives the current version 1.4.0; that point is not supported."]
+             "asks who wrote the skill, and the point gives the file it reads; that point is not supported."]
     for number, point in enumerate(points, start=1):
         lines.append(f"{number}. {point.text}")
         for cite in point.citations:

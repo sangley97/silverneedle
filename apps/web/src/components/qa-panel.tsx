@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useQa } from "@/state/use-qa";
-import { isActive, QA_MAX_CHARS, QA_STATUS_TEXT, questionLength, questionProblem, type QaRow } from "@/domain/qa";
+import { isActive, memoryNote, QA_MAX_CHARS, QA_STATUS_TEXT, questionLength, questionProblem, type QaRow } from "@/domain/qa";
 
 // Hỏi thêm về skill. Câu trả lời chỉ gồm ý có trích dẫn file và dòng; nhãn không đổi vì câu trả lời.
 export function QaPanel({ runId, enabled }: { runId: string; enabled: boolean }) {
@@ -69,6 +69,7 @@ function QaItem({ row, onStop }: { row: QaRow; onStop: () => void }) {
         {QA_STATUS_TEXT[row.status]}
         {row.status !== "done" && row.reason ? `: ${row.reason}` : ""}
       </p>
+      {memoryNote(row.memory) && <p className="text-xs text-[var(--muted)]">{memoryNote(row.memory)}</p>}
       {row.answer && <p className="whitespace-pre-line">{row.answer}</p>}
       {row.points.length > 0 && (
         <ul className="space-y-2">

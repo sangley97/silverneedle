@@ -376,3 +376,36 @@ def test_a_memory_failure_does_not_leave_the_question_running(tmp_path, monkeypa
     api_main._run_question_thread(job, tmp_path / "qa", threading.Event(), slots, {"q1": None}, threading.Lock(),
                                   blocked, "u" + "0" * 32)
     assert seen == [""]
+
+
+# --- the page can show what happened to the memory of a question ------------------------------
+
+def _write_question(qa_dir, qid, memory_side=None):
+    import json as _json
+
+    qa_dir.mkdir(parents=True, exist_ok=True)
+    row = {"schema_version": 1, "rules_version": 4, "qid": qid, "status": "done", "reason": "hoàn tất",
+           "question": "trả lời ngắn", "commit": "c" * 40, "label": "Cần xem kỹ", "created_at": "2026-12-29T10:00:00",
+           "answer": "", "points": [], "unknown": []}
+    (qa_dir / "result.json").write_text(_json.dumps(row, ensure_ascii=False), encoding="utf-8")
+    if memory_side is not None:
+        (qa_dir / "memory.json").write_text(_json.dumps(memory_side, ensure_ascii=False), encoding="utf-8")
+
+
+def test_question_row_carries_the_save_outcome_and_not_the_memory_text(tmp_path):
+    runs = tmp_path / "runs"
+    _write_question(runs / "run_a" / "qa" / "q1", "q1",
+                    {"memory_saved": "saved reply-length: created", "memory_lines_read": 1})
+    _write_question(runs / "run_a" / "qa" / "q2", "q2")
+    rows = {r["qid"]: r for r in api_main._question_rows(runs, "run_a")}
+    assert rows["q1"]["memory"] == {"saved": "saved reply-length: created", "lines_read": 1}
+    assert "memory" not in rows["q2"]  # no memory file: the row is the result file, unchanged
+    assert "trả lời chỉ một câu" not in (runs / "run_a" / "qa" / "q1" / "result.json").read_text(encoding="utf-8")
+
+
+def test_refused_save_is_visible_on_the_row(tmp_path):
+    runs = tmp_path / "runs"
+    _write_question(runs / "run_a" / "qa" / "q1", "q1",
+                    {"memory_saved": "refused: proposal is not a verbatim part of the question", "memory_lines_read": 0})
+    row = api_main._question_rows(runs, "run_a")[0]
+    assert row["memory"]["saved"].startswith("refused:")
