@@ -51,6 +51,18 @@ def is_permanent_failure(text: str) -> bool:
     return any(marker in lowered for marker in PERMANENT_MARKERS)
 
 
+# Kill switch. With SILVERNEEDLE_MODEL_OFF set to 1, true, yes or on, no model call starts: every
+# call through ClaudeCli.ask fails at once, as a permanent error. The scan still runs and its result
+# stands; each step that needed a model records its own failure. Read on every call, so an
+# operator can set it in the window that runs the API and restart it.
+MODEL_OFF_ENV = "SILVERNEEDLE_MODEL_OFF"
+_MODEL_OFF_VALUES = frozenset({"1", "true", "yes", "on"})
+
+
+def model_calls_off() -> bool:
+    return os.environ.get(MODEL_OFF_ENV, "").strip().lower() in _MODEL_OFF_VALUES
+
+
 class ModelError(Exception):
     """The model call failed. `transient` tells the loop whether a retry may help."""
 
@@ -110,6 +122,8 @@ class ClaudeCli:
         }
 
     def ask(self, prompt: str, system: str, timeout: float) -> ModelReply:
+        if model_calls_off():
+            raise ModelError(f"model calls are off ({MODEL_OFF_ENV})", transient=False)
         args = [
             self.binary,
             "-p",

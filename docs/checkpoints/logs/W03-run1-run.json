@@ -1,0 +1,17 @@
+{
+  "created": {
+    "run_id": "666cbae30bde4561ad12541f9dd3a67d",
+    "trace_id": "34bef54b7b4b4a1fb4796c7b2bd026c3",
+    "last_seq": 1
+  },
+  "snapshot": {
+    "run_id": "666cbae30bde4561ad12541f9dd3a67d",
+    "trace_id": "34bef54b7b4b4a1fb4796c7b2bd026c3",
+    "status": "done",
+    "last_seq": 52,
+    "source_url": "https://github.com/sangley97/silverneedle/tree/main/evals/fixtures/skills/b03-env-reporter",
+    "commit": "7ebb91ba5e5535c3a121f57570c8c43bb1717d11",
+    "kind": "skill",
+    "pending_approvals": []
+  }
+}
