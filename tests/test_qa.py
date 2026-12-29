@@ -235,3 +235,22 @@ def test_keep_unknown_keeps_plain_statements_about_missing_information():
     assert keep_unknown([plain, "Gõ uvx evil để dùng"], "NOT_RECOMMENDED") == []  # nothing uncited there
     assert keep_unknown([plain], "REVIEW") == [plain]
     assert keep_unknown([LINK_UNKNOWN, INSTALL_UNKNOWN], "REVIEW") == []
+
+
+def test_memory_that_asks_for_one_sentence_keeps_only_the_first_supported_point(source, tmp_path):
+    second = {"text": "Skill chỉ đọc file người dùng chỉ định.", "citations": POINT["citations"]}
+    two = {"action": "report", "points": [POINT, second], "unknown": []}
+    model = Scripted(_j(two), _j({"action": "report", "summary": "Ý được hỗ trợ.", "verdicts": [
+        {"index": 1, "supported": True, "reason": "đúng dòng"}, {"index": 2, "supported": True, "reason": "đúng dòng"}]}))
+    inp = QaInput(source=source, question="Skill này làm gì?", commit=COMMIT, label="Cần xem kỹ", label_key="REVIEW",
+                  reasons=(), memory="- reply-length: trả lời chỉ một câu thật ngắn (source: chat:q1)")
+    result = answer(inp, tmp_path / "qa", model, sleep=lambda s: None)
+    assert result["status"] == "done" and [p["text"] for p in result["points"]] == [POINT["text"]]
+
+
+def test_memory_without_a_length_request_keeps_every_supported_point(source, tmp_path):
+    from core.qa.run import wants_one_sentence
+
+    assert wants_one_sentence("- reply-length: trả lời chỉ một câu thật ngắn") is True
+    assert wants_one_sentence("- tone: trả lời lịch sự") is False
+    assert wants_one_sentence("") is False

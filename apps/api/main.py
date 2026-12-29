@@ -264,11 +264,33 @@ def _label_facts(events: list[Event]) -> tuple[str, str, tuple[str, ...]]:
     return label_text, key, tuple(reasons)
 
 
+def _memory_note(qa_dir: Path) -> dict[str, Any] | None:
+    """What happened to the memory of one question: the save outcome and the number of lines read. No memory text."""
+    try:
+        side = json.loads((qa_dir / "memory.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    saved = side.get("memory_saved") if isinstance(side, dict) else None
+    lines = side.get("memory_lines_read") if isinstance(side, dict) else None
+    if not isinstance(saved, str) or not isinstance(lines, int):
+        return None
+    return {"saved": saved, "lines_read": lines}
+
+
+def _question_row(qa_dir: Path) -> dict[str, Any]:
+    """The result of one question, with its memory note when it has one. The result file itself is not changed."""
+    row = read_result(qa_dir / "result.json")
+    note = _memory_note(qa_dir)
+    if note is not None:
+        row["memory"] = note
+    return row
+
+
 def _question_rows(runs_dir: Path, run_id: str) -> list[dict[str, Any]]:
     rows = []
     for path in (runs_dir / run_id / "qa").glob("*/result.json"):
         try:
-            rows.append(read_result(path))
+            rows.append(_question_row(path.parent))
         except (OSError, ValueError):
             continue
     return sorted(rows, key=lambda r: (r.get("created_at", ""), r.get("qid", "")))
@@ -450,9 +472,9 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
     async def get_question(run_id: str, qid: str) -> dict[str, Any]:
         if not (_RUN_ID_RE.fullmatch(run_id) and _QID_RE.fullmatch(qid)):
             raise HTTPException(status_code=404, detail="question not found")
-        path = _runs_dir() / run_id / "qa" / qid / "result.json"
+        qa_dir = _runs_dir() / run_id / "qa" / qid
         try:
-            return read_result(path)
+            return _question_row(qa_dir)
         except (OSError, ValueError) as exc:
             raise HTTPException(status_code=404, detail="question not found") from exc
 

@@ -156,6 +156,11 @@ def keep_unknown(items: list[str], label_key: str) -> list[str]:
     return kept
 
 
+def wants_one_sentence(memory: str) -> bool:
+    """True when the saved memory asks for one short sentence. It sets the length only."""
+    return re.search(r"\bmot cau\b", plain_text(memory)) is not None
+
+
 def label_answer(inp: QaInput) -> str:
     """The answer to a verdict question: the label and the code's reasons. No model."""
     lines = [f"Nhãn của lượt này là «{inp.label}». {VERDICT_EXPLAINED}"]
@@ -219,6 +224,8 @@ def answer(
     kept = [p for i, p in enumerate(points, start=1) if i in supported]
     if not kept:
         return _result(inp, "done", "soát lại không giữ lại ý nào", answer=NOT_FOUND, unknown=unknown)
+    if wants_one_sentence(inp.memory):
+        kept = kept[:1]  # the memory asks for one short sentence: length only, the kept point is still supported
     return _result(inp, "done", "hoàn tất", points=kept, unknown=unknown)
 
 
