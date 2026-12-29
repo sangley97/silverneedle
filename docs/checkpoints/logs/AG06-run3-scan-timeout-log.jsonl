@@ -1,0 +1,23 @@
+{"seq": 0, "ts": "2026-12-29T16:37:07+00:00", "type": "run.created", "data": {"source_url": "local:5913c9eb7cb4", "commit": null, "kind": "skill"}}
+{"seq": 1, "ts": "2026-12-29T16:37:07+00:00", "type": "step.started", "data": {"step": "scan"}}
+{"seq": 2, "ts": "2026-12-29T16:37:09+00:00", "type": "scanner.finished", "data": {"scanner": "skillspector", "version": "2.14.0", "status": "timeout", "duration_ms": 2265, "scanned_count": 0, "gaps": ["skill: timed out after 2 s"]}}
+{"seq": 3, "ts": "2026-12-29T16:37:09+00:00", "type": "step.finished", "data": {"step": "scan", "status": "failed", "duration_ms": 2562, "done_when": "not met: status is 'timeout', expected one of ok"}}
+{"seq": 4, "ts": "2026-12-29T16:37:09+00:00", "type": "plan.replanned", "data": {"step": "scan", "revision": 2, "reason": "scan timed out", "adjust": "scan_timeout", "factor": 2.0}}
+{"seq": 5, "ts": "2026-12-29T16:37:09+00:00", "type": "step.started", "data": {"step": "scan"}}
+{"seq": 6, "ts": "2026-12-29T16:37:13+00:00", "type": "scanner.finished", "data": {"scanner": "skillspector", "version": "2.14.0", "status": "ok", "duration_ms": 3625, "scanned_count": 6, "gaps": ["các phân tích bằng LLM: đang tắt nên không chạy: meta_analyzer, semantic_developer_intent, semantic_quality_policy, semantic_security_discovery"]}}
+{"seq": 7, "ts": "2026-12-29T16:37:13+00:00", "type": "step.finished", "data": {"step": "scan", "status": "done", "duration_ms": 3922, "done_when": "met"}}
+{"seq": 8, "ts": "2026-12-29T16:37:13+00:00", "type": "step.started", "data": {"step": "investigate"}}
+{"seq": 9, "ts": "2026-12-29T16:37:15+00:00", "type": "checkpoint.saved", "data": {"step": "investigate", "turn": 1, "path": "agent/turn-001.json"}}
+{"seq": 10, "ts": "2026-12-29T16:37:18+00:00", "type": "checkpoint.saved", "data": {"step": "investigate", "turn": 2, "path": "agent/turn-002.json"}}
+{"seq": 11, "ts": "2026-12-29T16:37:20+00:00", "type": "checkpoint.saved", "data": {"step": "investigate", "turn": 3, "path": "agent/turn-003.json"}}
+{"seq": 12, "ts": "2026-12-29T16:37:23+00:00", "type": "checkpoint.saved", "data": {"step": "investigate", "turn": 4, "path": "agent/turn-004.json"}}
+{"seq": 13, "ts": "2026-12-29T16:37:25+00:00", "type": "checkpoint.saved", "data": {"step": "investigate", "turn": 5, "path": "agent/turn-005.json"}}
+{"seq": 14, "ts": "2026-12-29T16:37:28+00:00", "type": "checkpoint.saved", "data": {"step": "investigate", "turn": 6, "path": "agent/turn-006.json"}}
+{"seq": 15, "ts": "2026-12-29T16:37:31+00:00", "type": "checkpoint.saved", "data": {"step": "investigate", "turn": 7, "path": "agent/turn-007.json"}}
+{"seq": 16, "ts": "2026-12-29T16:37:34+00:00", "type": "checkpoint.saved", "data": {"step": "investigate", "turn": 8, "path": "agent/turn-008.json"}}
+{"seq": 17, "ts": "2026-12-29T16:37:36+00:00", "type": "checkpoint.saved", "data": {"step": "investigate", "turn": 9, "path": "agent/turn-009.json"}}
+{"seq": 18, "ts": "2026-12-29T16:37:42+00:00", "type": "step.finished", "data": {"step": "investigate", "status": "done", "duration_ms": 29328, "done_when": "met"}}
+{"seq": 19, "ts": "2026-12-29T16:37:42+00:00", "type": "step.started", "data": {"step": "verdict"}}
+{"seq": 20, "ts": "2026-12-29T16:37:42+00:00", "type": "verdict.decided", "data": {"label": "Cần xem kỹ", "scanned": ["skillspector 2.14.0: 6 thành phần, đầy đủ"], "not_scanned": ["skillspector: các phân tích bằng LLM: đang tắt nên không chạy: meta_analyzer, semantic_developer_intent, semantic_quality_policy, semantic_security_discovery"], "errors": []}}
+{"seq": 21, "ts": "2026-12-29T16:37:42+00:00", "type": "step.finished", "data": {"step": "verdict", "status": "done", "duration_ms": 0, "done_when": "met"}}
+{"seq": 22, "ts": "2026-12-29T16:37:43+00:00", "type": "run.finished", "data": {"status": "done", "reason": "all steps done"}}

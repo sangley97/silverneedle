@@ -1,0 +1,76 @@
+{
+  "adjust": {
+    "max_seconds": 1.0,
+    "max_turns": 1.0,
+    "scan_timeout": 2.0
+  },
+  "agent_file": ".claude/agents/investigator.md",
+  "agent_name": "investigator",
+  "agent_sha256": "2ab9060cf54ec7816d3c497446c5a4969074c98f18bd3f1eb20128cc4cf2a344",
+  "created_utc": "2026-12-29T16:37:07Z",
+  "limits": {
+    "backoff_base": 2.0,
+    "backoff_jitter": 0.25,
+    "max_format_retries": 1,
+    "max_identical": 3,
+    "max_model_retries": 3,
+    "max_no_progress": 4,
+    "max_pauses": 3,
+    "max_seconds": 600.0,
+    "max_tokens": 400000,
+    "max_tool_errors": 2,
+    "max_tool_retries": 2,
+    "max_turns": 20,
+    "per_call_timeout": 180.0
+  },
+  "model": "claude-haiku-5-5",
+  "replans": [
+    {
+      "adjust": "scan_timeout",
+      "factor": 2.0,
+      "reason": "scan timed out",
+      "revision": 2,
+      "step": "scan"
+    }
+  ],
+  "revision": 2,
+  "run_id": "61d1a726fc046d11",
+  "scanner": "skillspector",
+  "scanner_version": "2.14.0",
+  "schema_version": 1,
+  "steps": [
+    {
+      "done_when": {
+        "field": "status",
+        "in": [
+          "ok"
+        ]
+      },
+      "name": "scan"
+    },
+    {
+      "done_when": {
+        "field": "status",
+        "in": [
+          "completed",
+          "not_run"
+        ]
+      },
+      "name": "investigate"
+    },
+    {
+      "done_when": {
+        "field": "after",
+        "in": [
+          "Không nên cài",
+          "Cần xem kỹ",
+          "Chưa đủ thông tin",
+          "Chưa thấy vấn đề trong phần đã quét"
+        ]
+      },
+      "name": "verdict"
+    }
+  ],
+  "target_digest": "5913c9eb7cb4ae080a9a9a10bb679f2c7e8f6b721d082d4cb7ae9bc99f9af01e",
+  "trace_id": "dc539ab091274113c28f8e57deb7d139"
+}
