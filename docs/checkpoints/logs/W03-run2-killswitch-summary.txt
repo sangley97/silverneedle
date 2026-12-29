@@ -1,0 +1,5 @@
+events 22 {'run.created': 1, 'step.started': 5, 'source.fetched': 1, 'step.finished': 5, 'scanner.finished': 2, 'finding.added': 3, 'agent.finished': 2, 'handoff.requested': 1, 'verdict.decided': 1, 'run.finished': 1}
+models {} calls by actor {}
+tokens {'in': 0, 'out': 0, 'cost': 0.0}
+label Cần xem kỹ
+finished {'reason': 'hoàn tất', 'status': 'done'}

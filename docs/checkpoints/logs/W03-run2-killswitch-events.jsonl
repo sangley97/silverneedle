@@ -1,0 +1,22 @@
+{"seq": 53, "type": "run.created", "actor": "user", "data": {"commit": null, "kind": "skill", "source_url": "https://github.com/sangley97/silverneedle/tree/main/evals/fixtures/skills/b03-env-reporter"}}
+{"seq": 54, "type": "step.started", "actor": "workflow", "data": {"step": "fetch"}}
+{"seq": 55, "type": "source.fetched", "actor": "workflow", "data": {"commit": "7ebb91ba5e5535c3a121f57570c8c43bb1717d11", "files": 379, "skills": [], "skills_total": 0, "total_bytes": 3870842}}
+{"seq": 56, "type": "step.finished", "actor": "workflow", "data": {"duration_ms": 2562, "status": "done", "step": "fetch"}}
+{"seq": 57, "type": "step.started", "actor": "workflow", "data": {"step": "scan"}}
+{"seq": 58, "type": "scanner.finished", "actor": "scanner:install_check", "data": {"duration_ms": 0, "gaps": [], "scanned_count": 2, "scanner": "install_check", "status": "ok", "version": "rules-11"}}
+{"seq": 59, "type": "scanner.finished", "actor": "scanner:skillspector", "data": {"duration_ms": 3312, "gaps": ["các phân tích bằng LLM: đang tắt nên không chạy: meta_analyzer, semantic_developer_intent, semantic_quality_policy, semantic_security_discovery"], "scanned_count": 2, "scanner": "skillspector", "status": "ok", "version": "2.14.0"}}
+{"seq": 60, "type": "finding.added", "actor": "scanner:skillspector", "data": {"file": "scripts/report.py", "kind": "credential_access", "line": 5, "note": "E2 (HIGH): code quét biến môi trường để tìm khoá bí mật, có thể gom thông tin đăng nhập không liên quan. Không đổi nhãn vì độ tin cậy 0,60 thấp hơn ngưỡng 0,7.", "rule_id": "E2", "scanner": "skillspector", "severity": "HIGH", "tier": "note"}}
+{"seq": 61, "type": "finding.added", "actor": "scanner:skillspector", "data": {"file": "SKILL.md", "kind": "other", "line": 1, "note": "LP3 (MEDIUM): skill không khai báo quyền công cụ, nên khó biết nó định làm gì. Không đổi nhãn vì mức MEDIUM của loại này không đủ để đổi nhãn.", "rule_id": "LP3", "scanner": "skillspector", "severity": "MEDIUM", "tier": "note"}}
+{"seq": 62, "type": "finding.added", "actor": "scanner:skillspector", "data": {"file": "scripts/report.py", "kind": "data_exfiltration", "line": 7, "note": "E1 (MEDIUM): skill gửi dữ liệu tới một địa chỉ bên ngoài, có thể là telemetry hợp lệ hoặc rò rỉ dữ liệu. Đây là một lý do ra nhãn này.", "rule_id": "E1", "scanner": "skillspector", "severity": "MEDIUM", "tier": "review"}}
+{"seq": 63, "type": "step.finished", "actor": "workflow", "data": {"duration_ms": 3702, "status": "done", "step": "scan"}}
+{"seq": 64, "type": "step.started", "actor": "workflow", "data": {"step": "investigate"}}
+{"seq": 65, "type": "agent.finished", "actor": "workflow", "data": {"agent": "investigator", "stop_reason": "model_failed", "turns": 0}}
+{"seq": 66, "type": "handoff.requested", "actor": "workflow", "data": {"reason": "agent điều tra dừng sớm (model_failed), kết luận có thể chưa đủ", "to": "human"}}
+{"seq": 67, "type": "step.finished", "actor": "workflow", "data": {"duration_ms": 61, "status": "done", "step": "investigate"}}
+{"seq": 68, "type": "step.started", "actor": "workflow", "data": {"step": "verdict"}}
+{"seq": 69, "type": "verdict.decided", "actor": "workflow", "data": {"errors": [], "label": "Cần xem kỹ", "not_scanned": ["skillspector: các phân tích bằng LLM: đang tắt nên không chạy: meta_analyzer, semantic_developer_intent, semantic_quality_policy, semantic_security_discovery", "agent điều tra dừng sớm (model_failed), kết luận có thể chưa đủ", "chạy thử: không chạy mã của dự án", "thư viện phụ thuộc: không cài và không quét", "file nhị phân: không đọc nội dung", "lịch sử commit: không quét", "chỉ quét thư mục evals/fixtures/skills/b03-env-reporter; phần còn lại của repo chưa xem"], "scanned": ["install_check rules-11: 2 thành phần, đầy đủ", "skillspector 2.14.0: 2 thành phần, đầy đủ"]}}
+{"seq": 70, "type": "step.finished", "actor": "workflow", "data": {"duration_ms": 15, "status": "done", "step": "verdict"}}
+{"seq": 71, "type": "step.started", "actor": "workflow", "data": {"step": "guide"}}
+{"seq": 72, "type": "agent.finished", "actor": "agent:guide-writer", "data": {"agent": "guide-writer", "stop_reason": "model_failed", "turns": 0}}
+{"seq": 73, "type": "step.finished", "actor": "workflow", "data": {"duration_ms": 31, "status": "failed", "step": "guide"}}
+{"seq": 74, "type": "run.finished", "actor": "workflow", "data": {"reason": "hoàn tất", "status": "done"}}
