@@ -10,8 +10,8 @@ from core.harness.loop import Investigation, Limits, Mode, StopReason, Warning, 
 from core.harness.run import pick_warning
 from core.harness.tools import ReadOnlyTools
 from core.orchestrator import dispatch as D
-from core.orchestrator.route import ROUTE_NONE, ROUTE_SINGLE, ROUTE_SPLIT, route
-from core.scanners.base import KIND_CREDENTIAL_ACCESS, Finding, STATUS_OK, Coverage, ScanResult
+from core.orchestrator.route import FALLBACK_WORKERS, ROUTE_FALLBACK, ROUTE_NONE, ROUTE_SINGLE, ROUTE_SPLIT, route
+from core.scanners.base import KIND_CREDENTIAL_ACCESS, Finding, STATUS_OK, STATUS_TIMEOUT, Coverage, ScanResult
 
 
 def F(severity, file="SKILL.md", line=1, kind=KIND_CREDENTIAL_ACCESS, message="m"):
@@ -277,3 +277,59 @@ def test_the_cap_cannot_be_raised_from_outside(bad):
     findings = [F("HIGH", line=i) for i in range(1, bad + 2)]
     out = D.dispatch(route(findings), lambda w, i: done(w))
     assert len(out.sent) == min(bad + 1, D.MAX_WORKERS)
+
+
+# --- fallback branch: a scanner did not finish, so the router is not sure of the locations ------
+
+def test_incomplete_scan_with_one_location_routes_fallback():
+    r = route([F("HIGH", line=3)], scan_complete=False)
+    assert r.kind == ROUTE_FALLBACK
+    assert len(r.warnings) == 1
+    assert r.reason != ""
+
+
+def test_incomplete_scan_with_two_locations_sends_one_worker_and_records_the_rest():
+    findings = [F("MEDIUM", file="a.py", line=5), F("CRITICAL", file="b.py", line=2)]
+    r = route(findings, scan_complete=False)
+    assert r.kind == ROUTE_FALLBACK
+    assert r.locations_total == 2
+    calls = []
+
+    def worker(warning, index):
+        calls.append(warning.file)
+        return done(warning)
+
+    out = D.dispatch(r, worker)
+    assert calls == ["b.py"]  # the strongest warning only
+    assert out.cap == FALLBACK_WORKERS == 1
+    assert [w.file for w in out.not_investigated] == ["a.py"]
+
+
+def test_incomplete_scan_without_findings_still_routes_none():
+    assert route([], scan_complete=False).kind == ROUTE_NONE
+
+
+def test_complete_scan_keeps_the_split_route():
+    r = route([F("MEDIUM", file="a.py", line=5), F("CRITICAL", file="b.py", line=2)], scan_complete=True)
+    assert r.kind == ROUTE_SPLIT
+
+
+def test_check_takes_the_fallback_when_a_scanner_timed_out():
+    findings = [F("HIGH", file="a.py", line=1), F("HIGH", file="b.py", line=1)]
+    timed_out = ScanResult(scanner="skillspector", status=STATUS_TIMEOUT, findings=findings, coverage=Coverage())
+    calls = []
+
+    def worker(warning, index):
+        calls.append(warning.file)
+        return done(warning)
+
+    out = D.check([timed_out], worker, exists_all)
+    assert out.route.kind == ROUTE_FALLBACK
+    assert len(calls) == 1
+
+
+def test_check_keeps_the_split_when_every_scanner_finished():
+    findings = [F("HIGH", file="a.py", line=1), F("HIGH", file="b.py", line=1)]
+    out = D.check([scan(findings)], lambda warning, index: done(warning), exists_all)
+    assert out.route.kind == ROUTE_SPLIT
+    assert len(out.dispatch.sent) == 2

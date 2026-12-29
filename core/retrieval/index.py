@@ -24,7 +24,8 @@ SKIP_DIRS = {".git", "node_modules", "__pycache__"}
 K1 = 1.2
 B = 0.75
 MIN_SCORE = 0.0  # a chunk must score above this, so at least one word of the question is in it
-_WORD_RE = re.compile(r"[a-z0-9]+")
+# A version number such as "1.4.0" is one word. A single digit is kept too: "1.4.0" must not vanish.
+_WORD_RE = re.compile(r"[a-z0-9]+(?:\.[a-z0-9]+)+|[a-z0-9]+")
 STOPWORDS = frozenset(
     "la va co cua cac mot duoc khong nay thi de voi trong cho tu khi nao gi the nen hay bi da se nhung o ra ve "
     "theo tai nhu vi neu do bang sao bao nhieu nhe a an for the and or of to in is are be do does it this that "
@@ -33,7 +34,7 @@ STOPWORDS = frozenset(
 
 
 def tokens(text: str) -> list[str]:
-    return [w for w in _WORD_RE.findall(plain_text(text)) if len(w) > 1 and w not in STOPWORDS]
+    return [w for w in _WORD_RE.findall(plain_text(text)) if (len(w) > 1 or w.isdigit()) and w not in STOPWORDS]
 
 
 @dataclass(frozen=True)

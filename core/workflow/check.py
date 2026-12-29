@@ -4,7 +4,10 @@ Every step writes to the run log through EventStore and nothing else. When the u
 the run first, run.finished(stopped) is already in the log; the next write here raises
 ConflictError and this worker returns without writing anything more.
 
-Steps: fetch -> scan -> investigate (only when there is a warning) -> verdict.
+Steps: fetch -> scan -> gate -> investigate (only when there is a warning) -> verdict -> guide.
+The gate after the scan stops the run (step.finished failed, run.finished failed) when the scan output
+is malformed; no later step reads it. An investigation that does not finish writes handoff.requested
+for a person, and the label stays at least INSUFFICIENT.
 Scanners that cannot run are recorded as errors and the label falls back to INSUFFICIENT,
 never to a clean result.
 """
@@ -12,6 +15,7 @@ never to a clean result.
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import shutil
 import threading
@@ -19,7 +23,7 @@ import time
 from typing import Any
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from core.events import EventStore
 from core.events.store import ConflictError
@@ -31,7 +35,7 @@ from core.harness.escalation import escalate
 from core.harness.loop import Investigation, Limits, Mode, Warning, investigate
 from core.harness.run import pick_warning
 from core.harness.tools import ReadOnlyTools
-from core.scanners.base import SEVERITIES, STATUS_OK, Finding, ScanResult
+from core.scanners.base import SEVERITIES, STATUS_ERROR, STATUS_OK, STATUS_TIMEOUT, Finding, ScanResult
 from core.scanners.install_check import InstallCheckScanner
 from core.scanners.skillspector import SkillSpectorScanner
 from core.verdict import decide
@@ -40,6 +44,9 @@ from core.workflow.fetch import FetchError, SourceInfo, fetch_source, remove_tre
 
 SUMMARY_MAX = 200
 LIST_MAX = 200
+GATE_PROBLEMS_MAX = 3
+KNOWN_SCAN_STATUSES = (STATUS_OK, STATUS_ERROR, STATUS_TIMEOUT)
+DRIVE_PREFIX = re.compile(r"^[A-Za-z]:")
 FINDINGS_LOGGED_MAX = 200
 SCAN_TIMEOUT = 300.0
 INVESTIGATION_LIMITS = Limits(max_turns=20, max_seconds=600.0)
@@ -213,6 +220,14 @@ def _check(
         result = scanner.run(scan_root, timeout=scan_timeout, cancelled=em.is_stopped)
         em.check_stop()
         results.append(result)
+    # Gate: a scan output that is malformed stops the run here, before anything is logged from it.
+    # Nothing after this point reads it.
+    problems = scan_problems(results)
+    if problems:
+        em.step_finished("scan", "failed", started)
+        em.finish("failed", "bước scan trả kết quả sai: " + "; ".join(problems))
+        return
+    for result in results:
         em.scanner_finished(result)
     all_findings = [f for r in results for f in r.findings]
     for finding in all_findings[:FINDINGS_LOGGED_MAX]:
@@ -233,12 +248,12 @@ def _check(
         try:
             inv = investigator(warning, scan_root, run_dir / "agent" / "trace.jsonl", observer)
         except AgentPromptError as exc:
-            incomplete.append(f"agent điều tra: không chạy, {_short(str(exc))}")
+            _hand_off(em, incomplete, f"agent điều tra: không chạy, {_short(str(exc))}")
         except Exception as exc:  # a model or tool failure must not hide the scan result
-            incomplete.append(f"agent điều tra: lỗi {type(exc).__name__}, kết luận chỉ dựa trên máy quét")
+            _hand_off(em, incomplete, f"agent điều tra: lỗi {type(exc).__name__}, kết luận chỉ dựa trên máy quét")
         else:
             if inv is None:
-                incomplete.append("agent điều tra: không chạy, chưa cài claude CLI")
+                _hand_off(em, incomplete, "agent điều tra: không chạy, chưa cài claude CLI")
         if inv is None:
             em.step_finished("investigate", "skipped", started)
         else:
@@ -253,7 +268,7 @@ def _check(
                 all_findings = merged.findings
                 results = _with_findings(results, all_findings)
             else:
-                incomplete.append(f"agent điều tra dừng sớm ({inv.stop_reason.value}), kết luận có thể chưa đủ")
+                _hand_off(em, incomplete, f"agent điều tra dừng sớm ({inv.stop_reason.value}), kết luận có thể chưa đủ")
             em.step_finished("investigate", "done", started)
 
     # 4. decide and record
@@ -277,6 +292,36 @@ def _check(
     _run_guide(em, guide, GuideInput(source=scan_root, kind=ref.kind, commit=info.commit,
                                      scope=info.subdir or ".", trace_id=ref.trace_id), run_dir / "guide")
     em.finish("done", "hoàn tất")
+
+
+def scan_problems(results: list[ScanResult]) -> list[str]:
+    """The gate after the scan step. Returns one short line per problem; an empty list means the output can be used.
+
+    Checked: every scanner reports a known status, and every finding with a file names a path inside the
+    checkout (relative, no '..', no drive letter). A path that fails is not repaired: the run stops."""
+    problems: list[str] = []
+    for result in results:
+        if result.status not in KNOWN_SCAN_STATUSES:
+            problems.append(f"{result.scanner}: trạng thái không hợp lệ")
+        for finding in result.findings:
+            if finding.file is not None and not _inside_checkout(finding.file):
+                problems.append(f"{result.scanner}: đường dẫn phát hiện nằm ngoài repo")
+                break
+    return problems[:GATE_PROBLEMS_MAX]
+
+
+def _inside_checkout(rel: str) -> bool:
+    posix = rel.replace("\\", "/")
+    path = PurePosixPath(posix)
+    if not posix or path.is_absolute() or ".." in path.parts or DRIVE_PREFIX.match(posix):
+        return False
+    return True
+
+
+def _hand_off(em: "_Emitter", incomplete: list[str], reason: str) -> None:
+    """The agent did not finish: the reason goes to the label's incomplete list and to a handoff event for a person."""
+    incomplete.append(reason)
+    em.handoff(reason)
 
 
 def _run_guide(em: "_Emitter", guide: GuideRunner, inp: GuideInput, guide_dir: Path) -> None:
@@ -484,6 +529,9 @@ class _Emitter:
             trace_id=self.ref.trace_id,
             span_id=secrets.token_hex(8),
         )
+
+    def handoff(self, reason: str) -> None:
+        self.event("handoff.requested", {"to": "human", "reason": _short(reason)})
 
     def step_started(self, step: str) -> None:
         self.event("step.started", {"step": step})

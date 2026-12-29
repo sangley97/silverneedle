@@ -11,6 +11,7 @@ import pytest
 
 from core.events import EventStore
 from core.scanners.base import Coverage, ScanResult, STATUS_ERROR, STATUS_OK
+from core.scanners.base import KIND_OTHER, Finding  # noqa: E402
 from core.scanners.install_check import InstallCheckScanner
 from core.workflow import fetch as fetch_mod
 from core.scanners.base import run_command
@@ -49,7 +50,7 @@ def _skill(root, script=None):
 
 def _skip_guide(inp: GuideInput, guide_dir, observer=None) -> GuideResult:
     """Keeps these tests off the real claude CLI. The guide step is tested in tests/test_guide.py."""
-    return GuideResult(schema_version=1, status="skipped", reason="test", commit=inp.commit, kind=inp.kind, scope=inp.scope)
+    return GuideResult(schema_version=1, rules_version=1, status="skipped", reason="test", commit=inp.commit, kind=inp.kind, scope=inp.scope)
 
 
 def _fetch_from(src):
@@ -826,3 +827,93 @@ def test_one_run_has_one_trace_id_in_events_investigator_and_guide_traces(store,
     assert [r["agent"]["name"] for r in guide_rows] == ["guide-writer", "reviewer"]
     assert {r["provenance"]["trace_id"] for r in agent_rows} == {TRACE}
     assert {r["provenance"]["trace_id"] for r in guide_rows} == {TRACE}
+
+
+# --- W01: gate after the scan, handoff when the investigation does not finish ----------------
+
+class BadScanOutput:
+    """Deliberately wrong scan output for the gate tests: a status the workflow does not know, or a finding
+    whose file names a path outside the checkout."""
+    name = "skillspector"
+
+    def __init__(self, file=None, status=STATUS_OK):
+        self.file = file
+        self.status = status
+
+    def run(self, target, timeout, cancelled=None):
+        findings = []
+        if self.file is not None:
+            findings.append(Finding(scanner="skillspector", rule_id="W01", severity="HIGH", kind=KIND_OTHER,
+                                    message="đường dẫn giả", file=self.file, line=1))
+        return ScanResult(scanner="skillspector", status=self.status, version="9.9.9", findings=findings,
+                          coverage=Coverage(scanned=["SKILL.md"], complete=True))
+
+
+@pytest.mark.parametrize("file", ["../../outside.txt", "/etc/passwd", "C:/Windows/win.ini", "a/../../b.sh", "", "a\\..\\..\\b"])
+def test_gate_refuses_a_finding_path_outside_the_checkout(store, tmp_path, file):
+    from core.workflow.check import scan_problems
+    assert scan_problems([ScanResult(scanner="s", status=STATUS_OK, findings=[
+        Finding(scanner="s", rule_id="W", severity="LOW", kind=KIND_OTHER, message="m", file=file)])]) != []
+
+
+@pytest.mark.parametrize("file", ["SKILL.md", "scripts/setup.sh", "./a/b.md"])
+def test_gate_accepts_paths_inside_the_checkout(file):
+    from core.workflow.check import scan_problems
+    assert scan_problems([ScanResult(scanner="s", status=STATUS_OK, findings=[
+        Finding(scanner="s", rule_id="W", severity="LOW", kind=KIND_OTHER, message="m", file=file)])]) == []
+
+
+def test_gate_stops_the_run_at_the_scan_step_and_no_later_step_runs(store, tmp_path):
+    src = _skill(tmp_path / "src")
+    called = []
+    events = _run(store, tmp_path, src, skill=BadScanOutput(file="../../outside.txt"),
+                  investigator=lambda *a: called.append(a))
+    assert called == []  # the investigation never sees the bad output
+    assert _data(events, "finding.added") == []
+    assert _data(events, "verdict.decided") == []
+    scan_steps = [s["status"] for s in _data(events, "step.finished") if s["step"] == "scan"]
+    assert scan_steps == ["failed"]
+    assert events[-1].type == "run.finished"
+    assert events[-1].data["status"] == "failed"
+    assert events[-1].data["reason"].startswith("bước scan trả kết quả sai")
+
+
+def test_gate_refuses_an_unknown_scanner_status_before_it_reaches_the_log(store, tmp_path):
+    src = _skill(tmp_path / "src")
+    events = _run(store, tmp_path, src, skill=BadScanOutput(status="weird"))
+    assert events[-1].data == {"status": "failed", "reason": "bước scan trả kết quả sai: skillspector: trạng thái không hợp lệ"}
+    assert _data(events, "scanner.finished") == []
+
+
+def test_clean_scan_passes_the_gate_and_the_run_completes(store, tmp_path):
+    src = _skill(tmp_path / "src")
+    events = _run(store, tmp_path, src, skill=FakeSkillSpector(STATUS_OK))
+    assert events[-1].data == {"status": "done", "reason": "hoàn tất"}
+
+
+def test_unfinished_investigation_writes_a_handoff_to_a_person(store, tmp_path):
+    src = _skill(tmp_path / "src")
+    events = _run(store, tmp_path, src, skill=ScannerWithFinding(_env_finding()),
+                  investigator=lambda warning, source, trace, observer: Investigation(
+                      warning=warning, mode=Mode.EXECUTE, stop_reason=StopReason.MAX_TURNS, turns=20))
+    handoffs = _data(events, "handoff.requested")
+    assert handoffs == [{"to": "human", "reason": "agent điều tra dừng sớm (max_turns), kết luận có thể chưa đủ"}]
+    assert _data(events, "verdict.decided")  # the label is still decided, and stays at least INSUFFICIENT
+    assert events[-1].data == {"status": "done", "reason": "hoàn tất"}
+
+
+def test_investigation_that_raises_also_hands_off_and_the_scan_result_stays(store, tmp_path):
+    def boom(warning, source, trace, observer):
+        raise RuntimeError("không có mạng")
+
+    src = _skill(tmp_path / "src")
+    events = _run(store, tmp_path, src, skill=ScannerWithFinding(_env_finding()), investigator=boom)
+    assert _data(events, "handoff.requested") == [
+        {"to": "human", "reason": "agent điều tra: lỗi RuntimeError, kết luận chỉ dựa trên máy quét"}]
+    assert _data(events, "finding.added")  # the scanner's finding is still in the log
+
+
+def test_completed_investigation_and_clean_scan_write_no_handoff(store, tmp_path):
+    src = _skill(tmp_path / "src")
+    clean = _run(store, tmp_path, src, skill=FakeSkillSpector(STATUS_OK))
+    assert _data(clean, "handoff.requested") == []
