@@ -10,6 +10,12 @@ core/harness/runstore.py). If the process stops, run the same command again with
 checkpoint. A folder made for a different target, agent file, model, or scanner is refused.
 Without --run-dir the check still runs, but nothing is kept for a later resume.
 
+Each step has a done_when rule in plan.json. A step whose output fails its rule is marked failed. The
+plan then gets one replan for that step when the failure has a known alternative: a scan that timed
+out runs again with a longer timeout, and an investigation that hit its turn or time limit runs again
+from its first turn with a larger limit. Each replan is a new plan revision and a plan.replanned line
+in the run log; a step is replanned at most once.
+
 The scanner runs first and gives the warning to follow. The investigation can only raise
 severities. The label is decided again afterwards with core.verdict.decide().
 Run it from a directory outside any git repository if you use the claude CLI.
@@ -34,16 +40,22 @@ from core.harness.escalation import escalate
 from core.harness.loop import Investigation, Limits, Mode, ModelCaller, Warning, investigate
 from core.harness.runstore import (
     AGENT_OUTPUT,
+    DONE_WHEN,
     PLAN_FILE,
     REPORT_OUTPUT,
     SCAN_OUTPUT,
+    SETTLED_STATUSES,
     STATE_SCHEMA_VERSION,
     write_json_atomic,
     STEP_NAMES,
     RunDir,
     RunMismatch,
+    apply_replan,
+    check_done_when,
     check_plan,
+    fresh_plan_fields,
     fresh_state,
+    replan_change,
     scan_from_dict,
     scan_to_dict,
     stable_hash,
@@ -88,23 +100,33 @@ def _run_step(
     run_dir: RunDir,
     log: RunLog,
     work,
+    rule: dict[str, Any] | None = None,
 ) -> Any:
-    """Run one step, or read back its saved output if it is already done with the same input."""
+    """Run one step, or read back its saved output if it is already settled with the same input.
+
+    With a done_when rule, the output is checked after the step runs. A failed rule leaves the step
+    with status "failed" and the reason in state; the caller decides whether the plan has a replan.
+    """
     step = state["steps"][name]
-    if step["status"] == "done" and step["input_hash"] == input_hash:
+    if step["status"] in SETTLED_STATUSES and step["input_hash"] == input_hash:
         log.emit("step.finished", {"step": name, "status": "skipped", "duration_ms": 0})
         return run_dir.read_output(output)
-    state["steps"][name] = {"status": "running", "input_hash": input_hash, "output": output}
+    state["steps"][name] = {"status": "running", "input_hash": input_hash, "output": output, "done_when": None}
     run_dir.save_state(state)
     log.emit("step.started", {"step": name})
     started = time.monotonic()
     result = work()
     run_dir.write_output(output, result)
-    state["steps"][name] = {"status": "done", "input_hash": input_hash, "output": output}
+    reason = None if rule is None else check_done_when(rule, result)
+    status = "failed" if reason else "done"
+    state["steps"][name] = {"status": status, "input_hash": input_hash, "output": output, "done_when": reason}
     run_dir.save_state(state)
-    log.emit("step.finished", {
-        "step": name, "status": "done", "duration_ms": int((time.monotonic() - started) * 1000),
-    })
+    data: dict[str, Any] = {
+        "step": name, "status": status, "duration_ms": int((time.monotonic() - started) * 1000),
+    }
+    if rule is not None:
+        data["done_when"] = "met" if reason is None else f"not met: {reason}"[:200]
+    log.emit("step.finished", data)
     return result
 
 
@@ -164,17 +186,23 @@ def run_check(
             "schema_version": STATE_SCHEMA_VERSION,
             "run_id": run_id,
             "trace_id": trace_id,
-            "steps": list(STEP_NAMES),
+            "steps": [{"name": name, "done_when": DONE_WHEN[name]} for name in STEP_NAMES],
             "agent_file": agent.file,
             "agent_name": agent.name,
             "limits": asdict(limits),  # the limits of the first start; a resume uses the limits it is given
             "scanner_version": None,  # filled in after the scan step
             **expected,
+            **fresh_plan_fields(),
             "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
         state = fresh_state(run_id, trace_id)
         run_dir.create(plan, state)
         resumed = False
+    missing = [key for key in fresh_plan_fields() if key not in plan]
+    for key in missing:  # a folder made before replans existed gets the same defaults as a new one
+        plan[key] = fresh_plan_fields()[key]
+    if missing:
+        write_json_atomic(run_dir.plan_path, plan)
 
     log = RunLog(run_dir)
     if not resumed:
@@ -182,7 +210,7 @@ def run_check(
     if state["status"] == "done":
         return run_dir.read_output(REPORT_OUTPUT)
     if resumed:
-        first_open = next((n for n in STEP_NAMES if state["steps"][n]["status"] != "done"), None)
+        first_open = next((n for n in STEP_NAMES if state["steps"][n]["status"] not in SETTLED_STATUSES), None)
         snap = state.get("agent")
         log.emit("run.resumed", {
             "from_step": first_open or "verdict",
@@ -192,9 +220,43 @@ def run_check(
     provenance = provenance or {}
     tools = ReadOnlyTools(target)
 
+    def attempts(step: str) -> int:
+        return sum(1 for r in plan["replans"] if r["step"] == step)
+
+    def effective_scan_timeout() -> float:
+        return scan_timeout * plan["adjust"]["scan_timeout"]
+
+    def effective_limits() -> Limits:
+        return replace(
+            limits,
+            max_turns=max(1, int(limits.max_turns * plan["adjust"]["max_turns"])),
+            max_seconds=limits.max_seconds * plan["adjust"]["max_seconds"],
+        )
+
+    def run_planned(name: str, input_hash, output: str, work, rule) -> Any:
+        """Run a step; if it fails and the plan has an alternative, apply the replan and run it again."""
+        while True:
+            result = _run_step(name, input_hash(), output, state, run_dir, log, work, rule)
+            if state["steps"][name]["status"] != "failed":
+                return result
+            change = replan_change(name, result, plan)
+            if change is None:
+                return result
+            old_revision = plan["revision"]
+            apply_replan(plan, name, change)
+            if change["fresh"]:
+                state["agent"] = None
+                run_dir.retire_turns(f"revision-{old_revision:03d}")
+            run_dir.save_state(state)
+            write_json_atomic(run_dir.plan_path, plan)
+            log.emit("plan.replanned", {
+                "step": name, "revision": plan["revision"], "reason": change["reason"],
+                "adjust": change["adjust"], "factor": plan["adjust"][change["adjust"]],
+            })
+
     # Step 1: scan. The scanner only reads text; it never runs code from the target.
     def do_scan() -> dict[str, Any]:
-        scan = scanner.run(target, timeout=scan_timeout)
+        scan = scanner.run(target, timeout=effective_scan_timeout())
         log.emit("scanner.finished", {
             "scanner": scanner.name,
             "version": (scan.version or "unknown")[:64],
@@ -205,9 +267,10 @@ def run_check(
         })
         return scan_to_dict(scan)
 
-    scan_dict = _run_step(
-        "scan", stable_hash({"target_digest": digest, "scanner": scanner.name}),
-        SCAN_OUTPUT, state, run_dir, log, do_scan,
+    scan_dict = run_planned(
+        "scan",
+        lambda: stable_hash({"target_digest": digest, "scanner": scanner.name, "attempt": attempts("scan")}),
+        SCAN_OUTPUT, do_scan, DONE_WHEN["scan"],
     )
     if plan.get("scanner_version") != scan_dict.get("version"):
         plan["scanner_version"] = scan_dict.get("version")
@@ -228,21 +291,22 @@ def run_check(
         if warning is None:
             return {"status": "not_run", "stop_reason": None}
         inv = investigate(
-            warning, tools, model, limits, mode=Mode.EXECUTE,
+            warning, tools, model, effective_limits(), mode=Mode.EXECUTE,
             clock=clock, sleep=sleep, trace_path=trace_path, provenance=provenance, agent=agent,
             resume=state.get("agent"), checkpoint=on_checkpoint,
         )
         return _agent_result(inv)
 
-    agent_result = _run_step(
+    agent_result = run_planned(
         "investigate",
-        stable_hash({
+        lambda: stable_hash({
             "scan": scan_dict,
             "agent_sha256": agent.sha256,
             "model": model_name,
             "warning": warning.describe() if warning else None,
+            "attempt": attempts("investigate"),
         }),
-        AGENT_OUTPUT, state, run_dir, log, do_investigate,
+        AGENT_OUTPUT, do_investigate, DONE_WHEN["investigate"],
     )
 
     # Step 3: verdict. Escalation only raises severities, and the label is decided again here.
@@ -282,13 +346,15 @@ def run_check(
             },
         }
 
-    report = _run_step(
-        "verdict", stable_hash({"scan": scan_dict, "agent": agent_result}),
-        REPORT_OUTPUT, state, run_dir, log, do_verdict,
+    report = run_planned(
+        "verdict", lambda: stable_hash({"scan": scan_dict, "agent": agent_result}),
+        REPORT_OUTPUT, do_verdict, DONE_WHEN["verdict"],
     )
     state["status"] = "done"
     run_dir.save_state(state)
-    log.emit("run.finished", {"status": "done", "reason": "all steps done"})
+    failed = [n for n in STEP_NAMES if state["steps"][n]["status"] == "failed"]
+    reason = "all steps done" if not failed else f"steps failed after replans: {', '.join(failed)}"
+    log.emit("run.finished", {"status": "done", "reason": reason})
     return report
 
 
