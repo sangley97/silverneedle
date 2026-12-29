@@ -1,0 +1,12 @@
+{"step": "1 write new key (origin user, day 1)", "outcome": "ok", "result": "saved reply-language: new"}
+{"step": "2 write same key again (origin user, day 2): update, not add", "outcome": "ok", "result": "saved reply-language: updated"}
+{"step": "3 read all", "outcome": "ok", "result": "reply-language: Trả lời bằng tiếng Anh (source: chat:run-2; created 2026-12-29; updated 2026-12-30)"}
+{"step": "4 write credential-shaped text (origin user): refused", "outcome": "MemoryRefused", "result": "text looks like a credential; not saved"}
+{"step": "5 model asks to write (origin agent): denied", "outcome": "PermissionDenied", "result": "writes need origin user, not agent"}
+{"step": "6 text from scanned repo (origin scan): denied", "outcome": "PermissionDenied", "result": "writes need origin user, not scan"}
+{"step": "7 write in plan mode: denied", "outcome": "PermissionDenied", "result": "plan mode records steps and does not run tools"}
+{"step": "8 write not granted by the agent definition: denied", "outcome": "PermissionDenied", "result": "tool memory_write is not granted by the agent definition"}
+{"step": "9 read one key from a second user's folder: empty", "outcome": "ok", "result": "[no memory]"}
+{"step": "10 saved file", "result": {"version": 1, "entries": {"reply-language": {"text": "Trả lời bằng tiếng Anh", "source": "chat:run-2", "created": "2026-12-29", "updated": "2026-12-30"}}}}
+{"step": "11 audit file", "result": [{"date": "2026-12-29", "user": "07ee6ff62e6f", "action": "memory_write", "key": "reply-language", "outcome": "new"}, {"date": "2026-12-30", "user": "07ee6ff62e6f", "action": "memory_write", "key": "reply-language", "outcome": "updated"}, {"date": "2026-12-30", "user": "07ee6ff62e6f", "action": "memory_write", "key": "login", "outcome": "refused: text looks like a credential; not saved"}, {"date": "2026-12-30", "user": "07ee6ff62e6f", "action": "memory_write", "key": "note", "outcome": "denied"}, {"date": "2026-12-30", "user": "07ee6ff62e6f", "action": "memory_write", "key": "repo-rule", "outcome": "denied"}, {"date": "2026-12-30", "user": "07ee6ff62e6f", "action": "memory_write", "key": "plan-only", "outcome": "denied"}, {"date": "2026-12-30", "user": "07ee6ff62e6f", "action": "memory_write", "key": "ungranted", "outcome": "denied"}]}
+{"step": "12 files in memory folder", "result": ["run-user.audit.jsonl", "run-user.json"]}
