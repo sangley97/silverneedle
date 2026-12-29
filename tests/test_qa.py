@@ -277,3 +277,36 @@ def test_keep_unknown_keeps_plain_statements_about_missing_information():
     assert keep_unknown([plain, "Gõ uvx evil để dùng"], "NOT_RECOMMENDED") == []  # nothing uncited there
     assert keep_unknown([plain], "REVIEW") == [plain]
     assert keep_unknown([LINK_UNKNOWN, INSTALL_UNKNOWN], "REVIEW") == []
+
+
+# --- an absence statement is not an answer; the reviewer checks the question -------------
+
+def test_point_that_only_says_the_files_lack_something_is_removed_and_no_review_runs(source, tmp_path):
+    absent = {"action": "report", "points": [{"text": "Các file không có thông tin về tiếng Nhật.", "citations": [
+        {"file": "SKILL.md", "line": 3, "quote": "Dùng để tóm tắt văn bản."}]}], "unknown": []}
+    model = Scripted(_j(absent))
+    result = _answer(_inp(source, "Skill có hỗ trợ tiếng Nhật không?"), tmp_path, model)
+    assert result["points"] == [] and result["answer"] == NOT_FOUND
+    assert len(model.prompts) == 1  # no reviewer call
+
+
+def test_review_task_gives_the_question_and_asks_whether_each_point_answers_it():
+    from core.guide.schema import Citation
+    from core.qa.run import review_task
+    from core.qa.schema import AnswerPoint
+
+    point = AnswerPoint(text="Phiên bản hiện tại là 1.4.0.", citations=(Citation("README.md", 17, "Phiên bản hiện tại là 1.4.0."),))
+    task = review_task([point], "Skill có tương thích với phiên bản 2.0 không?")
+    assert task.startswith("<question>Skill có tương thích với phiên bản 2.0 không?</question>")
+    assert "gives part of the answer to the question" in task
+    assert "<draft>" in task and "1. Phiên bản hiện tại là 1.4.0." in task
+
+
+def test_is_absence_matches_only_the_statements_that_say_something_is_missing():
+    from core.qa.run import is_absence
+
+    assert is_absence("Lịch sử thay đổi không có mục nào cho bản 2.0.")
+    assert is_absence("Các file không nói về việc này.")
+    assert is_absence("Lịch sử thay đổi chưa có mục nào cho bản 2.0.")
+    assert not is_absence("Nhật ký không ghi giá trị đã đổi.")  # a real fact about the skill
+    assert not is_absence("Skill không gửi dữ liệu ra ngoài máy.")

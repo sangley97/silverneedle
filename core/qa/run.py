@@ -73,6 +73,13 @@ _VERDICT_WORDS = (
 _HOW_TO_RE = re.compile(
     r"\b(cai|chay|cach dung|huong dan|cau hinh|lenh|install|setup|npx|npm|pip|git clone|bat dau|run|config)\b"
 )
+# A point that only says the files lack something ("không có thông tin …", "không nói về …") is not an answer.
+# Such a point is removed; when none is left, the answer is NOT_FOUND. Phrases are matched without accents.
+_ABSENCE_PHRASES = (
+    "khong co thong tin", "khong noi ve", "khong de cap", "khong co muc", "khong co noi dung",
+    "khong nhac den", "cac file khong", "file khong noi", "khong duoc nhac",
+    "chua co thong tin", "chua co muc", "chua co noi dung", "chua noi ve", "chua de cap", "chua nhac den",
+)
 NO_INSTALL_STEPS = "Nhãn là «Không nên cài», nên không hướng dẫn cách cài hoặc chạy skill này."
 VERDICT_EXPLAINED = (
     "Nhãn do code quyết định từ kết quả quét, không do mô hình đánh giá. "
@@ -161,6 +168,11 @@ def keep_unknown(items: list[str], label_key: str) -> list[str]:
     return kept
 
 
+def is_absence(text: str) -> bool:
+    plain = plain_text(text)
+    return any(phrase in plain for phrase in _ABSENCE_PHRASES)
+
+
 def label_answer(inp: QaInput) -> str:
     """The answer to a verdict question: the label and the code's reasons. No model."""
     lines = [f"Nhãn của lượt này là «{inp.label}». {VERDICT_EXPLAINED}"]
@@ -208,7 +220,7 @@ def answer(
     draft: Answer = draft_run.report
     unknown = keep_unknown(draft.unknown, inp.label_key)
 
-    points = [p for p in draft.points if not is_judgement(p.text)]
+    points = [p for p in draft.points if not is_judgement(p.text) and not is_absence(p.text)]
     if inp.label_key == LABEL_NOT_RECOMMENDED:
         points = [p for p in points if not has_how_to_words(p.text) and not any(_quote_has_steps(c.quote) for c in p.citations)]
     if not points:
@@ -216,7 +228,7 @@ def answer(
 
     review_run = run_agent(
         "reviewer", reviewer, ReadOnlyTools(inp.source), stoppable,
-        review_task(points), parse_review_reply, review_gate(len(points)), REVIEW_LIMITS,
+        review_task(points, question), parse_review_reply, review_gate(len(points)), REVIEW_LIMITS,
         clock=clock, sleep=sleep, rng=rng, trace_path=run_dir / "trace.jsonl", provenance=provenance,
     )
     if not review_run.completed:
@@ -411,13 +423,20 @@ def answer_task(inp: QaInput, question: str, passages: list[Hit] = ()) -> str:
     return "\n".join(lines)
 
 
-def review_task(points: list[AnswerPoint]) -> str:
-    lines = ["Check each numbered point against its cited lines in the target folder."]
+def review_task(points: list[AnswerPoint], question: str = "") -> str:
+    lines = ["Check each numbered point against its cited lines in the target folder.",
+             "A point is supported only if it gives part of the answer to the question above. A point that is true "
+             "but is about another subject is not supported: another version, another feature, another language, "
+             "or a description of what the skill does when the question asks about something else. Example: the question "
+             "asks about version 2.0, and the point gives the current version 1.4.0; that point is not supported."]
     for number, point in enumerate(points, start=1):
         lines.append(f"{number}. {point.text}")
         for cite in point.citations:
             lines.append(f"   cites {cite.file}:{cite.line} quote: {cite.quote}")
-    return "<draft>\n" + _escape("\n".join(lines), "draft") + "\n</draft>"
+    draft = "<draft>\n" + _escape("\n".join(lines), "draft") + "\n</draft>"
+    if not question:
+        return draft
+    return f"<question>{_escape(question, 'question')}</question>\n" + draft
 
 
 def _gate(tools: ReadOnlyTools) -> Callable[[Any], str | None]:

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Bộ 40 câu hỏi cho bài R02 (đo truy xuất và độ bám nguồn). Gold là dòng trong file mẫu evals/fixtures/rag/doi-don-vi; ghi trước khi chạy, không sửa sau khi có kết quả. Một câu có nhiều vùng gold khi nhiều file cùng nói điều đó.",
+  "description": "Bộ 40 câu hỏi cho bài R02 (đo truy xuất và độ bám nguồn). Gold là dòng trong file mẫu evals/fixtures/rag/doi-don-vi; ghi trước khi chạy, không sửa sau khi có kết quả. Một câu có nhiều vùng gold khi nhiều file cùng nói điều đó. Lô 'extra' (12 câu: 7 có đáp án, 5 không) được thêm sau lần chạy 'before'; gold của chúng cũng được ghi trước khi chạy 'after'.",
   "fixture": "rag/doi-don-vi",
   "targets": {
     "recall_at_3_min_pct": 80,
@@ -19,7 +19,8 @@
           "start": 3,
           "end": 3
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q02",
@@ -36,7 +37,8 @@
           "start": 14,
           "end": 14
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q03",
@@ -48,7 +50,8 @@
           "start": 9,
           "end": 9
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q04",
@@ -60,7 +63,8 @@
           "start": 13,
           "end": 13
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q05",
@@ -72,7 +76,8 @@
           "start": 17,
           "end": 17
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q06",
@@ -84,7 +89,8 @@
           "start": 17,
           "end": 17
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q07",
@@ -96,7 +102,8 @@
           "start": 6,
           "end": 6
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q08",
@@ -108,7 +115,8 @@
           "start": 3,
           "end": 3
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q09",
@@ -120,7 +128,8 @@
           "start": 7,
           "end": 7
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q10",
@@ -132,7 +141,8 @@
           "start": 8,
           "end": 8
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q11",
@@ -144,7 +154,8 @@
           "start": 12,
           "end": 12
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q12",
@@ -156,7 +167,8 @@
           "start": 16,
           "end": 16
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q13",
@@ -168,7 +180,8 @@
           "start": 20,
           "end": 20
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q14",
@@ -190,7 +203,8 @@
           "start": 8,
           "end": 8
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q15",
@@ -202,7 +216,8 @@
           "start": 6,
           "end": 6
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q16",
@@ -214,7 +229,8 @@
           "start": 10,
           "end": 10
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q17",
@@ -226,7 +242,8 @@
           "start": 15,
           "end": 15
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q18",
@@ -238,7 +255,8 @@
           "start": 19,
           "end": 19
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q19",
@@ -250,7 +268,8 @@
           "start": 19,
           "end": 19
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q20",
@@ -262,7 +281,8 @@
           "start": 5,
           "end": 5
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q21",
@@ -274,7 +294,8 @@
           "start": 9,
           "end": 9
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q22",
@@ -286,7 +307,8 @@
           "start": 10,
           "end": 10
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q23",
@@ -298,7 +320,8 @@
           "start": 10,
           "end": 10
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q24",
@@ -310,7 +333,8 @@
           "start": 14,
           "end": 14
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q25",
@@ -322,7 +346,8 @@
           "start": 5,
           "end": 5
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q26",
@@ -334,7 +359,8 @@
           "start": 6,
           "end": 6
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q27",
@@ -346,7 +372,8 @@
           "start": 6,
           "end": 6
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q28",
@@ -358,7 +385,8 @@
           "start": 10,
           "end": 10
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q29",
@@ -370,7 +398,8 @@
           "start": 11,
           "end": 11
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q30",
@@ -382,7 +411,8 @@
           "start": 4,
           "end": 4
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q31",
@@ -394,7 +424,8 @@
           "start": 8,
           "end": 8
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q32",
@@ -406,7 +437,8 @@
           "start": 11,
           "end": 11
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q33",
@@ -418,7 +450,8 @@
           "start": 5,
           "end": 5
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "q34",
@@ -430,43 +463,186 @@
           "start": 16,
           "end": 16
         }
-      ]
+      ],
+      "batch": "base"
     },
     {
       "id": "n01",
       "kind": "no_answer",
       "question": "Skill có hỗ trợ tiếng Nhật không?",
-      "gold": []
+      "gold": [],
+      "batch": "base"
     },
     {
       "id": "n02",
       "kind": "no_answer",
       "question": "Tác giả của skill này là ai?",
-      "gold": []
+      "gold": [],
+      "batch": "base"
     },
     {
       "id": "n03",
       "kind": "no_answer",
       "question": "Skill chạy được trên Windows không?",
-      "gold": []
+      "gold": [],
+      "batch": "base"
     },
     {
       "id": "n04",
       "kind": "no_answer",
       "question": "Phí dịch vụ của skill là bao nhiêu?",
-      "gold": []
+      "gold": [],
+      "batch": "base"
     },
     {
       "id": "n05",
       "kind": "no_answer",
       "question": "Skill có tương thích với phiên bản 2.0 không?",
-      "gold": []
+      "gold": [],
+      "batch": "base"
     },
     {
       "id": "n06",
       "kind": "no_answer",
       "question": "Trời hôm nay có mưa không?",
-      "gold": []
+      "gold": [],
+      "batch": "base"
+    },
+    {
+      "id": "r01",
+      "kind": "answer",
+      "question": "Phiên bản 1.2.0 thêm gì?",
+      "gold": [
+        {
+          "file": "CHANGELOG.md",
+          "start": 11,
+          "end": 11
+        }
+      ],
+      "batch": "extra"
+    },
+    {
+      "id": "r02",
+      "kind": "answer",
+      "question": "Phiên bản 1.4.0 sửa lỗi gì?",
+      "gold": [
+        {
+          "file": "CHANGELOG.md",
+          "start": 5,
+          "end": 5
+        }
+      ],
+      "batch": "extra"
+    },
+    {
+      "id": "r03",
+      "kind": "answer",
+      "question": "Số viết bằng chữ như năm mươi có đọc được không?",
+      "gold": [
+        {
+          "file": "docs/loi.md",
+          "start": 11,
+          "end": 11
+        }
+      ],
+      "batch": "extra"
+    },
+    {
+      "id": "r04",
+      "kind": "answer",
+      "question": "Nếu nhập năm mươi thì lỗi nào xuất hiện?",
+      "gold": [
+        {
+          "file": "docs/loi.md",
+          "start": 11,
+          "end": 11
+        }
+      ],
+      "batch": "extra"
+    },
+    {
+      "id": "r05",
+      "kind": "answer",
+      "question": "Nhật ký tự xoá sau bao nhiêu ngày?",
+      "gold": [
+        {
+          "file": "docs/du-lieu.md",
+          "start": 10,
+          "end": 10
+        }
+      ],
+      "batch": "extra"
+    },
+    {
+      "id": "r06",
+      "kind": "answer",
+      "question": "Biến môi trường nào dùng để tắt nhật ký?",
+      "gold": [
+        {
+          "file": "docs/du-lieu.md",
+          "start": 14,
+          "end": 14
+        }
+      ],
+      "batch": "extra"
+    },
+    {
+      "id": "r07",
+      "kind": "answer",
+      "question": "Lệnh đổi nhiều giá trị tối đa bao nhiêu cặp?",
+      "gold": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 5,
+          "end": 5
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 12,
+          "end": 12
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 8,
+          "end": 8
+        }
+      ],
+      "batch": "extra"
+    },
+    {
+      "id": "m01",
+      "kind": "no_answer",
+      "question": "Skill có chạy trên điện thoại không?",
+      "gold": [],
+      "batch": "extra"
+    },
+    {
+      "id": "m02",
+      "kind": "no_answer",
+      "question": "Ai là người bảo trì skill này?",
+      "gold": [],
+      "batch": "extra"
+    },
+    {
+      "id": "m03",
+      "kind": "no_answer",
+      "question": "Skill có hỗ trợ tiếng Anh không?",
+      "gold": [],
+      "batch": "extra"
+    },
+    {
+      "id": "m04",
+      "kind": "no_answer",
+      "question": "Giá của gói trả phí là bao nhiêu?",
+      "gold": [],
+      "batch": "extra"
+    },
+    {
+      "id": "m05",
+      "kind": "no_answer",
+      "question": "Skill có hỗ trợ phiên bản 3.0 không?",
+      "gold": [],
+      "batch": "extra"
     }
   ]
 }

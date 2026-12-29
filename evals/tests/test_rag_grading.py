@@ -68,7 +68,10 @@ def test_summary_counts_points_and_targets_without_changing_them():
 def test_questions_file_has_40_cases_with_gold_only_for_answers_and_at_least_4_without_answer():
     spec = json.loads((ROOT / "evals" / "rag" / "questions.json").read_text(encoding="utf-8"))
     cases = spec["cases"]
-    assert len(cases) == 40
+    base = [c for c in cases if c.get("batch", "base") == "base"]
+    extra = [c for c in cases if c.get("batch") == "extra"]
+    assert len(base) == 40 and len(extra) == 12
+    assert sum(c["kind"] == "no_answer" for c in extra) >= 5
     assert sum(c["kind"] == "no_answer" for c in cases) >= 4
     assert all(c["gold"] for c in cases if c["kind"] == "answer")
     assert all(not c["gold"] for c in cases if c["kind"] == "no_answer")

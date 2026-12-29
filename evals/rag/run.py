@@ -44,7 +44,8 @@ def run_case(case: dict[str, Any], spec: dict[str, Any], index, work: Path, mode
     fixture = ROOT / "evals" / "fixtures" / spec["fixture"]
     hits = index.search(case["question"], k=TOP)
     retrieved = [{"file": h.chunk.file, "start": h.chunk.start, "end": h.chunk.end, "score": round(h.score, 3)} for h in hits]
-    row: dict[str, Any] = {"id": case["id"], "kind": case["kind"], "question": case["question"],
+    row: dict[str, Any] = {"id": case["id"], "kind": case["kind"], "batch": case.get("batch", "base"),
+                           "question": case["question"],
                            "gold": case["gold"], "retrieved": retrieved, "recall": {}}
     if case["kind"] == "answer":
         row["recall"] = {str(k): recall_at(retrieved, case["gold"], k) for k in RECALL_KS}
@@ -80,6 +81,8 @@ def main(argv: list[str] | None = None) -> int:
         work = Path(tmp)
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
             rows = list(pool.map(lambda c: run_case(c, spec, index, work, model), spec["cases"]))
+    base = [r for r in rows if r.get("batch") == "base"]
+    extra = [r for r in rows if r.get("batch") == "extra"]
     report = {
         "version": spec["version"],
         "model": None if model is None else DEFAULT_MODEL,
@@ -96,6 +99,9 @@ def main(argv: list[str] | None = None) -> int:
         answers = [r for r in rows if r["kind"] == "answer"]
         report["summary"].update({f"recall_at_{k}": round(100 * sum(r["recall"][str(k)] for r in answers) / len(answers), 1)
                                   for k in RECALL_KS})
+    if model is not None:
+        report["summary_base_40"] = summarize(base, spec["targets"])
+        report["summary_extra_12"] = summarize(extra, spec["targets"])
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report["summary"], ensure_ascii=False, indent=2))
