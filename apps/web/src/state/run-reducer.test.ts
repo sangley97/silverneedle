@@ -191,6 +191,13 @@ describe("skills list and scan start", () => {
     expect(state.agentStop).toBe("max_turns");
   });
 
+  it("agent dừng sớm thì nhật ký nhắc người dùng xem tiếp", () => {
+    const state = apply([
+      ev(1, "handoff.requested", { to: "human", reason: "agent điều tra dừng sớm (time_limit)" }, "workflow"),
+    ]);
+    expect(state.log.at(-1)).toMatchObject({ tone: "warn", text: "Cần bạn xem tiếp: agent điều tra dừng sớm (time_limit)" });
+  });
+
   it("lý do làm đổi nhãn cũng có câu giải thích do agent ghi", () => {
     const state = apply([
       ev(1, "finding.added", { scanner: "skillspector", rule_id: "PE3", severity: "HIGH", kind: "credential_access",

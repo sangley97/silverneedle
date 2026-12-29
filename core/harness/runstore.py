@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import tempfile
 import time
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -87,18 +88,36 @@ def stable_hash(value: Any) -> str:
 
 def write_json_atomic(path: Path, data: Any) -> None:
     """Write to a temporary file, flush it to disk, then replace the target in one step."""
+    write_text_atomic(path, json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True))
+
+
+def write_text_atomic(path: Path, text: str) -> None:
+    """Write text to a temporary file with a unique name, flush it, then replace the target.
+
+    The temporary name is unique per call, so two writers of one target never share a temporary file.
+    The replace is retried on PermissionError; a temporary file left by a failure is removed.
+    """
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    text = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True)
-    with tmp.open("w", encoding="utf-8") as fh:
-        fh.write(text)
-        fh.flush()
-        os.fsync(fh.fileno())
-    _retry_permission(lambda: os.replace(tmp, path), path)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        _retry_permission(lambda: os.replace(tmp, path), path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def read_json(path: Path) -> Any:
-    return json.loads(_retry_permission(lambda: Path(path).read_text(encoding="utf-8"), path))
+    return json.loads(read_text(path))
+
+
+def read_text(path: Path) -> str:
+    return _retry_permission(lambda: Path(path).read_text(encoding="utf-8"), path)
 
 
 def _retry_permission(action, path: Path):

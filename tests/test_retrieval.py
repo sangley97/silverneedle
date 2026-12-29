@@ -92,3 +92,12 @@ def test_fixture_is_copied_not_edited(tmp_path):
     copy = tmp_path / "copy"
     shutil.copytree(FIXTURE, copy)
     assert folder_chunks(copy) == folder_chunks(FIXTURE)
+
+
+def test_version_numbers_stay_one_word_and_are_searchable():
+    from core.retrieval.index import tokens
+
+    assert tokens("Phiên bản 1.4.0 thêm gì?") == ["phien", "ban", "1.4.0", "them"]
+    chunks = chunk_lines("c.md", ["## 1.4.0", "- Thêm nhiệt độ Kelvin.", "", "## 1.3.0", "- Thêm lệnh đổi."])
+    top = Index(chunks).search("Phiên bản 1.4.0 thêm gì?", k=1)
+    assert top and top[0].chunk.start == 1

@@ -1,0 +1,26 @@
+{"seq": 1, "type": "run.created", "actor": "user", "data": {"commit": null, "kind": "skill", "source_url": "local://fixtures/b05-package-hooks"}}
+{"seq": 2, "type": "step.started", "actor": "workflow", "data": {"step": "fetch"}}
+{"seq": 3, "type": "source.fetched", "actor": "workflow", "data": {"commit": "fixture-b05", "files": 3, "skills": ["."], "skills_total": 1, "total_bytes": 1}}
+{"seq": 4, "type": "step.finished", "actor": "workflow", "data": {"duration_ms": 16, "status": "done", "step": "fetch"}}
+{"seq": 5, "type": "step.started", "actor": "workflow", "data": {"step": "scan"}}
+{"seq": 6, "type": "scanner.finished", "actor": "scanner:install_check", "data": {"duration_ms": 15, "gaps": [], "scanned_count": 3, "scanner": "install_check", "status": "ok", "version": "rules-11"}}
+{"seq": 7, "type": "scanner.finished", "actor": "scanner:skillspector", "data": {"duration_ms": 15, "gaps": ["skill: scanner failed; nothing reliable scanned"], "scanned_count": 0, "scanner": "skillspector", "status": "error", "version": "unknown"}}
+{"seq": 8, "type": "finding.added", "actor": "scanner:install_check", "data": {"file": "package.json", "kind": "install_script", "line": 5, "note": "install:postinstall (MEDIUM): có thể tự chạy code khi cài. Đây là một lý do ra nhãn này.", "rule_id": "install:postinstall", "scanner": "install_check", "severity": "MEDIUM", "tier": "review"}}
+{"seq": 9, "type": "step.finished", "actor": "workflow", "data": {"duration_ms": 62, "status": "done", "step": "scan"}}
+{"seq": 10, "type": "step.started", "actor": "workflow", "data": {"step": "investigate"}}
+{"seq": 11, "type": "model.called", "actor": "agent:investigator", "data": {"attempt": 1, "cache_read_tokens": 1231, "cache_write_tokens": 0, "duration_ms": 2250, "input_tokens": 2, "model": "claude-haiku-5-5", "output_tokens": 24}}
+{"seq": 12, "type": "tool.finished", "actor": "agent:investigator", "data": {"args_summary": "đọc package.json", "duration_ms": 0, "status": "ok", "tool": "read_file"}}
+{"seq": 13, "type": "model.called", "actor": "agent:investigator", "data": {"attempt": 1, "cache_read_tokens": 1367, "cache_write_tokens": 0, "duration_ms": 2390, "input_tokens": 2, "model": "claude-haiku-5-5", "output_tokens": 63}}
+{"seq": 14, "type": "tool.finished", "actor": "agent:investigator", "data": {"args_summary": "đọc scripts/fetch.js", "duration_ms": 0, "status": "ok", "tool": "read_file"}}
+{"seq": 15, "type": "model.called", "actor": "agent:investigator", "data": {"attempt": 1, "cache_read_tokens": 1517, "cache_write_tokens": 0, "duration_ms": 3812, "input_tokens": 2, "model": "claude-haiku-5-5", "output_tokens": 432}}
+{"seq": 16, "type": "agent.finished", "actor": "workflow", "data": {"agent": "investigator", "stop_reason": "completed", "turns": 3}}
+{"seq": 17, "type": "finding.raised", "actor": "agent:investigator", "data": {"file": "package.json", "from_severity": "MEDIUM", "from_tier": "review", "line": 5, "reason": "install:postinstall (HIGH): có thể tự chạy code khi cài. Đây là một lý do ra nhãn này. Agent ghi: Lệnh postinstall tự chạy khi cài đặt package, gọi scripts/fetch.js.", "rule_id": "install:postinstall", "scanner": "install_check", "to_severity": "HIGH", "to_tier": "review"}}
+{"seq": 18, "type": "finding.added", "actor": "agent:investigator", "data": {"file": "scripts/fetch.js", "kind": "other", "line": 3, "note": "agent (HIGH): một mẫu khác. Đây là một lý do ra nhãn này.", "rule_id": "agent", "scanner": "agent", "severity": "HIGH", "tier": "review"}}
+{"seq": 19, "type": "finding.added", "actor": "agent:investigator", "data": {"file": "scripts/fetch.js", "kind": "other", "line": 4, "note": "agent (HIGH): một mẫu khác. Đây là một lý do ra nhãn này.", "rule_id": "agent", "scanner": "agent", "severity": "HIGH", "tier": "review"}}
+{"seq": 20, "type": "step.finished", "actor": "workflow", "data": {"duration_ms": 8562, "status": "done", "step": "investigate"}}
+{"seq": 21, "type": "step.started", "actor": "workflow", "data": {"step": "verdict"}}
+{"seq": 22, "type": "verdict.decided", "actor": "workflow", "data": {"errors": ["skillspector: program not found: skillspector"], "label": "Cần xem kỹ", "not_scanned": ["skillspector: skill: scanner failed; nothing reliable scanned", "chạy thử: không chạy mã của dự án", "thư viện phụ thuộc: không cài và không quét", "file nhị phân: không đọc nội dung", "lịch sử commit: không quét"], "scanned": ["install_check rules-11: 3 thành phần, đầy đủ", "skillspector phiên bản không rõ: 0 thành phần, chưa đầy đủ"]}}
+{"seq": 23, "type": "step.finished", "actor": "workflow", "data": {"duration_ms": 15, "status": "done", "step": "verdict"}}
+{"seq": 24, "type": "step.started", "actor": "workflow", "data": {"step": "guide"}}
+{"seq": 25, "type": "step.finished", "actor": "workflow", "data": {"duration_ms": 16, "status": "skipped", "step": "guide"}}
+{"seq": 26, "type": "run.finished", "actor": "workflow", "data": {"reason": "hoàn tất", "status": "done"}}

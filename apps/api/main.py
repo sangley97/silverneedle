@@ -16,6 +16,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import socket
 import sys
 import threading
@@ -27,13 +28,17 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
 from core.events import Event, EventError, EventStore
+from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli
+from core.harness.runstore import write_json_atomic
+from core.memory.chat import memory_for_answer, remember_request
+from core.memory.store import MemoryRefused, MemoryStore, StoreBusy, StoreCorrupt, check_key
 from core.events.store import MAX_SEQ, ConflictError, NotFoundError
 from core.qa.run import (
     QaJob,
@@ -54,6 +59,10 @@ HOST = "127.0.0.1"
 PORT = int(os.environ.get("SILVERNEEDLE_PORT", "8765"))
 DEFAULT_DB = "runs/events.sqlite3"
 DEFAULT_RUNS_DIR = "runs"
+DEFAULT_MEMORY_DIR = "memory"
+MEMORY_COOKIE = "sn_user"
+MEMORY_COOKIE_MAX_AGE = 365 * 24 * 3600
+_MEMORY_USER_RE = re.compile(r"u[0-9a-f]{32}")
 POLL_SECONDS = 0.5
 _LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 _SEQ_RE = re.compile(r"^[0-9]{1,19}$")
@@ -119,6 +128,38 @@ StartWorkflow = Callable[[EventStore, RunRef], None]
 
 def _runs_dir() -> Path:
     return Path(os.environ.get("SILVERNEEDLE_RUNS", DEFAULT_RUNS_DIR))
+
+
+def _memory_root() -> Path:
+    return Path(os.environ.get("SILVERNEEDLE_MEMORY", DEFAULT_MEMORY_DIR))
+
+
+def _memory_user(request: Request, response: Response) -> str:
+    """The memory owner for this browser. There is no login: the server issues a random id in an HttpOnly cookie.
+
+    The id is never read from the body or the query string. A missing or malformed cookie gets a new id.
+    """
+    current = request.cookies.get(MEMORY_COOKIE)
+    if current is not None and _MEMORY_USER_RE.fullmatch(current):
+        return current
+    user_id = "u" + secrets.token_hex(16)
+    response.set_cookie(MEMORY_COOKIE, user_id, max_age=MEMORY_COOKIE_MAX_AGE, httponly=True,
+                        samesite="lax", path="/")
+    return user_id
+
+
+def _memory_for_question(job: QaJob, qa_dir: Path, memory_root: Path, user_id: str) -> str:
+    """Save what the question asks to keep, then read the memory for the answer. Runs on the question's thread."""
+    store = MemoryStore(memory_root, user_id)
+    model = ClaudeCli(model=DEFAULT_MODEL) if shutil.which("claude") is not None else None
+    try:
+        saved = remember_request(store, job.question, job.qid, model)
+        context = memory_for_answer(store)
+    except (MemoryRefused, StoreBusy, StoreCorrupt, OSError) as exc:
+        saved, context = f"refused: {type(exc).__name__}", ""
+    # A separate file: result.json belongs to the question's own result. Holds no memory text.
+    write_json_atomic(qa_dir / "memory.json", {"memory_saved": saved, "memory_lines_read": len(context.splitlines())})
+    return context
 
 
 def _start_in_background(store: EventStore, ref: RunRef) -> None:
@@ -234,9 +275,14 @@ def _question_rows(runs_dir: Path, run_id: str) -> list[dict[str, Any]]:
 
 
 def _run_question_thread(job: QaJob, qa_dir: Path, stop: threading.Event, slots: threading.BoundedSemaphore,
-                         stops: dict[str, threading.Event], lock: threading.Lock) -> None:
+                         stops: dict[str, threading.Event], lock: threading.Lock,
+                         memory_root: Path, user_id: str) -> None:
     try:
-        run_question(job, qa_dir, cancelled=stop.is_set)
+        try:
+            memory = _memory_for_question(job, qa_dir, memory_root, user_id)
+        except Exception:  # memory is optional: the question is still answered, without it
+            memory = ""
+        run_question(job, qa_dir, cancelled=stop.is_set, memory=memory)
     finally:
         with lock:
             stops.pop(job.qid, None)
@@ -326,7 +372,8 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
             return {"status": "missing", "reason": "Không đọc được file hướng dẫn của lượt này."}
 
     @app.post("/api/runs/{run_id}/questions", status_code=202, dependencies=[Depends(check_origin)])
-    async def ask_question(run_id: str, body: QuestionCreate, store: EventStore = Depends(get_store)) -> dict[str, Any]:
+    async def ask_question(run_id: str, body: QuestionCreate, request: Request, response: Response,
+                           store: EventStore = Depends(get_store)) -> dict[str, Any]:
         """Start one question about a finished run. Answered in the background; poll the question for its result."""
         if not _RUN_ID_RE.fullmatch(run_id):
             raise HTTPException(status_code=404, detail="run not found")
@@ -355,9 +402,11 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
             stop = threading.Event()
             with app.state.qa_lock:
                 app.state.qa_stops[job.qid] = stop
+            user_id = _memory_user(request, response)
             threading.Thread(
                 target=_run_question_thread,
-                args=(job, qa_dir, stop, app.state.qa_slots, app.state.qa_stops, app.state.qa_lock),
+                args=(job, qa_dir, stop, app.state.qa_slots, app.state.qa_stops, app.state.qa_lock,
+                      _memory_root(), user_id),
                 name=f"qa-{job.qid}",
                 daemon=True,
             ).start()
@@ -365,6 +414,31 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
             app.state.qa_slots.release()
             raise
         return row
+
+    @app.get("/api/memory")
+    async def list_memory(request: Request, response: Response) -> dict[str, Any]:
+        """What is remembered for this browser. Each entry has its source and its created and updated dates."""
+        user_id = _memory_user(request, response)
+        try:
+            entries = await run_in_threadpool(lambda: MemoryStore(_memory_root(), user_id).read())
+        except (StoreBusy, StoreCorrupt) as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return {"entries": [e.__dict__ for e in entries]}
+
+    @app.delete("/api/memory/{key}", status_code=204, dependencies=[Depends(check_origin)])
+    async def delete_memory(key: str, request: Request, response: Response) -> Response:
+        """Remove one remembered entry of this browser. Other browsers' entries are not reachable from here."""
+        user_id = _memory_user(request, response)
+        try:
+            check_key(key)
+            removed = await run_in_threadpool(lambda: MemoryStore(_memory_root(), user_id).delete(key))
+        except MemoryRefused as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except (StoreBusy, StoreCorrupt) as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        if not removed:
+            raise HTTPException(status_code=404, detail="không có mục này")
+        return Response(status_code=204)
 
     @app.get("/api/runs/{run_id}/questions")
     async def list_questions(run_id: str) -> list[dict[str, Any]]:

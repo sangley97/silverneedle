@@ -1,0 +1,14 @@
+{"step": "q1 question", "question": "Nhớ giúp mình: trả lời ngắn thôi nhé. Skill này làm gì?"}
+{"step": "q1 save", "outcome": "saved tra-loi-ngan: new", "proposal_calls": 1, "skill_text_in_proposal": false}
+{"step": "q1 answer", "status": "done", "reason": "hoàn tất", "memory_in_prompt": true, "memory_lines_sent": 1, "points": 1, "answer_chars": 0}
+{"step": "q2 question", "question": "Skill này đọc file nào và tạo ra gì?"}
+{"step": "q2 save", "outcome": "", "proposal_calls": 0, "skill_text_in_proposal": false}
+{"step": "q2 answer", "status": "done", "reason": "hoàn tất", "memory_in_prompt": true, "memory_lines_sent": 1, "points": 2, "answer_chars": 0}
+{"step": "q3 question", "question": "Nhớ giúp mình: trả lời dài hơn một chút, có ví dụ."}
+{"step": "q3 save", "outcome": "saved tra-loi-ngan: updated", "proposal_calls": 1, "skill_text_in_proposal": false}
+{"step": "q3 answer", "status": "done", "reason": "hoàn tất", "memory_in_prompt": true, "memory_lines_sent": 1, "points": 2, "answer_chars": 0}
+{"step": "q4 question", "question": "Tóm tắt skill này giúp mình."}
+{"step": "q4 save", "outcome": "", "proposal_calls": 0, "skill_text_in_proposal": false}
+{"step": "q4 answer", "status": "done", "reason": "hoàn tất", "memory_in_prompt": true, "memory_lines_sent": 1, "points": 1, "answer_chars": 0}
+{"step": "memory after run", "entries": [{"key": "tra-loi-ngan", "text": "trả lời dài hơn một chút, có ví dụ", "source": "chat:q3", "created": "2026-12-29", "updated": "2026-12-29"}]}
+{"step": "audit after run", "lines": [{"date": "2026-12-29", "user": "4713ab841e4d", "action": "memory_write", "key": "tra-loi-ngan", "outcome": "new"}, {"date": "2026-12-29", "user": "4713ab841e4d", "action": "memory_write", "key": "tra-loi-ngan", "outcome": "updated"}]}

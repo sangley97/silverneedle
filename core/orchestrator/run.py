@@ -125,7 +125,7 @@ def _report(outcome: Outcome, before: str, after: str, findings_total: int, budg
         "route": outcome.route.kind,
         "locations": outcome.route.locations_total,
         "findings_scanned": findings_total,
-        "cap": MAX_WORKERS,
+        "cap": outcome.dispatch.cap,
         "workers": [
             {
                 "worker": run.index,
@@ -143,7 +143,7 @@ def _report(outcome: Outcome, before: str, after: str, findings_total: int, budg
         ],
         # Every warning that no worker looked at, and why: over the cap, or the budget was spent first.
         "not_investigated": [
-            *({"warning": w.describe(), "reason": f"over the cap of {MAX_WORKERS} workers"}
+            *({"warning": w.describe(), "reason": f"over the cap of {outcome.dispatch.cap} workers"}
               for w in outcome.dispatch.not_investigated),
             *({"warning": run.warning.describe(), "reason": run.skipped}
               for run in outcome.dispatch.sent if run.skipped is not None),

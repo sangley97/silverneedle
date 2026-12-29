@@ -45,6 +45,7 @@ from core.harness.actions import FormatError
 from core.harness.agent import AGENT_DIR, load_agent_prompt
 from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli
 from core.harness.loop import Limits, ModelCaller, StopReason
+from core.harness.runstore import write_text_atomic
 from core.harness.tools import ReadOnlyTools, ToolError
 
 WRITER_FILE = "guide-writer.md"
@@ -363,10 +364,7 @@ def _write_brief(path: Path, brief: Brief) -> None:
 
 def record_guide(run_dir: Path, result: GuideResult) -> None:
     """Write result.json. The API reads this file; the reason it holds is shown to the reader."""
-    run_dir.mkdir(parents=True, exist_ok=True)
-    tmp = run_dir / "result.json.tmp"
-    tmp.write_text(json.dumps(result.to_dict(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(run_dir / "result.json")
+    write_text_atomic(run_dir / "result.json", json.dumps(result.to_dict(), ensure_ascii=False, indent=2) + "\n")
 
 
 def skipped_guide(inp: GuideInput, reason: str) -> GuideResult:

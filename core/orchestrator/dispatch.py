@@ -26,8 +26,8 @@ from typing import Any
 from core.harness.budget import Budget
 from core.harness.escalation import escalate
 from core.harness.loop import Investigation, Warning
-from core.orchestrator.route import ROUTE_NONE, Route, route
-from core.scanners.base import Finding, ScanResult
+from core.orchestrator.route import FALLBACK_WORKERS, ROUTE_FALLBACK, ROUTE_NONE, Route, route
+from core.scanners.base import STATUS_OK, Finding, ScanResult
 
 MAX_WORKERS = 3
 
@@ -50,6 +50,7 @@ class Dispatch:
     route: Route
     sent: list[WorkerRun] = field(default_factory=list)
     not_investigated: list[Warning] = field(default_factory=list)  # over the cap, never sent
+    cap: int = MAX_WORKERS  # MAX_WORKERS, or FALLBACK_WORKERS on the fallback branch
 
 
 @dataclass
@@ -71,8 +72,9 @@ class Outcome:
 
 def dispatch(route_: Route, run_worker: WorkerRunner, *, log: LogSink | None = None,
              budget: Budget | None = None) -> Dispatch:
-    planned = route_.warnings[:MAX_WORKERS]
-    result = Dispatch(route=route_, not_investigated=list(route_.warnings[MAX_WORKERS:]))
+    cap = FALLBACK_WORKERS if route_.kind == ROUTE_FALLBACK else MAX_WORKERS
+    planned = route_.warnings[:cap]
+    result = Dispatch(route=route_, not_investigated=list(route_.warnings[cap:]), cap=cap)
     if route_.kind == ROUTE_NONE:
         return result
     runs = [WorkerRun(index=i, warning=w) for i, w in enumerate(planned, start=1)]
@@ -81,8 +83,9 @@ def dispatch(route_: Route, run_worker: WorkerRunner, *, log: LogSink | None = N
         "route": route_.kind,
         "locations": route_.locations_total,
         "workers": len(runs),
-        "cap": MAX_WORKERS,
+        "cap": cap,
         "not_investigated": len(result.not_investigated),
+        "reason": route_.reason,
     })
     futures = {}
     with ThreadPoolExecutor(max_workers=len(runs)) as pool:
@@ -144,7 +147,8 @@ def check(results: list[ScanResult], run_worker: WorkerRunner, file_exists: File
     With a budget, the status says whether it ran out: the findings still hold every completed
     report and every scanner finding, so the caller gets the best result there is, with the status."""
     all_findings = [f for r in results for f in r.findings]
-    chosen = route(all_findings)
+    # The router falls back to one worker when a scanner did not finish: the locations may be incomplete.
+    chosen = route(all_findings, scan_complete=all(r.status == STATUS_OK for r in results))
     sent = dispatch(chosen, run_worker, log=log, budget=budget)
     merged = merge(all_findings, sent, file_exists, log=log)
     stopped = any(r.skipped is not None or (r.investigation is not None and
