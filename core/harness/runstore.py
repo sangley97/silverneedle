@@ -1,7 +1,8 @@
 """Run folder: plan, step state and checkpoints, so a stopped check can continue.
 
     runs/<run_id>/            (gitignored)
-      plan.json               steps, agent and model, target digest. Written once. A resume must match it.
+      plan.json               steps with their done_when rules, agent and model, target digest, and the
+                          replans made so far. Written at creation; a replan rewrites it atomically.
       state.json              status of each step and the agent snapshot. Written atomically after
                               each step and after each agent turn.
       scans/skillspector.json the scanner's result
@@ -10,7 +11,13 @@
       report.json             the final label and its evidence
       run.log.jsonl          run log: one JSON line per event, same type names as core/events
 
-A step that is done with the same input_hash is skipped on resume and its saved output is read
+Each step has a done_when rule (DONE_WHEN below). The rule is checked in code on the step's saved
+output. A step whose output does not meet its rule has status "failed". If replan_change() knows an
+alternative for that failure, apply_replan() changes the plan (one revision, recorded in plan.json)
+and the step runs again. At most MAX_REPLANS_PER_STEP replans per step, counted in plan.json, so a
+resume cannot reset the count.
+
+A step that is done or failed with the same input_hash is skipped on resume and its saved output is read
 back. A step that was running when the process stopped runs again from its start; for the agent
 that means from the next turn, using the snapshot in state.json. Every tool is read-only, so a
 repeated step does no harm. Nothing here starts a process or runs code from the target.
@@ -29,9 +36,22 @@ from pathlib import Path
 from typing import Any
 
 from core.scanners.base import Coverage, Finding, Gap, ScanResult
+from core.verdict.verdict import Label
 
 STATE_SCHEMA_VERSION = 1
 STEP_NAMES = ("scan", "investigate", "verdict")
+# Statuses after which a step is not run again unless its input_hash changes.
+SETTLED_STATUSES = ("done", "failed")
+MAX_REPLANS_PER_STEP = 1
+# done_when: the step's saved output must have output[field] equal to one of the values in "in".
+# A failed rule is a step failure; replan_change() decides whether the plan has an alternative.
+DONE_WHEN: dict[str, dict[str, Any]] = {
+    "scan": {"field": "status", "in": ["ok"]},
+    "investigate": {"field": "status", "in": ["completed", "not_run"]},
+    "verdict": {"field": "after", "in": [label.value for label in Label]},
+}
+# Factors the plan applies to the command-line limits. A replan doubles one of them.
+ADJUST_KEYS = ("scan_timeout", "max_turns", "max_seconds")
 SCAN_OUTPUT = "scans/skillspector.json"
 AGENT_OUTPUT = "agent/result.json"
 REPORT_OUTPUT = "report.json"
@@ -202,10 +222,73 @@ class RunDir:
             fh.flush()
             os.fsync(fh.fileno())
 
+    def retire_turns(self, tag: str) -> None:
+        """Move the turn files of a run that was replanned into agent/<tag>/, so the new run starts clean."""
+        turns = sorted((self.path / "agent").glob("turn-*.json"))
+        if not turns:
+            return
+        target = self.path / "agent" / tag
+        target.mkdir(parents=True, exist_ok=True)
+        for path in turns:
+            os.replace(path, target / path.name)
+
     def write_turn(self, turn: int, record: dict[str, Any]) -> str:
         rel = f"agent/turn-{turn:03d}.json"
         write_json_atomic(self.path / rel, record)
         return rel
+
+
+def check_done_when(rule: dict[str, Any], output: Any) -> str | None:
+    """None when the output meets the rule; otherwise the reason, for the log and the state."""
+    if not isinstance(output, dict):
+        return "output is not an object"
+    field = rule["field"]
+    value = output.get(field)
+    if value not in rule["in"]:
+        return f"{field} is {value!r}, expected one of {', '.join(map(str, rule['in']))}"
+    return None
+
+
+def fresh_plan_fields() -> dict[str, Any]:
+    """The plan fields that replans change. Revision 1 is the plan as first written."""
+    return {
+        "revision": 1,
+        "adjust": {key: 1.0 for key in ADJUST_KEYS},
+        "replans": [],  # one entry per applied replan: revision, step, reason, adjust key, new factor
+    }
+
+
+def replan_change(step: str, output: Any, plan: dict[str, Any]) -> dict[str, Any] | None:
+    """The alternative for a failed step, or None when the plan has none or the step's replans are spent.
+
+    Only failures with a known cause are replanned. A scan that timed out is run again with a longer
+    timeout. An investigation that ran out of turns or time is run again from its first turn with a
+    larger limit; the saved snapshot is not used, since it already holds the spent counters.
+    Other failures (a scanner error, a refusal, repeated actions) would most likely repeat, so they
+    are not replanned.
+    """
+    if sum(1 for r in plan.get("replans", []) if r["step"] == step) >= MAX_REPLANS_PER_STEP:
+        return None
+    if step == "scan" and output.get("status") == "timeout":
+        return {"adjust": "scan_timeout", "reason": "scan timed out", "fresh": False}
+    if step == "investigate" and output.get("status") == "partial":
+        stop = output.get("stop_reason")
+        if stop == "max_turns":
+            return {"adjust": "max_turns", "reason": "turn limit reached", "fresh": True}
+        if stop == "time_limit":
+            return {"adjust": "max_seconds", "reason": "time limit reached", "fresh": True}
+    return None
+
+
+def apply_replan(plan: dict[str, Any], step: str, change: dict[str, Any]) -> None:
+    """Record the replan in the plan dict: double one factor and add one entry. The caller writes the file."""
+    key = change["adjust"]
+    plan["adjust"][key] = plan["adjust"][key] * 2
+    plan["revision"] += 1
+    plan["replans"].append({
+        "revision": plan["revision"], "step": step, "reason": change["reason"],
+        "adjust": key, "factor": plan["adjust"][key],
+    })
 
 
 def fresh_state(run_id: str, trace_id: str) -> dict[str, Any]:
