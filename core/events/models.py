@@ -49,6 +49,14 @@ class StepFinished(_Data):
     duration_ms: int = Field(ge=0)
 
 
+class HandoffRequested(_Data):
+    """The agent stopped before it finished, so a person must look at what it did not reach.
+    The label is not changed by this event; decide() already keeps it at least INSUFFICIENT."""
+
+    to: Literal["human"]
+    reason: str = Summary
+
+
 class SourceFetched(_Data):
     # The exact commit that was downloaded and scanned, and how much of it.
     commit: str = Field(min_length=7, max_length=64)
@@ -179,6 +187,7 @@ EVENT_MODELS: dict[str, type[_Data]] = {
     "run.finished": RunFinished,
     "step.started": StepStarted,
     "step.finished": StepFinished,
+    "handoff.requested": HandoffRequested,
     "source.fetched": SourceFetched,
     "scanner.finished": ScannerFinished,
     "finding.added": FindingAdded,

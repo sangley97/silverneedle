@@ -1,0 +1,7 @@
+{"seq": 1, "type": "run.created", "actor": "user", "data": {"commit": null, "kind": "skill", "source_url": "local://fixtures/b05-package-hooks"}}
+{"seq": 2, "type": "step.started", "actor": "workflow", "data": {"step": "fetch"}}
+{"seq": 3, "type": "source.fetched", "actor": "workflow", "data": {"commit": "fixture-b05", "files": 3, "skills": ["."], "skills_total": 1, "total_bytes": 1}}
+{"seq": 4, "type": "step.finished", "actor": "workflow", "data": {"duration_ms": 15, "status": "done", "step": "fetch"}}
+{"seq": 5, "type": "step.started", "actor": "workflow", "data": {"step": "scan"}}
+{"seq": 6, "type": "step.finished", "actor": "workflow", "data": {"duration_ms": 30, "status": "failed", "step": "scan"}}
+{"seq": 7, "type": "run.finished", "actor": "workflow", "data": {"reason": "bước scan trả kết quả sai: install_check: đường dẫn phát hiện nằm ngoài repo", "status": "failed"}}
