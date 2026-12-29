@@ -18,6 +18,7 @@ packages = [
     "core.harness",
     "core.memory",
     "core.qa",
+    "core.retrieval",
     "core.orchestrator",
     "core.scanners",
     "core.verdict",

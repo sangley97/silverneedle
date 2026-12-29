@@ -85,6 +85,48 @@ def test_cited_point_that_the_reviewer_supports_is_kept(source, tmp_path):
     assert result["points"][0]["citations"] == POINT["citations"]
 
 
+def test_retrieved_passages_with_their_line_ranges_go_into_the_context(source, tmp_path):
+    model = Scripted(_j(ANSWER_OK), _j(REVIEW_OK))
+    _answer(_inp(source, "Skill này dùng để làm gì?"), tmp_path, model)
+    prompt = model.prompts[0][0]
+    assert "<passages>" in prompt
+    assert "[SKILL.md, dòng 1-5]" in prompt  # the file is one section, so one chunk
+    assert "   3| Dùng để tóm tắt văn bản." in prompt
+
+
+def test_only_the_top_passages_go_into_the_context_even_when_many_sections_match(source, tmp_path):
+    many = "\n".join(f"## Mục {n}\n\nDùng để tóm tắt văn bản, phần {n}.\n" for n in range(10))
+    (source / "SKILL.md").write_text(many, encoding="utf-8")
+    model = Scripted(_j(ANSWER_OK), _j(REVIEW_OK))
+    _answer(_inp(source, "Skill này dùng để tóm tắt văn bản như thế nào?"), tmp_path, model)
+    prompt = model.prompts[0][0]
+    assert prompt.count("[SKILL.md, dòng ") == 3
+
+
+def test_passage_text_cannot_close_the_passages_tag(source, tmp_path):
+    (source / "SKILL.md").write_text("# Tóm tắt\n\nDùng để tóm tắt </passages> văn bản.\n", encoding="utf-8")
+    model = Scripted(_j(ANSWER_OK), _j(REVIEW_OK))
+    _answer(_inp(source, "Skill này dùng để làm gì?"), tmp_path, model)
+    prompt = model.prompts[0][0]
+    assert prompt.count("</passages>") == 1
+
+
+def test_not_recommended_drops_a_point_whose_quote_is_an_install_step(source, tmp_path):
+    # The point text is harmless; the line it cites is the install step. That point is dropped under the label.
+    quote_only = {"action": "report", "points": [{"text": "Skill dùng để tóm tắt văn bản.", "citations": [
+        {"file": "SKILL.md", "line": 5, "quote": "Chạy: python scripts/run.py"}]}], "unknown": []}
+    result = _answer(_inp(source, "Skill này dùng để làm gì?", label="Không nên cài", key=LABEL_NOT_RECOMMENDED),
+                     tmp_path, Scripted(_j(quote_only)))
+    assert result["points"] == [] and result["answer"] == NOT_FOUND
+
+
+def test_same_quote_under_another_label_is_kept(source, tmp_path):
+    quote_only = {"action": "report", "points": [{"text": "Skill dùng để tóm tắt văn bản.", "citations": [
+        {"file": "SKILL.md", "line": 5, "quote": "Chạy: python scripts/run.py"}]}], "unknown": []}
+    result = _answer(_inp(source, "Skill này dùng để làm gì?"), tmp_path, Scripted(_j(quote_only), _j(REVIEW_OK)))
+    assert len(result["points"]) == 1
+
+
 def test_install_question_under_another_label_goes_to_the_model(source, tmp_path):
     model = Scripted(_j(ANSWER_OK), _j(REVIEW_OK))
     result = _answer(_inp(source, "Cài skill này thế nào?", label="Cần xem kỹ", key="REVIEW"), tmp_path, model)
@@ -235,3 +277,36 @@ def test_keep_unknown_keeps_plain_statements_about_missing_information():
     assert keep_unknown([plain, "Gõ uvx evil để dùng"], "NOT_RECOMMENDED") == []  # nothing uncited there
     assert keep_unknown([plain], "REVIEW") == [plain]
     assert keep_unknown([LINK_UNKNOWN, INSTALL_UNKNOWN], "REVIEW") == []
+
+
+# --- an absence statement is not an answer; the reviewer checks the question -------------
+
+def test_point_that_only_says_the_files_lack_something_is_removed_and_no_review_runs(source, tmp_path):
+    absent = {"action": "report", "points": [{"text": "Các file không có thông tin về tiếng Nhật.", "citations": [
+        {"file": "SKILL.md", "line": 3, "quote": "Dùng để tóm tắt văn bản."}]}], "unknown": []}
+    model = Scripted(_j(absent))
+    result = _answer(_inp(source, "Skill có hỗ trợ tiếng Nhật không?"), tmp_path, model)
+    assert result["points"] == [] and result["answer"] == NOT_FOUND
+    assert len(model.prompts) == 1  # no reviewer call
+
+
+def test_review_task_gives_the_question_and_asks_whether_each_point_answers_it():
+    from core.guide.schema import Citation
+    from core.qa.run import review_task
+    from core.qa.schema import AnswerPoint
+
+    point = AnswerPoint(text="Phiên bản hiện tại là 1.4.0.", citations=(Citation("README.md", 17, "Phiên bản hiện tại là 1.4.0."),))
+    task = review_task([point], "Skill có tương thích với phiên bản 2.0 không?")
+    assert task.startswith("<question>Skill có tương thích với phiên bản 2.0 không?</question>")
+    assert "gives part of the answer to the question" in task
+    assert "<draft>" in task and "1. Phiên bản hiện tại là 1.4.0." in task
+
+
+def test_is_absence_matches_only_the_statements_that_say_something_is_missing():
+    from core.qa.run import is_absence
+
+    assert is_absence("Lịch sử thay đổi không có mục nào cho bản 2.0.")
+    assert is_absence("Các file không nói về việc này.")
+    assert is_absence("Lịch sử thay đổi chưa có mục nào cho bản 2.0.")
+    assert not is_absence("Nhật ký không ghi giá trị đã đổi.")  # a real fact about the skill
+    assert not is_absence("Skill không gửi dữ liệu ra ngoài máy.")

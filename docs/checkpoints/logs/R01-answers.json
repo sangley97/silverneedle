@@ -1,0 +1,140 @@
+{
+  "model": "claude-haiku-5-5",
+  "k": 3,
+  "answers": [
+    {
+      "question": "Một lệnh nhận tối đa bao nhiêu cặp giá trị?",
+      "passages_given": [
+        {
+          "file": "docs/gioi-han.md",
+          "lines": "3-6",
+          "score": 11.265
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "lines": "10-12",
+          "score": 9.725
+        },
+        {
+          "file": "CHANGELOG.md",
+          "lines": "7-8",
+          "score": 9.511
+        }
+      ],
+      "schema_version": 1,
+      "rules_version": 4,
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": [
+        {
+          "text": "Một lệnh nhận tối đa 20 cặp giá trị.",
+          "citations": [
+            {
+              "file": "docs/gioi-han.md",
+              "line": 5,
+              "quote": "Số lượng: một lệnh nhận tối đa 20 cặp giá trị."
+            }
+          ]
+        },
+        {
+          "text": "Tài liệu cách dùng cũng nêu giới hạn tối đa 20 cặp trong một lệnh khi đổi nhiều giá trị.",
+          "citations": [
+            {
+              "file": "docs/cach-dung.md",
+              "line": 12,
+              "quote": "tối đa 20 cặp trong một lệnh."
+            }
+          ]
+        }
+      ],
+      "unknown": []
+    },
+    {
+      "question": "Skill có gửi dữ liệu ra ngoài máy không?",
+      "passages_given": [
+        {
+          "file": "docs/du-lieu.md",
+          "lines": "3-5",
+          "score": 15.608
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "lines": "1-1",
+          "score": 4.735
+        },
+        {
+          "file": "README.md",
+          "lines": "6-9",
+          "score": 3.183
+        }
+      ],
+      "schema_version": 1,
+      "rules_version": 4,
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": [
+        {
+          "text": "Tài liệu nói rõ skill không gửi văn bản hay số liệu ra ngoài máy.",
+          "citations": [
+            {
+              "file": "docs/du-lieu.md",
+              "line": 5,
+              "quote": "Skill không gửi văn bản hay số liệu ra ngoài máy."
+            }
+          ]
+        }
+      ],
+      "unknown": []
+    },
+    {
+      "question": "Mã lỗi E102 nghĩa là gì?",
+      "passages_given": [
+        {
+          "file": "docs/loi.md",
+          "lines": "1-1",
+          "score": 6.453
+        },
+        {
+          "file": "CHANGELOG.md",
+          "lines": "10-11",
+          "score": 5.716
+        },
+        {
+          "file": "docs/loi.md",
+          "lines": "3-6",
+          "score": 3.323
+        }
+      ],
+      "schema_version": 1,
+      "rules_version": 4,
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": [
+        {
+          "text": "E102 là lỗi khi hai đơn vị khác loại được đem ra quy đổi, ví dụ kg sang m.",
+          "citations": [
+            {
+              "file": "docs/loi.md",
+              "line": 6,
+              "quote": "E102: hai đơn vị khác loại, ví dụ kg sang m."
+            }
+          ]
+        },
+        {
+          "text": "Skill không đổi giữa các loại đơn vị khác nhau.",
+          "citations": [
+            {
+              "file": "docs/loi.md",
+              "line": 6,
+              "quote": "Skill không đổi giữa các loại khác nhau."
+            }
+          ]
+        }
+      ],
+      "unknown": []
+    }
+  ]
+}

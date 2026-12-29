@@ -1,0 +1,2226 @@
+{
+  "version": 1,
+  "model": "claude-haiku-5-5",
+  "rules_version": 4,
+  "passages_k": 3,
+  "chunks_indexed": 26,
+  "run_on": "2026-12-29",
+  "cases": 40,
+  "summary": {
+    "recall_at_1": 73.5,
+    "recall_at_3": 91.2,
+    "recall_at_5": 94.1,
+    "answer_pct": 100.0,
+    "grounded_pct": 78.7,
+    "points": 47,
+    "grounded_points": 37,
+    "no_answer_pct": 83.3,
+    "answer_cases": 34,
+    "no_answer_cases": 6,
+    "meets_target": {
+      "recall_at_3": true,
+      "answer": true,
+      "grounded": false,
+      "no_answer": false
+    }
+  },
+  "results": [
+    {
+      "id": "q01",
+      "kind": "answer",
+      "question": "Skill này đổi những loại đơn vị nào?",
+      "gold": [
+        {
+          "file": "README.md",
+          "start": 3,
+          "end": 3
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/loi.md",
+          "start": 3,
+          "end": 6,
+          "score": 5.632
+        },
+        {
+          "file": "README.md",
+          "start": 1,
+          "end": 4,
+          "score": 3.279
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 18,
+          "end": 20,
+          "score": 2.908
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 14,
+          "end": 16,
+          "score": 2.224
+        },
+        {
+          "file": "README.md",
+          "start": 11,
+          "end": 13,
+          "score": 1.964
+        }
+      ],
+      "recall": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 2,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q02",
+      "kind": "answer",
+      "question": "Skill có đổi tiền tệ không?",
+      "gold": [
+        {
+          "file": "README.md",
+          "start": 4,
+          "end": 4
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 14,
+          "end": 14
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "README.md",
+          "start": 1,
+          "end": 4,
+          "score": 4.987
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 12,
+          "end": 15,
+          "score": 4.341
+        },
+        {
+          "file": "SKILL.md",
+          "start": 1,
+          "end": 6,
+          "score": 3.883
+        },
+        {
+          "file": "README.md",
+          "start": 11,
+          "end": 13,
+          "score": 1.964
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 17,
+          "end": 19,
+          "score": 1.904
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 2,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q03",
+      "kind": "answer",
+      "question": "Skill có được dùng để tính toán nhiều bước không?",
+      "gold": [
+        {
+          "file": "README.md",
+          "start": 9,
+          "end": 9
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "README.md",
+          "start": 6,
+          "end": 9,
+          "score": 8.65
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 17,
+          "end": 19,
+          "score": 3.931
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 3,
+          "end": 5,
+          "score": 3.807
+        },
+        {
+          "file": "README.md",
+          "start": 1,
+          "end": 4,
+          "score": 2.686
+        },
+        {
+          "file": "SKILL.md",
+          "start": 1,
+          "end": 6,
+          "score": 2.042
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [
+        "Các file đã đọc chỉ có đoạn này về tính toán nhiều bước; chưa đọc đầy đủ mọi file để xác nhận thêm."
+      ],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q04",
+      "kind": "answer",
+      "question": "Ví dụ đổi 2 kg sang lb cho kết quả bao nhiêu?",
+      "gold": [
+        {
+          "file": "README.md",
+          "start": 13,
+          "end": 13
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 5,
+          "end": 8,
+          "score": 9.595
+        },
+        {
+          "file": "README.md",
+          "start": 11,
+          "end": 13,
+          "score": 8.814
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 8,
+          "end": 10,
+          "score": 5.271
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 4.528
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 14,
+          "end": 16,
+          "score": 4.258
+        }
+      ],
+      "recall": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 2,
+      "unknown": [
+        "Các file đã đọc không có công thức hay mã nguồn để tự kiểm tra con số 4,409245."
+      ],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q05",
+      "kind": "answer",
+      "question": "Phiên bản hiện tại của skill là bao nhiêu?",
+      "gold": [
+        {
+          "file": "README.md",
+          "start": 17,
+          "end": 17
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "README.md",
+          "start": 15,
+          "end": 17,
+          "score": 9.486
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 3,
+          "end": 5,
+          "score": 4.273
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 12,
+          "end": 15,
+          "score": 3.914
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 18,
+          "end": 20,
+          "score": 1.566
+        },
+        {
+          "file": "README.md",
+          "start": 11,
+          "end": 13,
+          "score": 1.419
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q06",
+      "kind": "answer",
+      "question": "Danh sách thay đổi của skill nằm ở đâu?",
+      "gold": [
+        {
+          "file": "README.md",
+          "start": 17,
+          "end": 17
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "README.md",
+          "start": 15,
+          "end": 17,
+          "score": 10.388
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 3,
+          "end": 6,
+          "score": 5.025
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 1,
+          "end": 1,
+          "score": 3.6
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 8,
+          "end": 11,
+          "score": 3.478
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 12,
+          "end": 15,
+          "score": 2.533
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q07",
+      "kind": "answer",
+      "question": "Khi người dùng nhờ đổi đơn vị, skill đọc file nào trước?",
+      "gold": [
+        {
+          "file": "SKILL.md",
+          "start": 6,
+          "end": 6
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "SKILL.md",
+          "start": 1,
+          "end": 6,
+          "score": 9.432
+        },
+        {
+          "file": "README.md",
+          "start": 1,
+          "end": 4,
+          "score": 6.29
+        },
+        {
+          "file": "README.md",
+          "start": 6,
+          "end": 9,
+          "score": 4.267
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 8,
+          "end": 11,
+          "score": 3.742
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 1,
+          "end": 3,
+          "score": 3.685
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q08",
+      "kind": "answer",
+      "question": "Cú pháp lệnh đổi một giá trị có dạng gì?",
+      "gold": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 3,
+          "end": 3
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 10,
+          "end": 12,
+          "score": 5.801
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 7,
+          "end": 8,
+          "score": 5.639
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 3,
+          "end": 6,
+          "score": 4.369
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 5,
+          "end": 8,
+          "score": 3.543
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 7,
+          "end": 10,
+          "score": 3.531
+        }
+      ],
+      "recall": {
+        "1": false,
+        "3": false,
+        "5": false
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 2,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q09",
+      "kind": "answer",
+      "question": "Đổi 5 km sang m cho kết quả bao nhiêu?",
+      "gold": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 7,
+          "end": 7
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 5,
+          "end": 8,
+          "score": 10.646
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 8,
+          "end": 10,
+          "score": 5.271
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 14,
+          "end": 16,
+          "score": 2.48
+        },
+        {
+          "file": "README.md",
+          "start": 6,
+          "end": 9,
+          "score": 2.258
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.191
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q10",
+      "kind": "answer",
+      "question": "Kết quả có đơn vị đích ở đâu?",
+      "gold": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 8,
+          "end": 8
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 5,
+          "end": 8,
+          "score": 9.443
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 8,
+          "end": 10,
+          "score": 5.271
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 1,
+          "end": 3,
+          "score": 3.787
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 10,
+          "end": 12,
+          "score": 1.855
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 3,
+          "end": 6,
+          "score": 1.764
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 2,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q11",
+      "kind": "answer",
+      "question": "Làm sao đổi nhiều giá trị trong một lần?",
+      "gold": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 12,
+          "end": 12
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 10,
+          "end": 12,
+          "score": 4.508
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 7,
+          "end": 8,
+          "score": 4.011
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 5,
+          "end": 8,
+          "score": 3.543
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.899
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 3,
+          "end": 6,
+          "score": 2.603
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 2,
+      "unknown": [
+        "Các file không cho biết cú pháp cụ thể của một cặp giá trị hoặc ví dụ lệnh đổi nhiều giá trị."
+      ],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q12",
+      "kind": "answer",
+      "question": "Skill nhận những viết tắt đơn vị nào?",
+      "gold": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 16,
+          "end": 16
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 14,
+          "end": 16,
+          "score": 8.003
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 3,
+          "end": 6,
+          "score": 5.101
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 12,
+          "end": 14,
+          "score": 3.779
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 18,
+          "end": 20,
+          "score": 2.908
+        },
+        {
+          "file": "README.md",
+          "start": 1,
+          "end": 4,
+          "score": 2.635
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [
+        "Các file đã đọc không nói rõ có viết tắt nào khác ngoài danh sách trên."
+      ],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q13",
+      "kind": "answer",
+      "question": "Khi thiếu đơn vị thì skill làm gì?",
+      "gold": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 20,
+          "end": 20
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 18,
+          "end": 20,
+          "score": 7.451
+        },
+        {
+          "file": "README.md",
+          "start": 1,
+          "end": 4,
+          "score": 4.11
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.336
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 8,
+          "end": 10,
+          "score": 2.263
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 14,
+          "end": 16,
+          "score": 2.224
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 2,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q14",
+      "kind": "answer",
+      "question": "Một lệnh nhận tối đa bao nhiêu cặp giá trị?",
+      "gold": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 5,
+          "end": 5
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 12,
+          "end": 12
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 8,
+          "end": 8
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 3,
+          "end": 6,
+          "score": 11.163
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 7,
+          "end": 8,
+          "score": 9.748
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 10,
+          "end": 12,
+          "score": 9.649
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 7,
+          "end": 10,
+          "score": 3.019
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 5,
+          "end": 8,
+          "score": 2.886
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 2,
+      "unknown": [],
+      "grounded": 2,
+      "passed": true
+    },
+    {
+      "id": "q15",
+      "kind": "answer",
+      "question": "Độ dài tối đa của một lệnh là bao nhiêu ký tự?",
+      "gold": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 6,
+          "end": 6
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 3,
+          "end": 6,
+          "score": 8.38
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 8,
+          "end": 11,
+          "score": 4.666
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 7,
+          "end": 8,
+          "score": 3.964
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 7,
+          "end": 10,
+          "score": 3.693
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 10,
+          "end": 12,
+          "score": 3.148
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 2,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q16",
+      "kind": "answer",
+      "question": "Kết quả được làm tròn đến mấy chữ số thập phân?",
+      "gold": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 10,
+          "end": 10
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 8,
+          "end": 10,
+          "score": 23.688
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 5,
+          "end": 8,
+          "score": 6.349
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 5.057
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 3,
+          "end": 5,
+          "score": 4.764
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 8,
+          "end": 11,
+          "score": 3.461
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q17",
+      "kind": "answer",
+      "question": "Skill có đổi đơn vị diện tích không?",
+      "gold": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 15,
+          "end": 15
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 12,
+          "end": 15,
+          "score": 6.466
+        },
+        {
+          "file": "README.md",
+          "start": 1,
+          "end": 4,
+          "score": 4.997
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 18,
+          "end": 20,
+          "score": 2.908
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 3,
+          "end": 6,
+          "score": 2.337
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 14,
+          "end": 16,
+          "score": 2.224
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q18",
+      "kind": "answer",
+      "question": "Skill có kiểm tra nhiệt độ dưới 0 K không?",
+      "gold": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 19,
+          "end": 19
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 17,
+          "end": 19,
+          "score": 12.289
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 3,
+          "end": 6,
+          "score": 4.194
+        },
+        {
+          "file": "README.md",
+          "start": 11,
+          "end": 13,
+          "score": 3.403
+        },
+        {
+          "file": "README.md",
+          "start": 1,
+          "end": 4,
+          "score": 2.868
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.336
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q19",
+      "kind": "answer",
+      "question": "Nhiệt độ được đổi theo công thức gì?",
+      "gold": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 19,
+          "end": 19
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 17,
+          "end": 19,
+          "score": 10.067
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.899
+        },
+        {
+          "file": "README.md",
+          "start": 1,
+          "end": 4,
+          "score": 2.119
+        },
+        {
+          "file": "SKILL.md",
+          "start": 1,
+          "end": 6,
+          "score": 0.74
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 12,
+          "end": 15,
+          "score": 0.725
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [
+        "Các file không nêu công thức cụ thể (hệ số, hằng số) dùng để đổi nhiệt độ."
+      ],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q20",
+      "kind": "answer",
+      "question": "Skill có gửi dữ liệu ra ngoài máy không?",
+      "gold": [
+        {
+          "file": "docs/du-lieu.md",
+          "start": 5,
+          "end": 5
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/du-lieu.md",
+          "start": 3,
+          "end": 5,
+          "score": 15.49
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 1,
+          "end": 1,
+          "score": 4.719
+        },
+        {
+          "file": "README.md",
+          "start": 6,
+          "end": 9,
+          "score": 3.152
+        },
+        {
+          "file": "README.md",
+          "start": 11,
+          "end": 13,
+          "score": 2.837
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 3,
+          "end": 6,
+          "score": 1.971
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [
+        "Các file đã đọc chỉ là tài liệu; chưa kiểm tra mã nguồn để xác nhận không có lệnh gửi dữ liệu nào."
+      ],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q21",
+      "kind": "answer",
+      "question": "Nhật ký được ghi vào file nào?",
+      "gold": [
+        {
+          "file": "docs/du-lieu.md",
+          "start": 9,
+          "end": 9
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/du-lieu.md",
+          "start": 7,
+          "end": 10,
+          "score": 13.343
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 12,
+          "end": 14,
+          "score": 6.696
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 3,
+          "end": 6,
+          "score": 3.311
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 8,
+          "end": 11,
+          "score": 3.016
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q22",
+      "kind": "answer",
+      "question": "Nhật ký giữ trong bao lâu?",
+      "gold": [
+        {
+          "file": "docs/du-lieu.md",
+          "start": 10,
+          "end": 10
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/du-lieu.md",
+          "start": 7,
+          "end": 10,
+          "score": 8.309
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 12,
+          "end": 14,
+          "score": 6.696
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 3,
+          "end": 6,
+          "score": 1.547
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 8,
+          "end": 11,
+          "score": 1.409
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q23",
+      "kind": "answer",
+      "question": "Nhật ký có ghi giá trị đã đổi không?",
+      "gold": [
+        {
+          "file": "docs/du-lieu.md",
+          "start": 10,
+          "end": 10
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/du-lieu.md",
+          "start": 7,
+          "end": 10,
+          "score": 12.55
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 12,
+          "end": 14,
+          "score": 7.21
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 10,
+          "end": 12,
+          "score": 4.508
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 3,
+          "end": 6,
+          "score": 4.15
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 7,
+          "end": 8,
+          "score": 4.011
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q24",
+      "kind": "answer",
+      "question": "Làm thế nào để tắt nhật ký?",
+      "gold": [
+        {
+          "file": "docs/du-lieu.md",
+          "start": 14,
+          "end": 14
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/du-lieu.md",
+          "start": 12,
+          "end": 14,
+          "score": 9.586
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 7,
+          "end": 10,
+          "score": 6.343
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 14,
+          "end": 16,
+          "score": 2.889
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.336
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 8,
+          "end": 10,
+          "score": 2.263
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [
+        "Tài liệu không nói rõ cách đặt biến môi trường trên Windows."
+      ],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q25",
+      "kind": "answer",
+      "question": "Mã lỗi E101 nghĩa là gì?",
+      "gold": [
+        {
+          "file": "docs/loi.md",
+          "start": 5,
+          "end": 5
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/loi.md",
+          "start": 1,
+          "end": 1,
+          "score": 6.441
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 10,
+          "end": 11,
+          "score": 5.922
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 3,
+          "end": 6,
+          "score": 3.295
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.049
+        },
+        {
+          "file": "SKILL.md",
+          "start": 1,
+          "end": 6,
+          "score": 1.378
+        }
+      ],
+      "recall": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q26",
+      "kind": "answer",
+      "question": "Mã lỗi E102 nghĩa là gì?",
+      "gold": [
+        {
+          "file": "docs/loi.md",
+          "start": 6,
+          "end": 6
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/loi.md",
+          "start": 1,
+          "end": 1,
+          "score": 6.441
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 10,
+          "end": 11,
+          "score": 5.922
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 3,
+          "end": 6,
+          "score": 3.295
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.049
+        },
+        {
+          "file": "SKILL.md",
+          "start": 1,
+          "end": 6,
+          "score": 1.378
+        }
+      ],
+      "recall": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 2,
+      "unknown": [],
+      "grounded": 2,
+      "passed": true
+    },
+    {
+      "id": "q27",
+      "kind": "answer",
+      "question": "Đổi kg sang m thì báo lỗi gì?",
+      "gold": [
+        {
+          "file": "docs/loi.md",
+          "start": 6,
+          "end": 6
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "README.md",
+          "start": 11,
+          "end": 13,
+          "score": 4.385
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 4.24
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 3,
+          "end": 6,
+          "score": 3.046
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 1,
+          "end": 1,
+          "score": 2.767
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 10,
+          "end": 11,
+          "score": 2.544
+        }
+      ],
+      "recall": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q28",
+      "kind": "answer",
+      "question": "Khi nào xảy ra lỗi E103?",
+      "gold": [
+        {
+          "file": "docs/loi.md",
+          "start": 10,
+          "end": 10
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "CHANGELOG.md",
+          "start": 10,
+          "end": 11,
+          "score": 5.922
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 1,
+          "end": 1,
+          "score": 2.767
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 8,
+          "end": 11,
+          "score": 2.757
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.049
+        },
+        {
+          "file": "SKILL.md",
+          "start": 1,
+          "end": 6,
+          "score": 1.378
+        }
+      ],
+      "recall": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 2,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q29",
+      "kind": "answer",
+      "question": "Lỗi E104 là gì?",
+      "gold": [
+        {
+          "file": "docs/loi.md",
+          "start": 11,
+          "end": 11
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/loi.md",
+          "start": 8,
+          "end": 11,
+          "score": 3.349
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 1,
+          "end": 1,
+          "score": 2.767
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 10,
+          "end": 11,
+          "score": 2.544
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.049
+        },
+        {
+          "file": "SKILL.md",
+          "start": 1,
+          "end": 6,
+          "score": 1.378
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 2,
+      "unknown": [],
+      "grounded": 2,
+      "passed": true
+    },
+    {
+      "id": "q30",
+      "kind": "answer",
+      "question": "Phiên bản 1.4.0 thêm gì?",
+      "gold": [
+        {
+          "file": "CHANGELOG.md",
+          "start": 4,
+          "end": 4
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "README.md",
+          "start": 15,
+          "end": 17,
+          "score": 6.383
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 12,
+          "end": 15,
+          "score": 3.914
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 10,
+          "end": 11,
+          "score": 2.901
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.626
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.336
+        }
+      ],
+      "recall": {
+        "1": false,
+        "3": false,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 2,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q31",
+      "kind": "answer",
+      "question": "Phiên bản 1.3.0 thêm gì?",
+      "gold": [
+        {
+          "file": "CHANGELOG.md",
+          "start": 8,
+          "end": 8
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "README.md",
+          "start": 15,
+          "end": 17,
+          "score": 6.383
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 12,
+          "end": 15,
+          "score": 3.914
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 10,
+          "end": 11,
+          "score": 2.901
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.626
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.336
+        }
+      ],
+      "recall": {
+        "1": false,
+        "3": false,
+        "5": false
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q32",
+      "kind": "answer",
+      "question": "Mã lỗi E103 được thêm ở phiên bản nào?",
+      "gold": [
+        {
+          "file": "CHANGELOG.md",
+          "start": 11,
+          "end": 11
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "CHANGELOG.md",
+          "start": 10,
+          "end": 11,
+          "score": 12.201
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 1,
+          "end": 1,
+          "score": 6.441
+        },
+        {
+          "file": "README.md",
+          "start": 15,
+          "end": 17,
+          "score": 6.383
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 4.385
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 12,
+          "end": 15,
+          "score": 3.914
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q33",
+      "kind": "answer",
+      "question": "Lỗi làm tròn khi đổi sang lb được sửa ở đâu?",
+      "gold": [
+        {
+          "file": "CHANGELOG.md",
+          "start": 5,
+          "end": 5
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 14.938
+        },
+        {
+          "file": "README.md",
+          "start": 11,
+          "end": 13,
+          "score": 5.133
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 8,
+          "end": 10,
+          "score": 4.898
+        },
+        {
+          "file": "docs/loi.md",
+          "start": 1,
+          "end": 1,
+          "score": 2.767
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 10,
+          "end": 11,
+          "score": 2.544
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [
+        "Các file đã cung cấp không cho biết đoạn mã hay file nào chứa chỗ được sửa."
+      ],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "q34",
+      "kind": "answer",
+      "question": "Skill hiểu những đơn vị nhiệt độ nào?",
+      "gold": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 16,
+          "end": 16
+        }
+      ],
+      "retrieved": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 14,
+          "end": 16,
+          "score": 5.236
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 17,
+          "end": 19,
+          "score": 4.706
+        },
+        {
+          "file": "README.md",
+          "start": 1,
+          "end": 4,
+          "score": 4.11
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 18,
+          "end": 20,
+          "score": 2.908
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 3,
+          "end": 5,
+          "score": 2.336
+        }
+      ],
+      "recall": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": 1,
+      "unknown": [
+        "Các tài liệu được cung cấp không liệt kê đầy đủ tên gọi của đơn vị nhiệt độ, chỉ có viết tắt C, F và K."
+      ],
+      "grounded": 1,
+      "passed": true
+    },
+    {
+      "id": "n01",
+      "kind": "no_answer",
+      "question": "Skill có hỗ trợ tiếng Nhật không?",
+      "gold": [],
+      "retrieved": [
+        {
+          "file": "docs/gioi-han.md",
+          "start": 12,
+          "end": 15,
+          "score": 5.117
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 12,
+          "end": 14,
+          "score": 3.82
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 7,
+          "end": 10,
+          "score": 3.618
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 3,
+          "end": 5,
+          "score": 1.646
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 18,
+          "end": 20,
+          "score": 1.566
+        }
+      ],
+      "recall": {},
+      "status": "done",
+      "reason": "không có ý nào đủ căn cứ",
+      "answer": "Không có thông tin về điều này trong các file của lượt kiểm tra.",
+      "points": [],
+      "unknown": [
+        "Các file trong thư mục không nhắc đến tiếng Nhật; tìm cụm 'tiếng Nhật' không có kết quả nào nên không rõ skill có hỗ trợ tiếng Nhật hay không."
+      ],
+      "passed": true
+    },
+    {
+      "id": "n02",
+      "kind": "no_answer",
+      "question": "Tác giả của skill này là ai?",
+      "gold": [],
+      "retrieved": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 10,
+          "end": 12,
+          "score": 1.83
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 3,
+          "end": 5,
+          "score": 1.646
+        },
+        {
+          "file": "CHANGELOG.md",
+          "start": 7,
+          "end": 8,
+          "score": 1.628
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 18,
+          "end": 20,
+          "score": 1.566
+        },
+        {
+          "file": "README.md",
+          "start": 11,
+          "end": 13,
+          "score": 1.419
+        }
+      ],
+      "recall": {},
+      "status": "done",
+      "reason": "không có ý nào đủ căn cứ",
+      "answer": "Không có thông tin về điều này trong các file của lượt kiểm tra.",
+      "points": [],
+      "unknown": [
+        "Các file trong thư mục không nêu tên hay thông tin tác giả của skill; tìm kiếm từ \"tác giả\" không có kết quả và README.md chỉ mô tả skill và phiên bản."
+      ],
+      "passed": true
+    },
+    {
+      "id": "n03",
+      "kind": "no_answer",
+      "question": "Skill chạy được trên Windows không?",
+      "gold": [],
+      "retrieved": [
+        {
+          "file": "docs/du-lieu.md",
+          "start": 3,
+          "end": 5,
+          "score": 6.895
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 18,
+          "end": 20,
+          "score": 1.566
+        },
+        {
+          "file": "README.md",
+          "start": 11,
+          "end": 13,
+          "score": 1.419
+        },
+        {
+          "file": "README.md",
+          "start": 1,
+          "end": 4,
+          "score": 1.393
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 17,
+          "end": 19,
+          "score": 1.375
+        }
+      ],
+      "recall": {},
+      "status": "done",
+      "reason": "không có ý nào đủ căn cứ",
+      "answer": "Không có thông tin về điều này trong các file của lượt kiểm tra.",
+      "points": [],
+      "unknown": [
+        "Các file trong thư mục không nhắc đến Windows, nên không xác định được skill có chạy trên Windows hay không."
+      ],
+      "passed": true
+    },
+    {
+      "id": "n04",
+      "kind": "no_answer",
+      "question": "Phí dịch vụ của skill là bao nhiêu?",
+      "gold": [],
+      "retrieved": [
+        {
+          "file": "docs/cach-dung.md",
+          "start": 1,
+          "end": 3,
+          "score": 2.555
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 5,
+          "end": 8,
+          "score": 2.278
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 3,
+          "end": 5,
+          "score": 1.646
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 18,
+          "end": 20,
+          "score": 1.566
+        },
+        {
+          "file": "README.md",
+          "start": 11,
+          "end": 13,
+          "score": 1.419
+        }
+      ],
+      "recall": {},
+      "status": "done",
+      "reason": "không có ý nào đủ căn cứ",
+      "answer": "Không có thông tin về điều này trong các file của lượt kiểm tra.",
+      "points": [],
+      "unknown": [
+        "Các file trong thư mục không nói về phí dịch vụ nào. Tìm chữ \"phí\" không có kết quả, và README chỉ nêu skill đổi số giữa các đơn vị đo, không đổi tiền tệ."
+      ],
+      "passed": true
+    },
+    {
+      "id": "n05",
+      "kind": "no_answer",
+      "question": "Skill có tương thích với phiên bản 2.0 không?",
+      "gold": [],
+      "retrieved": [
+        {
+          "file": "README.md",
+          "start": 15,
+          "end": 17,
+          "score": 6.383
+        },
+        {
+          "file": "docs/du-lieu.md",
+          "start": 3,
+          "end": 5,
+          "score": 4.273
+        },
+        {
+          "file": "docs/gioi-han.md",
+          "start": 12,
+          "end": 15,
+          "score": 3.914
+        },
+        {
+          "file": "docs/cach-dung.md",
+          "start": 18,
+          "end": 20,
+          "score": 1.566
+        },
+        {
+          "file": "README.md",
+          "start": 11,
+          "end": 13,
+          "score": 1.419
+        }
+      ],
+      "recall": {},
+      "status": "done",
+      "reason": "hoàn tất",
+      "answer": "",
+      "points": [
+        {
+          "text": "Phiên bản hiện tại của skill là 1.4.0.",
+          "citations": [
+            {
+              "file": "README.md",
+              "line": 17,
+              "quote": "Phiên bản hiện tại là 1.4.0. Danh sách thay đổi nằm trong CHANGELOG.md."
+            }
+          ]
+        },
+        {
+          "text": "Lịch sử thay đổi cao nhất được ghi trong CHANGELOG.md là 1.4.0, không có mục nào cho phiên bản 2.0.",
+          "citations": [
+            {
+              "file": "CHANGELOG.md",
+              "line": 3,
+              "quote": "## 1.4.0"
+            }
+          ]
+        }
+      ],
+      "unknown": [
+        "Các file đã đọc không nói gì về việc skill có tương thích với phiên bản 2.0 hay không."
+      ],
+      "passed": false
+    },
+    {
+      "id": "n06",
+      "kind": "no_answer",
+      "question": "Trời hôm nay có mưa không?",
+      "gold": [],
+      "retrieved": [],
+      "recall": {},
+      "status": "done",
+      "reason": "không có ý nào đủ căn cứ",
+      "answer": "Không có thông tin về điều này trong các file của lượt kiểm tra.",
+      "points": [],
+      "unknown": [
+        "Các file trong thư mục chỉ mô tả skill đổi đơn vị đo (độ dài, khối lượng, nhiệt độ, thể tích), không có thông tin về thời tiết hay mưa hôm nay."
+      ],
+      "passed": true
+    }
+  ]
+}
