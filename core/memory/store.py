@@ -4,22 +4,28 @@ A memory entry is a short fact that a person chose to keep across runs. Each ent
 a source (where the fact came from) and two dates: created and updated. Writing a key that
 already exists replaces that entry, so the file never holds two entries with one key.
 
-Secrets are refused before anything is saved. The error message never repeats the text that
-was refused. Every write and every refusal is added to a per-user audit file that holds the
-user's hash, not the user id.
+Secrets are refused before anything is saved, in the key as well as the text and the source.
+The error message never repeats the refused text. Audit lines never hold a key that is not a
+valid key or that looks like a credential.
+
+Each user's files are named by a SHA-256 of the user id, so ids that differ only in letter case
+(or that are reserved names on Windows) never share a file. Reads and writes of one file are
+serialised with a lock, so concurrent writers cannot lose or corrupt entries. The lock covers
+one process; two processes writing one memory folder at once are not covered.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
-import tempfile
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+
+from core.harness.runstore import RunStoreError, read_text, write_text_atomic
 
 FORMAT_VERSION = 1
 MAX_ENTRIES = 200
@@ -40,6 +46,9 @@ _SECRET_PATTERNS = (
     re.compile(r"\b(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S{4,}", re.IGNORECASE),
 )
 
+_LOCKS: dict[str, threading.RLock] = {}
+_LOCKS_GUARD = threading.Lock()
+
 
 class MemoryRefused(ValueError):
     """A write or a read was refused. The message is safe to show: it never echoes the refused text."""
@@ -47,6 +56,10 @@ class MemoryRefused(ValueError):
 
 class StoreCorrupt(Exception):
     """The memory file exists but cannot be read. It is left as it is; nothing is overwritten."""
+
+
+class StoreBusy(Exception):
+    """The memory file is locked by another program. Nothing was changed."""
 
 
 @dataclass(frozen=True)
@@ -58,15 +71,21 @@ class Entry:
     updated: str
 
 
+def user_stem(user_id: str) -> str:
+    return hashlib.sha256(user_id.encode("utf-8")).hexdigest()
+
+
 def user_hash(user_id: str) -> str:
-    return hashlib.sha256(user_id.encode("utf-8")).hexdigest()[:12]
+    return user_stem(user_id)[:12]
+
+
+def looks_secret(*values: str) -> bool:
+    return any(pattern.search(value) for value in values for pattern in _SECRET_PATTERNS)
 
 
 def check_secret(*values: str) -> None:
-    for value in values:
-        for pattern in _SECRET_PATTERNS:
-            if pattern.search(value):
-                raise MemoryRefused("text looks like a credential; not saved")
+    if looks_secret(*values):
+        raise MemoryRefused("text looks like a credential; not saved")
 
 
 def _check_line(value: object, name: str, max_chars: int) -> str:
@@ -83,27 +102,44 @@ def _check_line(value: object, name: str, max_chars: int) -> str:
 def check_key(key: object) -> str:
     if not isinstance(key, str) or not _KEY.fullmatch(key):
         raise MemoryRefused("key must be 1 to 64 lowercase letters, digits, '.', '_' or '-'")
+    check_secret(key)
     return key
 
 
+def _loggable_key(key: object) -> str | None:
+    """The key as it may appear in the audit file, or None when it is not a valid key or looks like a credential."""
+    if not isinstance(key, str) or not _KEY.fullmatch(key) or looks_secret(key):
+        return None
+    return key
+
+
+def _lock_for(path: Path) -> threading.RLock:
+    name = str(path.resolve())
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(name, threading.RLock())
+
+
 class MemoryStore:
-    """Memory for one user. Each user has a separate file; nothing is shared between users."""
+    """Memory for one user. Each user has separate files; nothing is shared between users."""
 
     def __init__(self, root: Path, user_id: str, *, today: Callable[[], date] = date.today) -> None:
         if not isinstance(user_id, str) or not _USER_ID.fullmatch(user_id):
             raise MemoryRefused("user id must be 1 to 64 letters, digits, '-' or '_'")
         self.root = Path(root)
         self.user_id = user_id
-        self.path = self.root / f"{user_id}.json"
-        self.audit_path = self.root / f"{user_id}.audit.jsonl"
+        stem = user_stem(user_id)
+        self.path = self.root / f"{stem}.json"
+        self.audit_path = self.root / f"{stem}.audit.jsonl"
         self._today = today
+        self._lock = _lock_for(self.path)
         self.root.mkdir(parents=True, exist_ok=True)
 
     def read(self, key: str | None = None) -> list[Entry]:
         """All entries sorted by key, or the one entry for key (empty list when there is none)."""
         if key is not None:
             check_key(key)
-        raw = self._load()
+        with self._lock:
+            raw = self._load()
         keys = [key] if key is not None else sorted(raw)
         return [self._entry(k, raw[k]) for k in keys if k in raw]
 
@@ -113,31 +149,45 @@ class MemoryStore:
         text = _check_line(text, "text", MAX_TEXT_CHARS)
         source = _check_line(source, "source", MAX_SOURCE_CHARS)
         check_secret(text, source)
-        today = self._today().isoformat()
-        entries = self._load()
-        if key in entries:
-            created = entries[key]["created"]
-            outcome = "updated"
-        else:
-            if len(entries) >= MAX_ENTRIES:
-                raise MemoryRefused(f"memory is full: {MAX_ENTRIES} entries; update an existing key instead")
-            created = today
-            outcome = "new"
-        entries[key] = {"text": text, "source": source, "created": created, "updated": today}
-        self._save(entries)
-        self.audit("memory_write", key, outcome, today)
+        with self._lock:
+            today = self._today().isoformat()
+            entries = self._load()
+            if key in entries:
+                created = entries[key]["created"]
+                outcome = "updated"
+            else:
+                if len(entries) >= MAX_ENTRIES:
+                    raise MemoryRefused(f"memory is full: {MAX_ENTRIES} entries; update an existing key instead")
+                created = today
+                outcome = "new"
+            entries[key] = {"text": text, "source": source, "created": created, "updated": today}
+            self._save(entries)
+            self.audit("memory_write", key, outcome, today)
         return outcome
 
-    def audit(self, action: str, key: str | None, outcome: str, when: str | None = None) -> None:
-        """Append one line. It holds the user's hash, the key and the outcome, never the text."""
+    def delete(self, key: object) -> bool:
+        """Remove one entry. Returns False when there is no such key."""
+        key = check_key(key)
+        with self._lock:
+            entries = self._load()
+            if key not in entries:
+                self.audit("memory_delete", key, "not found")
+                return False
+            del entries[key]
+            self._save(entries)
+            self.audit("memory_delete", key, "deleted")
+        return True
+
+    def audit(self, action: str, key: object, outcome: str, when: str | None = None) -> None:
+        """Append one line: the user's hash, the action, the key (only when valid) and the outcome. Never the text."""
         line = {
             "date": when or self._today().isoformat(),
             "user": user_hash(self.user_id),
             "action": action,
-            "key": key,
+            "key": _loggable_key(key),
             "outcome": outcome,
         }
-        with self.audit_path.open("a", encoding="utf-8") as fh:
+        with self._lock, self.audit_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(line, ensure_ascii=False) + "\n")
 
     def _entry(self, key: str, raw: dict[str, str]) -> Entry:
@@ -147,7 +197,9 @@ class MemoryStore:
         if not self.path.exists():
             return {}
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
+            data = json.loads(read_text(self.path))
+        except RunStoreError as exc:
+            raise StoreBusy("memory file is locked by another program; nothing was changed") from exc
         except (OSError, ValueError) as exc:
             raise StoreCorrupt("memory file cannot be read; it was not changed") from exc
         if not isinstance(data, dict) or data.get("version") != FORMAT_VERSION or not isinstance(data.get("entries"), dict):
@@ -162,11 +214,7 @@ class MemoryStore:
     def _save(self, entries: dict[str, dict[str, str]]) -> None:
         payload = json.dumps({"version": FORMAT_VERSION, "entries": dict(sorted(entries.items()))},
                              ensure_ascii=False, indent=2) + "\n"
-        fd, tmp = tempfile.mkstemp(dir=self.root, prefix=".memory-", suffix=".tmp")
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                fh.write(payload)
-            os.replace(tmp, self.path)
-        except BaseException:
-            Path(tmp).unlink(missing_ok=True)
-            raise
+            write_text_atomic(self.path, payload)
+        except RunStoreError as exc:
+            raise StoreBusy("memory file is locked by another program; nothing was changed") from exc

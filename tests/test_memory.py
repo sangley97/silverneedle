@@ -21,6 +21,14 @@ def clock(day: str):
     return lambda: date(year, month, dd)
 
 
+def alice_file_exists(tmp_path, user):
+    return make(tmp_path, user).path.exists()
+
+
+def bob_file_exists(tmp_path, user):
+    return make(tmp_path, user).path.exists()
+
+
 def make(tmp_path, user="alice", day="2026-03-01") -> MemoryStore:
     return MemoryStore(tmp_path / "memory", user, today=clock(day))
 
@@ -50,8 +58,8 @@ def test_each_user_has_their_own_file_and_cannot_read_another_users_entries(tmp_
     bob = make(tmp_path, "bob")
     assert bob.read() == []
     assert bob.read("theme") == []
-    assert (tmp_path / "memory" / "alice.json").exists()
-    assert not (tmp_path / "memory" / "bob.json").exists()
+    assert alice_file_exists(tmp_path, "alice")
+    assert not bob_file_exists(tmp_path, "bob")
 
 
 @pytest.mark.parametrize("user", ["", "../x", "a/b", ".hidden", "a.b", "x" * 65, "a b", "C:evil"])
@@ -125,7 +133,7 @@ def test_save_leaves_no_temp_file_behind(tmp_path):
     mem = make(tmp_path)
     mem.write("a", "one", "user")
     mem.write("a", "two", "user")
-    assert sorted(p.name for p in mem.root.iterdir()) == ["alice.audit.jsonl", "alice.json"]
+    assert sorted(p.name for p in mem.root.iterdir()) == sorted([mem.path.name, mem.audit_path.name])
 
 
 def test_audit_holds_outcome_and_user_hash_but_not_the_text(tmp_path):

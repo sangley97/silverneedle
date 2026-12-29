@@ -25,3 +25,6 @@ runs/
 
 # TypeScript build info
 *.tsbuildinfo
+
+# Memory (AG08): the owner of saved entries
+/memory/
