@@ -1,0 +1,63 @@
+{
+  "before": "REVIEW",
+  "after": "REVIEW",
+  "budget_status": "completed",
+  "budget": {
+    "max_turns": null,
+    "max_tokens": null,
+    "max_usd": null,
+    "turns": 0,
+    "tokens": 0,
+    "usd": 0.0
+  },
+  "route": "split",
+  "locations": 3,
+  "findings_scanned": 3,
+  "cap": 3,
+  "workers": [
+    {
+      "worker": 1,
+      "warning": "[HIGH] credential_access at scripts/report.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose.",
+      "status": "partial",
+      "stop_reason": "time_limit",
+      "error": null,
+      "turns": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "agent_findings": [],
+      "skipped": null
+    },
+    {
+      "worker": 2,
+      "warning": "[MEDIUM] other at SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+      "status": "partial",
+      "stop_reason": "time_limit",
+      "error": null,
+      "turns": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "agent_findings": [],
+      "skipped": null
+    },
+    {
+      "worker": 3,
+      "warning": "[MEDIUM] data_exfiltration at scripts/report.py:7: Data is being sent to an external URL. This could be legitimate telemetry or data exfiltration. Manual review is recommended.",
+      "status": "partial",
+      "stop_reason": "time_limit",
+      "error": null,
+      "turns": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "agent_findings": [],
+      "skipped": null
+    }
+  ],
+  "not_investigated": [],
+  "applied": [],
+  "dropped": [],
+  "incomplete": [
+    "worker 1 dừng sớm (time_limit)",
+    "worker 2 dừng sớm (time_limit)",
+    "worker 3 dừng sớm (time_limit)"
+  ]
+}
