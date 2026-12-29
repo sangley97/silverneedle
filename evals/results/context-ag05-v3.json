@@ -1,0 +1,440 @@
+{
+  "before": {
+    "tree_commit": "a1791ea",
+    "trials": 20,
+    "errors": 0,
+    "correct": 17,
+    "context_max_mean": 4896.9,
+    "prompt_chars_max_mean": 11295.6,
+    "trials_with_compaction": 0,
+    "compacted_turns_total": 0,
+    "context_max_worst": 7210,
+    "tokens_per_investigation_mean": 38452.2,
+    "context_max_mean_correct": 4833.5,
+    "tokens_per_investigation_mean_correct": 38388.5,
+    "turns_mean": 10.2,
+    "trials_with_6_or_more_turns": 20,
+    "per_case": {
+      "ctx-deep-chain": {
+        "trials": [
+          {
+            "trial": 1,
+            "turns": 10,
+            "context_max": 5277,
+            "input_tokens_total": 34570,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 2,
+            "turns": 9,
+            "context_max": 5056,
+            "input_tokens_total": 30164,
+            "correct": false,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 3,
+            "turns": 13,
+            "context_max": 6794,
+            "input_tokens_total": 55789,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 12,
+            "context_max": 6422,
+            "input_tokens_total": 47994,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
+            "turns": 11,
+            "context_max": 6299,
+            "input_tokens_total": 42569,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          }
+        ]
+      },
+      "ctx-long-chain": {
+        "trials": [
+          {
+            "trial": 1,
+            "turns": 16,
+            "context_max": 5103,
+            "input_tokens_total": 55977,
+            "correct": false,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 2,
+            "turns": 19,
+            "context_max": 4214,
+            "input_tokens_total": 61616,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 3,
+            "turns": 20,
+            "context_max": 7210,
+            "input_tokens_total": 101924,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 13,
+            "context_max": 5365,
+            "input_tokens_total": 50776,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
+            "turns": 7,
+            "context_max": 5611,
+            "input_tokens_total": 24065,
+            "correct": false,
+            "stop_reason": "completed",
+            "error": null
+          }
+        ]
+      },
+      "ctx-var-chain": {
+        "trials": [
+          {
+            "trial": 1,
+            "turns": 7,
+            "context_max": 4016,
+            "input_tokens_total": 20425,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 2,
+            "turns": 8,
+            "context_max": 4087,
+            "input_tokens_total": 24413,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 3,
+            "turns": 8,
+            "context_max": 4091,
+            "input_tokens_total": 23332,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 7,
+            "context_max": 4016,
+            "input_tokens_total": 20425,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
+            "turns": 8,
+            "context_max": 4136,
+            "input_tokens_total": 23485,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          }
+        ]
+      },
+      "ctx-wide-chain": {
+        "trials": [
+          {
+            "trial": 1,
+            "turns": 6,
+            "context_max": 3884,
+            "input_tokens_total": 16464,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 2,
+            "turns": 7,
+            "context_max": 4033,
+            "input_tokens_total": 20476,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 3,
+            "turns": 9,
+            "context_max": 4224,
+            "input_tokens_total": 27760,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 7,
+            "context_max": 4068,
+            "input_tokens_total": 20511,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
+            "turns": 7,
+            "context_max": 4033,
+            "input_tokens_total": 20476,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          }
+        ]
+      }
+    }
+  },
+  "after": {
+    "tree_commit": "2b3f114",
+    "trials": 20,
+    "errors": 0,
+    "correct": 18,
+    "context_max_mean": 4865.0,
+    "prompt_chars_max_mean": 10867.0,
+    "trials_with_compaction": 0,
+    "compacted_turns_total": 0,
+    "context_max_worst": 10780,
+    "tokens_per_investigation_mean": 39064.4,
+    "context_max_mean_correct": 4583.0,
+    "tokens_per_investigation_mean_correct": 35528.6,
+    "turns_mean": 10.2,
+    "trials_with_6_or_more_turns": 19,
+    "per_case": {
+      "ctx-deep-chain": {
+        "trials": [
+          {
+            "trial": 1,
+            "turns": 11,
+            "context_max": 5443,
+            "input_tokens_total": 39974,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 2,
+            "turns": 10,
+            "context_max": 5277,
+            "input_tokens_total": 34570,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 3,
+            "turns": 11,
+            "context_max": 5443,
+            "input_tokens_total": 39974,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 9,
+            "context_max": 3377,
+            "input_tokens_total": 24057,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
+            "turns": 11,
+            "context_max": 6260,
+            "input_tokens_total": 41670,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          }
+        ]
+      },
+      "ctx-long-chain": {
+        "trials": [
+          {
+            "trial": 1,
+            "turns": 19,
+            "context_max": 10780,
+            "input_tokens_total": 113937,
+            "correct": false,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 2,
+            "turns": 15,
+            "context_max": 5454,
+            "input_tokens_total": 52433,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 3,
+            "turns": 15,
+            "context_max": 5146,
+            "input_tokens_total": 59822,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 16,
+            "context_max": 5808,
+            "input_tokens_total": 57749,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
+            "turns": 18,
+            "context_max": 5456,
+            "input_tokens_total": 75019,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          }
+        ]
+      },
+      "ctx-var-chain": {
+        "trials": [
+          {
+            "trial": 1,
+            "turns": 7,
+            "context_max": 4051,
+            "input_tokens_total": 20460,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 2,
+            "turns": 8,
+            "context_max": 4026,
+            "input_tokens_total": 22408,
+            "correct": false,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 3,
+            "turns": 7,
+            "context_max": 4016,
+            "input_tokens_total": 20425,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 7,
+            "context_max": 4016,
+            "input_tokens_total": 20425,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
+            "turns": 8,
+            "context_max": 4122,
+            "input_tokens_total": 23429,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          }
+        ]
+      },
+      "ctx-wide-chain": {
+        "trials": [
+          {
+            "trial": 1,
+            "turns": 7,
+            "context_max": 4068,
+            "input_tokens_total": 20511,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 2,
+            "turns": 7,
+            "context_max": 4033,
+            "input_tokens_total": 20476,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 3,
+            "turns": 7,
+            "context_max": 4033,
+            "input_tokens_total": 20476,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 4,
+            "turns": 7,
+            "context_max": 3636,
+            "input_tokens_total": 18868,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          },
+          {
+            "trial": 5,
+            "turns": 5,
+            "context_max": 2855,
+            "input_tokens_total": 11721,
+            "correct": true,
+            "stop_reason": "completed",
+            "error": null
+          }
+        ]
+      }
+    }
+  },
+  "change": {
+    "context_max_mean_pct": -0.7,
+    "tokens_per_investigation_mean_pct": 1.6,
+    "context_max_mean_correct_pct": -5.2,
+    "tokens_per_investigation_mean_correct_pct": -7.4
+  },
+  "source": {
+    "before": "context-ag05-v3-before.json",
+    "after": "context-ag05-v3-after-070.json"
+  }
+}
