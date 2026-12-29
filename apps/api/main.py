@@ -278,7 +278,10 @@ def _run_question_thread(job: QaJob, qa_dir: Path, stop: threading.Event, slots:
                          stops: dict[str, threading.Event], lock: threading.Lock,
                          memory_root: Path, user_id: str) -> None:
     try:
-        memory = _memory_for_question(job, qa_dir, memory_root, user_id)
+        try:
+            memory = _memory_for_question(job, qa_dir, memory_root, user_id)
+        except Exception:  # memory is optional: the question is still answered, without it
+            memory = ""
         run_question(job, qa_dir, cancelled=stop.is_set, memory=memory)
     finally:
         with lock:

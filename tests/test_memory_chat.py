@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import threading
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -361,3 +362,17 @@ def test_delete_from_another_origin_is_refused(api, memory_root):
 def test_delete_with_an_invalid_key_is_refused(api):
     api.cookies.set("sn_user", "u" + "d" * 32)
     assert api.delete("/api/memory/BAD%20KEY").status_code == 422
+
+
+def test_a_memory_failure_does_not_leave_the_question_running(tmp_path, monkeypatch):
+    """The memory folder cannot be made (a file has its name). The question still runs, without memory."""
+    blocked = tmp_path / "memory"
+    blocked.write_text("a file, not a folder", encoding="utf-8")
+    seen = []
+    monkeypatch.setattr(api_main, "run_question", lambda job, qa_dir, *, cancelled, memory: seen.append(memory))
+    slots = threading.BoundedSemaphore(1)
+    slots.acquire()
+    job = SimpleNamespace(qid="q1", question="Skill này làm gì?")
+    api_main._run_question_thread(job, tmp_path / "qa", threading.Event(), slots, {"q1": None}, threading.Lock(),
+                                  blocked, "u" + "0" * 32)
+    assert seen == [""]
