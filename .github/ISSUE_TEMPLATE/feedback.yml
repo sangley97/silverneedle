@@ -1,0 +1,67 @@
+name: Góp ý
+description: Báo lỗi, nhãn sai, hoặc góp ý về cách dùng SilverNeedle
+title: "[góp ý] "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã góp ý. Đừng dán khoá API, token, nội dung trí nhớ, hay đường dẫn trên máy vào đây; nếu cần, hãy mô tả thay vì dán.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Loại góp ý
+      options:
+        - Nhãn sai (kết luận không khớp với thực tế)
+        - Lỗi khi chạy (API, giao diện, bước nào đó failed)
+        - Thiếu thông tin hoặc khó hiểu
+        - Ý tưởng cải tiến
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link skill, plugin hoặc repo đã kiểm tra (GitHub công khai)
+      placeholder: https://github.com/<chủ>/<repo>/tree/<nhánh>/<thư mục>
+    validations:
+      required: false
+  - type: input
+    id: label
+    attributes:
+      label: Nhãn nhận được
+      description: Ví dụ "Cần xem kỹ", "Chưa đủ thông tin", "Không nên cài", "Chưa thấy vấn đề".
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước tái hiện
+      description: Bạn đã làm gì, theo thứ tự, từ khi mở trang đến khi thấy lỗi.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Kết quả mong đợi và kết quả thực tế
+    validations:
+      required: true
+  - type: textarea
+    id: run
+    attributes:
+      label: Mã lượt chạy và lý do dừng (nếu có)
+      description: Lấy run_id và dòng run.finished từ log sự kiện; không dán cả file.
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Commit đang chạy
+      description: Chạy `git rev-parse --short HEAD` trong thư mục repo.
+    validations:
+      required: false
+  - type: textarea
+    id: other
+    attributes:
+      label: Thông tin khác
+    validations:
+      required: false

@@ -1,0 +1,5 @@
+events 52 {'run.created': 1, 'step.started': 5, 'source.fetched': 1, 'step.finished': 5, 'scanner.finished': 2, 'finding.added': 4, 'model.called': 16, 'tool.finished': 12, 'agent.finished': 3, 'finding.raised': 1, 'verdict.decided': 1, 'run.finished': 1}
+models {'claude-haiku-5-5': 16} calls by actor {'agent:investigator': 2, 'agent:guide-writer': 7, 'agent:reviewer': 7}
+tokens {'in': 32, 'out': 2661, 'cost': 0.0}
+label Cần xem kỹ
+finished {'reason': 'hoàn tất', 'status': 'done'}

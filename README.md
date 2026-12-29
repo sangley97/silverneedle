@@ -13,3 +13,8 @@ Hướng dẫn cho người mới (dùng làm gì, đọc nhãn thế nào, còn
 3. Trang mở sau khi API và giao diện đã trả lời. Cổng được chọn tự động (API từ 8765, giao diện từ 5173); cửa sổ ghi cổng đã dùng.
 4. Đóng cửa sổ `start-windows.cmd` để tắt API và giao diện do nó bật. Nếu SilverNeedle đã chạy sẵn, file chỉ mở trang đó.
 5. Cài SkillSpector lỗi thì file vẫn chạy, nhưng kết quả báo "Chưa đủ thông tin" cho đến khi cài được.
+
+## Vận hành và góp ý
+
+- Runbook (theo dõi, lỗi thường gặp, kill switch `SILVERNEEDLE_MODEL_OFF`, rollback, ghim model): [docs/runbook.md](docs/runbook.md).
+- Góp ý hoặc báo lỗi: mở issue bằng mẫu "Góp ý" trên [GitHub Issues](https://github.com/sangley97/silverneedle/issues).
