@@ -74,9 +74,11 @@ Kiểm tra nhanh một lượt: `verdict.decided` có mặt, `run.finished` là 
 
 - Không lệnh `claude` nào được khởi động. Mọi lượt gọi model thất bại ngay với lỗi không thử lại.
 - Máy quét vẫn chạy, và kết quả máy quét vẫn giữ nguyên. Agent điều tra dừng với `model_failed`, bước hướng dẫn ghi `failed`, và lượt vẫn kết thúc `done`.
-- Trí nhớ ghi nhận "refused: model call failed" và không lưu gì. Hỏi đáp chưa được thử khi kill switch bật; xem mục 6 trước khi dựa vào nó.
+- Trí nhớ ghi nhận "refused: model call failed" và không lưu gì. Hỏi đáp: câu hỏi về nhãn vẫn được trả lời vì do code trả lời; câu hỏi khác ghi `failed` với lý do "Chưa trả lời được câu hỏi này", không treo.
 
-Tắt: xoá biến, rồi khởi động lại. Đã thử thật một lần (mục 6).
+Phải đóng cửa sổ `start-windows.cmd` cũ trước: nếu API cũ còn chạy, launcher dùng lại API đó và biến mới không có hiệu lực.
+
+Tắt: xoá biến, rồi khởi động lại. Các lần thử thật ở `docs/checkpoints/W03.md`.
 
 ## 5. Rollback
 
