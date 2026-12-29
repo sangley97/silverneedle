@@ -6,9 +6,11 @@ Order and rules, for one question:
      No model is called for those, and the model is never asked to judge safety.
   2. When the label is "Không nên cài", code refuses the questions about how to install or run it.
      No model is called for those either.
-  3. Otherwise the answerer agent reads the files at the checked commit and replies with points, each
-     with file, line and quote. The citation gate checks each quote against its file. Code removes points
-     that judge safety, and points that give install or run steps under the "Không nên cài" label.
+  3. Otherwise code picks the 3 chunks of the checked files that best match the question (core/retrieval),
+     and puts only those in the context of the answerer agent. The answerer may still read files with its
+     tools. It replies with points, each with file, line and quote. The citation gate checks each quote
+     against its file. Code removes points that judge safety, and points that give install or run steps under
+     the "Không nên cài" label, in the point text or in a quote.
   4. The reviewer agent checks each remaining point against its cited lines. It can only remove points.
   5. The source is downloaded again for this question, at the same commit only, and deleted when the
      question ends, whatever the outcome. If the repo has a newer commit, the question is refused (stale).
@@ -45,6 +47,7 @@ from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli
 from core.harness.loop import Limits, ModelCaller
 from core.harness.tools import ReadOnlyTools
 from core.qa.schema import ANSWER_EXAMPLE, Answer, AnswerPoint, parse_answer_lenient, parse_answer_reply
+from core.retrieval.index import Hit, retrieve
 from core.workflow.fetch import FetchError, fetch_source, remove_tree
 
 ANSWER_FILE = "answerer.md"
@@ -57,7 +60,9 @@ ANSWER_LIMITS = Limits(max_turns=12, max_seconds=240.0, max_tokens=300_000, max_
 REVIEW_LIMITS = Limits(max_turns=8, max_seconds=180.0, max_tokens=200_000, max_format_retries=2)
 SCHEMA_VERSION = 1
 # Bump when the way an answer is produced changes what the reader sees.
-RULES_VERSION = 3
+RULES_VERSION = 4
+# How many chunks of the checked files go into the answerer's context for one question.
+PASSAGES_K = 3
 
 # Questions that ask for a verdict. Code answers them from the label; the model is not asked.
 _VERDICT_WORDS = (
@@ -184,6 +189,7 @@ def answer(
         return _result(inp, "failed", "chưa cài claude CLI, nên chưa trả lời được")
 
     run_dir.mkdir(parents=True, exist_ok=True)
+    passages = retrieve(inp.source, question, k=PASSAGES_K)
     answerer = load_agent_prompt(AGENT_DIR / ANSWER_FILE)
     reviewer = load_agent_prompt(AGENT_DIR / REVIEWER_FILE)
     provenance = {"model_requested": DEFAULT_MODEL, "rules_version": RULES_VERSION}
@@ -192,7 +198,7 @@ def answer(
 
     draft_run = run_agent(
         "answerer", answerer, ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS), stoppable,
-        answer_task(inp, question), parse_answer_reply, _gate(checked), ANSWER_LIMITS,
+        answer_task(inp, question, passages), parse_answer_reply, _gate(checked), ANSWER_LIMITS,
         example=ANSWER_EXAMPLE, salvage=_salvage(checked), clock=clock, sleep=sleep, rng=rng,
         trace_path=run_dir / "trace.jsonl", provenance=provenance,
     )
@@ -203,7 +209,7 @@ def answer(
 
     points = [p for p in draft.points if not is_judgement(p.text)]
     if inp.label_key == LABEL_NOT_RECOMMENDED:
-        points = [p for p in points if not has_how_to_words(p.text)]
+        points = [p for p in points if not has_how_to_words(p.text) and not any(_quote_has_steps(c.quote) for c in p.citations)]
     if not points:
         return _result(inp, "done", "không có ý nào đủ căn cứ", answer=NOT_FOUND, unknown=unknown)
 
@@ -219,6 +225,12 @@ def answer(
     if not kept:
         return _result(inp, "done", "soát lại không giữ lại ý nào", answer=NOT_FOUND, unknown=unknown)
     return _result(inp, "done", "hoàn tất", points=kept, unknown=unknown)
+
+
+def _quote_has_steps(quote: str) -> bool:
+    """A quote with an install or run word, a link or a command. Under "Không nên cài" such a point is dropped:
+    the point text can be harmless while the line it cites is the install step."""
+    return has_how_to_words(quote) or has_link_or_command(quote)
 
 
 def run_question(
@@ -366,13 +378,26 @@ class _StoppableModel:
         return self._inner.ask(prompt, system, timeout)
 
 
-def answer_task(inp: QaInput, question: str) -> str:
+def passages_text(hits: list[Hit]) -> str:
+    """The retrieved chunks, each under its file and line range, with line numbers as read_file prints them."""
+    if not hits:
+        return "Không có đoạn nào khớp câu hỏi. Đọc file bằng công cụ nếu cần."
+    blocks = []
+    for hit in hits:
+        chunk = hit.chunk
+        rows = [f"{number:>4}| {line}" for number, line in enumerate(chunk.text.split("\n"), start=chunk.start)]
+        blocks.append(f"[{chunk.file}, dòng {chunk.start}-{chunk.end}]\n" + "\n".join(rows))
+    return "\n\n".join(blocks)
+
+
+def answer_task(inp: QaInput, question: str, passages: list[Hit] = ()) -> str:
     reasons = "\n".join(inp.reasons) if inp.reasons else "không có"
     return "\n".join([
         "Answer the question below in Vietnamese, using only the files in the target folder.",
         f"Commit: {inp.commit}",
         f"<label>{_escape(inp.label, 'label')}</label>",
         f"<reasons>{_escape(reasons, 'reasons')}</reasons>",
+        f"<passages>{_escape(passages_text(list(passages)), 'passages')}</passages>",
         f"<question>{_escape(question, 'question')}</question>",
     ])
 

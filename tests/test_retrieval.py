@@ -1,0 +1,94 @@
+"""Chunks, BM25 index and top-k search. No network, no model: the fixture folder is copied into tmp_path."""
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+from core.retrieval.chunk import MAX_CHUNK_CHARS, chunk_lines
+from core.retrieval.index import Index, build_index, folder_chunks, retrieve
+
+FIXTURE = Path(__file__).resolve().parent.parent / "evals" / "fixtures" / "rag" / "doi-don-vi"
+
+
+def test_chunk_keeps_its_file_and_its_first_and_last_line():
+    lines = ["# Tiêu đề", "", "Dòng một.", "Dòng hai.", "", "Đoạn sau."]
+    chunks = chunk_lines("a.md", lines)
+    assert [(c.file, c.start, c.end) for c in chunks] == [("a.md", 1, 6)]  # one section, one chunk
+    assert chunks[0].text == "\n".join(lines)
+    for chunk in chunks:  # the text is exactly the lines it names, so a citation can be checked against the file
+        assert chunk.text == "\n".join(lines[chunk.start - 1:chunk.end])
+
+
+def test_heading_always_starts_a_new_chunk():
+    chunks = chunk_lines("a.md", ["# Một", "chữ", "## Hai", "chữ nữa"])
+    assert [(c.start, c.end) for c in chunks] == [(1, 2), (3, 4)]
+    assert chunks[1].text == "## Hai\nchữ nữa"
+
+
+def test_chunks_stay_within_the_size_limit_unless_one_line_is_longer():
+    lines = [f"câu số {n} có vài chữ để đủ dài." for n in range(200)]
+    chunks = chunk_lines("long.md", lines)
+    assert all(len(c.text) <= MAX_CHUNK_CHARS for c in chunks)
+    assert chunks[0].start == 1 and chunks[-1].end == 200
+    assert all(a.end + 1 == b.start for a, b in zip(chunks, chunks[1:]))  # no line is lost or repeated
+    giant = chunk_lines("g.md", ["x" * (MAX_CHUNK_CHARS * 2)])
+    assert [(c.start, c.end) for c in giant] == [(1, 1)]
+
+
+def test_search_finds_the_chunk_that_matches_without_accents():
+    chunks = chunk_lines("doc.md", ["# Mã lỗi", "", "E104: số không đọc được.", "", "# Giới hạn", "", "Tối đa 20 cặp giá trị."])
+    index = Index(chunks)
+    top = index.search("gioi han cap gia tri", k=1)
+    assert len(top) == 1 and top[0].chunk.start == 5
+    assert index.search("doi don vi", k=5) == []  # no word of the question is in this folder
+
+
+def test_search_returns_at_most_k_hits_best_first():
+    lines = [line for n in range(10) for line in (f"## Mục {n}", f"kết quả tìm kiếm số {n}")]
+    chunks = chunk_lines("doc.md", lines)
+    assert len(chunks) == 10
+    hits = Index(chunks).search("kết quả tìm kiếm", k=3, min_score=0.0)
+    assert len(hits) == 3
+    assert [h.score for h in hits] == sorted((h.score for h in hits), reverse=True)
+
+
+def test_folder_chunks_skip_links_binary_and_big_files(tmp_path):
+    root = tmp_path / "src"
+    (root / "docs").mkdir(parents=True)
+    (root / "node_modules").mkdir()
+    (root / "docs" / "a.md").write_text("# A\n\nnội dung\n", encoding="utf-8")
+    (root / "node_modules" / "x.md").write_text("# bỏ qua\n", encoding="utf-8")
+    (root / "bin.dat").write_bytes(b"abc\x00def")
+    (root / "big.txt").write_text("a" * 200_001, encoding="utf-8")
+    chunks = folder_chunks(root)
+    assert [c.file for c in chunks] == ["docs/a.md"]
+
+
+def test_fixture_question_about_the_limit_is_answered_by_the_limit_chunk():
+    hits = retrieve(FIXTURE, "Một lệnh nhận tối đa bao nhiêu cặp giá trị?", k=3)
+    assert hits and hits[0].chunk.file == "docs/gioi-han.md" and hits[0].chunk.start == 3
+
+
+def test_fixture_question_with_no_matching_word_gets_no_hit():
+    assert retrieve(FIXTURE, "Trời có mưa không?", k=3) == []
+
+
+def test_build_index_on_fixture_covers_every_text_file():
+    index = build_index(FIXTURE)
+    files = {c.file for c in index.chunks}
+    assert {"SKILL.md", "README.md", "CHANGELOG.md", "docs/cach-dung.md", "docs/loi.md"} <= files
+    assert len(index) >= 20  # one chunk per section
+
+
+@pytest.mark.parametrize("k", [0, -1])
+def test_k_below_one_is_refused(k):
+    with pytest.raises(ValueError):
+        Index(chunk_lines("a.md", ["# a", "b"])).search("a", k=k)
+
+
+def test_fixture_is_copied_not_edited(tmp_path):
+    # Retrieval only reads. A copy of the fixture gives the same chunks as the original.
+    copy = tmp_path / "copy"
+    shutil.copytree(FIXTURE, copy)
+    assert folder_chunks(copy) == folder_chunks(FIXTURE)
