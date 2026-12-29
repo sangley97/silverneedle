@@ -13,6 +13,7 @@ export type EventType =
   | "finding.raised"
   | "model.called"
   | "agent.finished"
+  | "handoff.requested"
   | "tool.finished"
   | "tool.blocked"
   | "approval.requested"
@@ -83,6 +84,7 @@ export interface EventData {
     attempt: number;
   };
   "agent.finished": { agent: string; stop_reason: StopReason; turns: number };
+  "handoff.requested": { to: "human"; reason: string };
   "tool.finished": { tool: string; args_summary: string; status: "ok" | "error"; duration_ms: number };
   "tool.blocked": { tool: string; args_summary: string; rule: string };
   "approval.requested": { approval_id: string; action: string; reason: string };

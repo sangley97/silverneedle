@@ -38,6 +38,7 @@ Quy tắc trạng thái, kiểm tra và ghi nằm trong cùng một giao dịch 
 | finding.raised | scanner, rule_id, file, line, from_severity, to_severity, from_tier, to_tier, reason (tóm tắt ngắn). Agent nâng một phát hiện đã có; UI đổi dòng cũ theo đây |
 | model.called | model, input_tokens (không tính cache), cache_read_tokens, cache_write_tokens, output_tokens, duration_ms, attempt. Ghi sau mỗi lần gọi thành công; attempt là số lần thử trước đó cộng một |
 | agent.finished | agent, stop_reason (12 giá trị của `StopReason` trong `core/harness/loop.py`), turns |
+| handoff.requested | to (luôn là `human`), reason; ghi khi bước điều tra không hoàn thành |
 | tool.finished | tool, args_summary, status (ok, error), duration_ms. Ghi sau mỗi lần agent đọc, liệt kê hoặc tìm |
 | tool.blocked | tool, args_summary, rule |
 | approval.requested | approval_id, action, reason |

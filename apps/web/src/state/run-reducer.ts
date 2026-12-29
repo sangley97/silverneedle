@@ -272,6 +272,8 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
         agentTurns: e.data.turns,
       };
     }
+    case "handoff.requested":
+      return line(`Cần bạn xem tiếp: ${e.data.reason}`, "warn");
     case "approval.requested":
       return {
         ...line(`Chờ bạn duyệt: ${e.data.action}`, "warn"),

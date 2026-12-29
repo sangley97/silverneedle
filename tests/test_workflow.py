@@ -50,7 +50,7 @@ def _skill(root, script=None):
 
 def _skip_guide(inp: GuideInput, guide_dir, observer=None) -> GuideResult:
     """Keeps these tests off the real claude CLI. The guide step is tested in tests/test_guide.py."""
-    return GuideResult(schema_version=1, status="skipped", reason="test", commit=inp.commit, kind=inp.kind, scope=inp.scope)
+    return GuideResult(schema_version=1, rules_version=1, status="skipped", reason="test", commit=inp.commit, kind=inp.kind, scope=inp.scope)
 
 
 def _fetch_from(src):
