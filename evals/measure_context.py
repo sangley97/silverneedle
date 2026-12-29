@@ -60,8 +60,10 @@ def cmd_run(args: argparse.Namespace) -> int:
             raise SystemExit(f"case {case['id']}: the scanner gave no warning to follow")
         cases.append((case, target, warning))
 
-    # The before tree has no keep_full argument, so the option is passed only when it is given.
+    # The before tree has neither argument, so each option is passed only when it is given.
     extra = {} if args.keep_full is None else {"keep_full": args.keep_full}
+    if args.compact_at is not None:
+        extra["compact_at"] = args.compact_at
     jobs = [(case, target, warning, trial) for trial in range(1, args.trials + 1) for case, target, warning in cases]
 
     def one(job):
@@ -78,7 +80,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         turns = [
             {"turn": row.get("turn"), "input_tokens": row.get("input_tokens"),
              "output_tokens": row.get("output_tokens"), "outcome": row.get("outcome"),
-             "asked": row.get("asked"), "note": row.get("note")}
+             "asked": row.get("asked"), "note": row.get("note"),
+             "prompt_chars": row.get("prompt_chars"), "compacted": row.get("compacted")}
             for row in inv.trace
         ]
         return {
@@ -89,6 +92,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             "input_tokens_total": inv.input_tokens,
             "output_tokens_total": inv.output_tokens,
             "context_max": max((t["input_tokens"] or 0 for t in turns), default=0),
+            "prompt_chars_max": max((t["prompt_chars"] or 0 for t in turns), default=0),
+            "compacted_turns": sum(1 for t in turns if t["compacted"]),
             "per_turn": turns,
             "findings_files": sorted(files),
             "correct": inv.status == "completed" and case["expect_file"] in files,
@@ -108,6 +113,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         "trials_per_case": args.trials,
         "limits": {"max_turns": Limits().max_turns},
         "keep_full": args.keep_full,  # None: every result verbatim (the default, and the before tree)
+        "compact_at": args.compact_at,  # None: compaction off (the before tree, and the default)
         "trials": rows,
     }
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -131,6 +137,9 @@ def cmd_compare(args: argparse.Namespace) -> int:
             "errors": len(rows) - len(done),
             "correct": sum(1 for r in rows if r.get("correct")),
             "context_max_mean": _mean([r["context_max"] for r in done]),
+            "prompt_chars_max_mean": _mean([r["prompt_chars_max"] for r in done if "prompt_chars_max" in r]),
+            "trials_with_compaction": sum(1 for r in done if r.get("compacted_turns")),
+            "compacted_turns_total": sum(r.get("compacted_turns", 0) for r in done),
             "context_max_worst": max((r["context_max"] for r in done), default=None),
             "tokens_per_investigation_mean": _mean([r["input_tokens_total"] + r["output_tokens_total"] for r in done]),
             # The same two numbers over the correct trials only.
@@ -192,6 +201,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--trials", type=int, default=3)
     run.add_argument("--workers", type=int, default=3)
     run.add_argument("--keep-full", type=int, default=None, help="newest results kept verbatim (after tree only)")
+    run.add_argument("--compact-at", type=float, default=None,
+                     help="share of the prompt budget at which compaction starts (after tree only)")
     run.set_defaults(func=cmd_run)
     cmp_ = sub.add_parser("compare")
     cmp_.add_argument("before")
