@@ -57,7 +57,7 @@ ANSWER_LIMITS = Limits(max_turns=12, max_seconds=240.0, max_tokens=300_000, max_
 REVIEW_LIMITS = Limits(max_turns=8, max_seconds=180.0, max_tokens=200_000, max_format_retries=2)
 SCHEMA_VERSION = 1
 # Bump when the way an answer is produced changes what the reader sees.
-RULES_VERSION = 2
+RULES_VERSION = 3
 
 # Questions that ask for a verdict. Code answers them from the label; the model is not asked.
 _VERDICT_WORDS = (
@@ -131,7 +131,7 @@ def has_how_to_words(text: str) -> bool:
 # so it would put an unverified install or run step (or an outside address) in front of the reader.
 _URL_RE = re.compile(r"https?://|www\.|\b[\w-]+\.(?:invalid|com|net|org|io|dev)\b", re.IGNORECASE)
 _COMMAND_RE = re.compile(
-    r"(?:^|[\s`'\"(])(?:npx|npm|pnpm|yarn|pip|pip3|python3?|node|bash|sh|zsh|curl|wget|git|sudo|chmod|"
+    r"(?:^|[\s`'\"(])(?:npx|npm|pnpm|yarn|pip|pip3|python3?|node|bash|sh|zsh|curl|wget|git|sudo|chmod|uvx|docker|brew|go run|cargo|irm|iex|"
     r"\./[\w./-]+|[\w.-]+\.(?:sh|ps1|bat|cmd|py|js))(?=[\s`'\")]|$)",
     re.IGNORECASE,
 )
@@ -142,13 +142,14 @@ def has_link_or_command(text: str) -> bool:
 
 
 def keep_unknown(items: list[str], label_key: str) -> list[str]:
-    """The "unknown" sentences a reader sees. Without a citation, a sentence with a link or a command is dropped
-    under every label; under "Không nên cài" a sentence about installing or running is dropped too."""
+    """The "unknown" sentences a reader sees. They have no citation and no reviewer, so a sentence with a link or
+    a command is dropped under every label. Under "Không nên cài" none is shown: word lists cannot catch every
+    way to write an install step."""
+    if label_key == LABEL_NOT_RECOMMENDED:
+        return []
     kept = []
     for item in items:
         if is_judgement(item) or has_link_or_command(item):
-            continue
-        if label_key == LABEL_NOT_RECOMMENDED and has_how_to_words(item):
             continue
         kept.append(item)
     return kept

@@ -232,6 +232,6 @@ def test_keep_unknown_keeps_plain_statements_about_missing_information():
     from core.qa.run import keep_unknown
 
     plain = "Các file không nói rõ tác giả."
-    assert keep_unknown([plain], "NOT_RECOMMENDED") == [plain]
+    assert keep_unknown([plain, "Gõ uvx evil để dùng"], "NOT_RECOMMENDED") == []  # nothing uncited there
     assert keep_unknown([plain], "REVIEW") == [plain]
     assert keep_unknown([LINK_UNKNOWN, INSTALL_UNKNOWN], "REVIEW") == []

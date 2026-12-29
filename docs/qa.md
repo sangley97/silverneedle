@@ -14,6 +14,7 @@ Người đọc hỏi thêm về skill hoặc repo đã kiểm tra. Câu trả l
 - Repo đã có commit mới: từ chối (trạng thái `stale`), không trả lời trên commit khác.
 - Hai câu hỏi chạy cùng lúc là tối đa, câu thứ ba nhận 429.
 - Nút Dừng đặt cờ; câu hỏi dừng trước lần gọi mô hình tiếp theo.
+- Phần "Chưa biết" không có trích dẫn: câu có link hoặc lệnh bị bỏ; dưới nhãn "Không nên cài" thì không hiện phần này.
 - Nhãn không đổi vì hỏi đáp.
 
 ## Nguồn và dọn dẹp
