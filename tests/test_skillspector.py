@@ -185,6 +185,26 @@ def test_missing_binary_is_an_error_not_a_crash(tmp_path):
     assert result.coverage.complete is False
 
 
+def test_missing_binary_says_in_vietnamese_what_to_do(tmp_path):
+    result = SkillSpectorScanner(binary="definitely-not-installed-silverneedle").run(tmp_path, timeout=30)
+    assert result.status == STATUS_ERROR
+    assert result.error == sk.NOT_FOUND_SENTENCE
+    assert [g.reason for g in result.coverage.gaps] == [sk.NOT_FOUND_SENTENCE]
+    assert "SILVERNEEDLE_SKILLSPECTOR_BIN" in sk.NOT_FOUND_SENTENCE
+    assert "SkillSpector 2.14.0" in sk.NOT_FOUND_SENTENCE
+    assert "scanner failed" not in sk.NOT_FOUND_SENTENCE
+
+
+def test_scanner_error_sentences_fit_the_event_and_have_no_colon():
+    # The event log cuts a summary at SUMMARY_MAX (200). The fix must not be cut off, and a colon
+    # would confuse the reader's line parser (core/workflow/check.py, _short; apps/web reasons.ts).
+    from core.events.models import SUMMARY_MAX
+
+    for sentence in (sk.NOT_FOUND_SENTENCE, sk.FAILED_SENTENCE):
+        assert ":" not in sentence
+        assert len("skillspector: skill: " + sentence) <= SUMMARY_MAX
+
+
 @pytest.mark.skipif(shutil.which("skillspector") is None, reason="skillspector not on PATH")
 def test_real_skillspector_on_inert_clean_skill(tmp_path):
     skill = tmp_path / "clean-skill"

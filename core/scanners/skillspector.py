@@ -90,7 +90,7 @@ class SkillSpectorScanner(Scanner):
                 error=f"timed out after {timeout:g} s",
             )
         if out.not_found:
-            return _error(args, version, out, out.stderr)
+            return _error(args, version, out, NOT_FOUND_SENTENCE, NOT_FOUND_SENTENCE)
         if out.returncode not in (EXIT_CLEAN, EXIT_RISK):
             return _error(args, version, out, f"exit {out.returncode}: {out.stderr.strip()[:500]}")
         try:
@@ -462,7 +462,19 @@ def _ranges(numbers: set[int]) -> str:
     return ", ".join(parts)
 
 
-def _error(args: list[str], version: str | None, out: Any, message: str) -> ScanResult:
+# Shown to the reader, in Vietnamese, both as the reason for the label and as the "Chưa quét" line.
+# Written without a colon so that the reader's line parser keeps the whole sentence. The frontend maps the
+# old English gap text (already in stored events) to the same Vietnamese sentence: see reasons.ts.
+NOT_FOUND_SENTENCE = (
+    "Chưa chạy được SkillSpector vì không tìm thấy chương trình. Cài SkillSpector 2.14.0 "
+    "(start-windows.cmd), hoặc đặt SILVERNEEDLE_SKILLSPECTOR_BIN, rồi chạy lại lượt."
+)
+FAILED_SENTENCE = (
+    "SkillSpector chạy lỗi nên chưa quét được skill này. Kiểm tra SkillSpector 2.14.0 rồi chạy lại lượt."
+)
+
+
+def _error(args: list[str], version: str | None, out: Any, message: str, reason: str = FAILED_SENTENCE) -> ScanResult:
     return ScanResult(
         scanner="skillspector",
         status=STATUS_ERROR,
@@ -470,6 +482,6 @@ def _error(args: list[str], version: str | None, out: Any, message: str) -> Scan
         exit_code=out.returncode,
         duration_seconds=out.duration_seconds,
         command=args,
-        coverage=Coverage(gaps=[Gap("skill", "scanner failed; nothing reliable scanned")]),
+        coverage=Coverage(gaps=[Gap("skill", reason)]),
         error=message,
     )
