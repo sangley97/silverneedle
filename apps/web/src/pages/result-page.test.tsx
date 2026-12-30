@@ -11,7 +11,7 @@ vi.mock("@/state/use-run", () => ({
 }));
 vi.mock("@/state/use-guide", () => ({ useGuide: () => ({ guide: null, error: null }) }));
 
-function render(): string {
+function render(overrides: Partial<RunState> = {}): string {
   const state: RunState = {
     ...initialRunState,
     runId: "r1",
@@ -20,6 +20,7 @@ function render(): string {
     commit: "0123456789abcdef",
     latestCommit: "0123456789abcdef",
     verdict: { label: "Chưa thấy vấn đề trong phần đã quét", scanned: [], notScanned: [], errors: [] },
+    ...overrides,
   };
   mock.state = state;
   return renderToStaticMarkup(
@@ -31,14 +32,31 @@ function render(): string {
   );
 }
 
-describe("trang kết quả: khung nhãn đứng trước trong DOM", () => {
-  it("khung nhãn bảo mật đứng trước phần hướng dẫn và hỏi đáp, cho cả điện thoại và máy tính", () => {
+describe("trang kết quả: thứ tự đọc", () => {
+  it("tiêu đề h1 và link repo đứng trước, rồi đến khung 'Nhãn bảo mật', rồi đến phần hướng dẫn và hỏi đáp", () => {
     const html = render();
+    const h1 = html.indexOf("<h1");
+    const url = html.indexOf("https://github.com/owner/example-skill");
     const aside = html.indexOf("<aside");
+    const label = html.indexOf("Nhãn bảo mật");
     const article = html.indexOf("<article");
-    expect(aside).toBeGreaterThan(-1);
-    expect(article).toBeGreaterThan(aside);
-    expect(html.indexOf("Nhãn bảo mật")).toBeLessThan(html.indexOf("Kết quả kiểm tra"));
+    expect(h1).toBeGreaterThan(-1);
+    expect(url).toBeGreaterThan(h1);
+    expect(label).toBeGreaterThan(url);
+    expect(aside).toBeLessThan(article);
+    expect(article).toBeGreaterThan(label);
+  });
+
+  it("cảnh báo 'repo có commit mới' vẫn đứng trên cùng, trước h1", () => {
+    const html = render({ latestCommit: "fedcba9876543210" });
+    expect(html.indexOf("Repo đã có commit mới")).toBeGreaterThan(-1);
+    expect(html.indexOf("Repo đã có commit mới")).toBeLessThan(html.indexOf("<h1"));
+  });
+
+  it("cảnh báo 'agent dừng sớm' vẫn đứng trên cùng, trước h1", () => {
+    const html = render({ agentStop: "max_turns" });
+    expect(html.indexOf("Agent dừng sớm")).toBeGreaterThan(-1);
+    expect(html.indexOf("Agent dừng sớm")).toBeLessThan(html.indexOf("<h1"));
   });
 
   it("trên máy tính, lưới vẫn đặt hướng dẫn ở cột trái và nhãn ở cột phải", () => {

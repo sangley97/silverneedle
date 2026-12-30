@@ -54,8 +54,12 @@ export function ResultPage() {
         </Alert>
       )}
 
-      {/* Khung nhãn đứng trước trong DOM để điện thoại và trình đọc màn hình đọc nhãn trước hướng dẫn.
-          Trên máy tính, lưới đặt hướng dẫn ở cột trái và nhãn ở cột phải, như trước. */}
+      {/* Tiêu đề và link repo đứng đầu trang, trên cả hai cột. Khung nhãn đứng ngay sau đó, rồi đến danh sách skill,
+          hướng dẫn và hỏi đáp. Trên máy tính, lưới đặt hướng dẫn ở cột trái và nhãn ở cột phải. */}
+      <header className="mb-6 space-y-2">
+        <h1 className="text-3xl font-extrabold">Kết quả kiểm tra</h1>
+        <p className="mono text-[var(--soft)]">{state.sourceUrl}</p>
+      </header>
       <div className="grid gap-8 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <aside aria-labelledby="verdict-title" className="space-y-5 rounded-md border-2 border-[var(--ink)] bg-white p-5 md:col-start-2 md:row-start-1">
           <h2 id="verdict-title" className="text-sm font-bold text-[var(--soft)]">Nhãn bảo mật</h2>
@@ -89,8 +93,6 @@ export function ResultPage() {
           <p className="mono text-[var(--muted)]">commit {state.commit ?? "không rõ"}</p>
         </aside>
         <article className="space-y-5 md:col-start-1 md:row-start-1">
-          <h1 className="text-3xl font-extrabold">Kết quả kiểm tra</h1>
-          <p className="mono text-[var(--soft)]">{state.sourceUrl}</p>
           {state.commit && <SkillList sourceUrl={state.sourceUrl} commit={state.commit} skills={state.skills} total={state.skillsTotal} />}
           <GuideView guide={guide.guide} error={guide.error} label={label} />
           <QaPanel runId={runId ?? ""} enabled={Boolean(v) && Boolean(runId)} />
