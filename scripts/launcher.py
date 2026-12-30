@@ -6,12 +6,17 @@
       A port held by another program is skipped, never stopped. Exit 1 if no port is free.
   python scripts/launcher.py wait <api_port> <web_port> [seconds]
       Exit 0 once both servers answer as SilverNeedle; exit 1 on timeout.
+  python scripts/launcher.py claude-check
+      Prints one line on whether Claude Code is installed and logged in. Always exits 0.
+      Uses `claude auth status --json` (local, no model call); its output is never printed.
 """
 
 from __future__ import annotations
 
 import json
+import shutil
 import socket
+import subprocess
 import sys
 import time
 import urllib.error
@@ -99,7 +104,59 @@ def wait(api_port: int, web_port: int, seconds: float = 60.0) -> bool:
         time.sleep(0.5)
 
 
+CLAUDE_TIMEOUT = 15.0
+CLAUDE_DOCS = "https://code.claude.com/docs/en/setup"
+
+# States of claude_status. The app runs in every state; only the agent step needs a login.
+CLAUDE_OK = "ok"
+CLAUDE_NOT_INSTALLED = "not_installed"
+CLAUDE_NOT_LOGGED_IN = "not_logged_in"
+CLAUDE_UNKNOWN = "unknown"
+
+CLAUDE_MESSAGES = {
+    CLAUDE_OK: "Claude Code đã cài và đã đăng nhập.",
+    CLAUDE_NOT_INSTALLED: (
+        "CHƯA CÀI Claude Code. App vẫn mở và quét được, nhưng điều tra, hướng dẫn và hỏi đáp sẽ không chạy. "
+        f"Cài theo hướng dẫn chính thức: {CLAUDE_DOCS} . Cài xong, mở cửa sổ mới rồi chạy lại file này."
+    ),
+    CLAUDE_NOT_LOGGED_IN: (
+        "CHƯA ĐĂNG NHẬP Claude Code. App vẫn mở và quét được, nhưng điều tra, hướng dẫn và hỏi đáp sẽ không chạy. "
+        "Cách sửa: mở cửa sổ lệnh mới, chạy 'claude auth login' và làm theo hướng dẫn."
+    ),
+    CLAUDE_UNKNOWN: (
+        "Chưa kiểm tra được trạng thái đăng nhập Claude Code. Nếu điều tra, hướng dẫn hoặc hỏi đáp bị lỗi, "
+        "chạy 'claude auth login' để đăng nhập lại."
+    ),
+}
+
+
+def claude_status(binary: str | None, run: Callable[..., object] | None = None) -> str:
+    """Login state from `claude auth status --json`. Local command: it makes no model call and
+    its output is never printed, so account details stay out of the window."""
+    if binary is None:
+        return CLAUDE_NOT_INSTALLED
+    run = run or subprocess.run
+    try:
+        proc = run([binary, "auth", "status", "--json"], capture_output=True, text=True, encoding="utf-8",
+                   timeout=CLAUDE_TIMEOUT, check=False)
+    except subprocess.TimeoutExpired:
+        return CLAUDE_UNKNOWN
+    except OSError:
+        return CLAUDE_UNKNOWN
+    try:
+        info = json.loads(proc.stdout)
+    except (ValueError, TypeError):
+        return CLAUDE_UNKNOWN
+    if not isinstance(info, dict) or not isinstance(info.get("loggedIn"), bool):
+        return CLAUDE_UNKNOWN
+    return CLAUDE_OK if info["loggedIn"] else CLAUDE_NOT_LOGGED_IN
+
+
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["claude-check"]:
+        state = claude_status(shutil.which("claude"))
+        print(CLAUDE_MESSAGES[state])
+        return 0  # a missing or logged-out Claude Code is reported, never a reason to stop the app
     if argv[:1] == ["pick"]:
         try:
             values = pick()
