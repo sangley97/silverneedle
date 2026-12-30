@@ -123,3 +123,58 @@ def test_free_ports_are_not_probed():
     port, running = L.choose([free], probe, "API")
     assert (port, running) == (free, False)
     assert probed == []  # a free port needs no HTTP request
+
+
+# claude-check: the fake binary and run() below stand in for Claude Code. No real claude runs here.
+
+FAKE_EMAIL = "tester@example.invalid"
+
+
+def _fake_run(stdout="", returncode=0, exc=None):
+    def run(args, **kwargs):
+        assert args[1:] == ["auth", "status", "--json"]  # local status command, nothing else
+        if exc is not None:
+            raise exc
+        return type("Proc", (), {"stdout": stdout, "returncode": returncode})()
+    return run
+
+
+def test_claude_missing_is_reported_as_not_installed():
+    assert L.claude_status(None) == L.CLAUDE_NOT_INSTALLED
+
+
+def test_logged_in_is_ok():
+    run = _fake_run(json.dumps({"loggedIn": True, "email": FAKE_EMAIL}))
+    assert L.claude_status("claude", run) == L.CLAUDE_OK
+
+
+def test_logged_out_is_not_logged_in():
+    run = _fake_run(json.dumps({"loggedIn": False}), returncode=1)
+    assert L.claude_status("claude", run) == L.CLAUDE_NOT_LOGGED_IN
+
+
+def test_unreadable_output_is_unknown_not_ok():
+    assert L.claude_status("claude", _fake_run("not json")) == L.CLAUDE_UNKNOWN
+    assert L.claude_status("claude", _fake_run(json.dumps({"loggedIn": "yes"}))) == L.CLAUDE_UNKNOWN
+    assert L.claude_status("claude", _fake_run("[]")) == L.CLAUDE_UNKNOWN
+
+
+def test_timeout_and_os_error_are_unknown():
+    import subprocess as sp
+    assert L.claude_status("claude", _fake_run(exc=sp.TimeoutExpired("claude", 1))) == L.CLAUDE_UNKNOWN
+    assert L.claude_status("claude", _fake_run(exc=OSError("boom"))) == L.CLAUDE_UNKNOWN
+
+
+def test_claude_check_prints_fixed_message_and_never_account_data(monkeypatch, capsys):
+    monkeypatch.setattr(L.shutil, "which", lambda name: "fake-claude")
+    monkeypatch.setattr(L.subprocess, "run", _fake_run(json.dumps({"loggedIn": True, "email": FAKE_EMAIL})))
+    assert L.main(["claude-check"]) == 0
+    out = capsys.readouterr().out
+    assert out.strip() == L.CLAUDE_MESSAGES[L.CLAUDE_OK]
+    assert FAKE_EMAIL not in out and "fake-claude" not in out
+
+
+def test_claude_check_always_exits_zero_even_when_missing(monkeypatch, capsys):
+    monkeypatch.setattr(L.shutil, "which", lambda name: None)
+    assert L.main(["claude-check"]) == 0
+    assert "CHƯA CÀI" in capsys.readouterr().out

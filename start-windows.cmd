@@ -21,6 +21,11 @@ if errorlevel 1 (
   goto end_fail
 )
 
+rem --- 1b. Claude Code: only report. The app still starts without it (the scan works; the agent step needs it).
+set "PYTHONIOENCODING=utf-8"
+python scripts\launcher.py claude-check
+set "PYTHONIOENCODING="
+
 rem --- 2. Python environment. The marker file is written only after pip succeeded. ------------
 if not exist ".venv\.sn-installed" (
   echo Dang tao moi truong Python va cai goi cho API ^(lan dau, mat vai phut^)...
