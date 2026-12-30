@@ -3,6 +3,7 @@
 import type { SilverNeedleEvent } from "@/domain/types";
 import { parseGuide, type GuideResponse } from "@/domain/guide";
 import { parseQaRow, type QaRow } from "@/domain/qa";
+import { parseLibraryRows, type LibraryRow } from "@/domain/library";
 
 export interface Snapshot {
   run_id: string;
@@ -170,4 +171,18 @@ export async function stopQuestion(runId: string, qid: string): Promise<"ok" | "
   } catch {
     return "error";
   }
+}
+
+// Thư viện: các lượt đã có kết luận, chỉ đọc (GET /api/runs).
+export async function listLibrary(): Promise<{ ok: true; rows: LibraryRow[] } | { ok: false; message: string }> {
+  let res: Response;
+  try {
+    res = await fetch("/api/runs");
+  } catch {
+    return { ok: false, message: NOT_CONNECTED };
+  }
+  if (!res.ok) return { ok: false, message: await readError(res) };
+  const rows = parseLibraryRows(await res.json());
+  if (!rows) return { ok: false, message: "Thư viện trả về không đúng dạng." };
+  return { ok: true, rows };
 }

@@ -44,6 +44,10 @@ CREATE INDEX IF NOT EXISTS events_run_seq ON events (run_id, seq);
 
 MAX_SEQ = 2**63 - 1  # SQLite INTEGER limit; larger cursors are rejected by the API.
 
+# The event types that decide a library row: who started the run, how it ended (or was reopened),
+# which commit was scanned, and the verdict.
+LIBRARY_EVENT_TYPES = ("run.created", "run.resumed", "run.finished", "source.fetched", "verdict.decided")
+
 
 class EventError(ValueError):
     """Raised when an event is malformed. Nothing is written."""
@@ -274,6 +278,20 @@ class EventStore:
                 (run_id, after_seq, limit),
             ).fetchall()
         return [_row_to_event(r) for r in rows]
+
+    def library_events(self) -> dict[str, list[Event]]:
+        """Only the events the library needs (start, end, source, verdict) of every run, grouped by run.
+        Read-only: one SELECT, nothing is written. Each run's list keeps the seq order."""
+        placeholders = ",".join("?" for _ in LIBRARY_EVENT_TYPES)
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM events WHERE type IN ({placeholders}) ORDER BY seq",
+                LIBRARY_EVENT_TYPES,
+            ).fetchall()
+        grouped: dict[str, list[Event]] = {}
+        for row in rows:
+            grouped.setdefault(row["run_id"], []).append(_row_to_event(row))
+        return grouped
 
     def last_seq(self, run_id: str) -> int:
         with self._connect() as conn:

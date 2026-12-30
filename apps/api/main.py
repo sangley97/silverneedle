@@ -264,6 +264,36 @@ def _label_facts(events: list[Event]) -> tuple[str, str, tuple[str, ...]]:
     return label_text, key, tuple(reasons)
 
 
+def _library_rows(grouped: dict[str, list[Event]]) -> list[dict[str, Any]]:
+    """One row per (link, commit): the latest run that has a verdict. Runs still going, runs with no verdict
+    and runs with no scanned commit are left out. Only the event log is read; nothing is written."""
+    latest: dict[tuple[str, str], tuple[int, dict[str, Any]]] = {}
+    for run_id, events in grouped.items():
+        snap = _snapshot(events)
+        if snap is None or snap["status"] == "running" or not snap["commit"]:
+            continue
+        verdicts = [e for e in events if e.type == "verdict.decided"]
+        if not verdicts:
+            continue
+        verdict = verdicts[-1]
+        try:
+            label = Label(verdict.data["label"]).name
+        except ValueError:
+            continue
+        key = (snap["source_url"], snap["commit"])
+        if key in latest and latest[key][0] > verdict.seq:
+            continue
+        latest[key] = (verdict.seq, {
+            "run_id": run_id,
+            "source_url": snap["source_url"],
+            "kind": snap["kind"],
+            "label": label,
+            "commit": snap["commit"],
+            "checked_at": verdict.ts,
+        })
+    return [row for _, row in sorted(latest.values(), key=lambda item: item[0], reverse=True)]
+
+
 def _memory_note(qa_dir: Path) -> dict[str, Any] | None:
     """What happened to the memory of one question: the save outcome and the number of lines read. No memory text."""
     try:
@@ -363,6 +393,12 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
     async def health() -> dict[str, str]:
         # The launcher uses this to tell a SilverNeedle API from another program on the same port.
         return {"app": "silverneedle", "version": app.version}
+
+    @app.get("/api/runs")
+    async def list_runs(store: EventStore = Depends(get_store)) -> list[dict[str, Any]]:
+        """The library: the latest concluded run of each link and commit, newest first. Read-only."""
+        grouped = await run_in_threadpool(store.library_events)
+        return _library_rows(grouped)
 
     @app.get("/api/runs/{run_id}")
     async def get_run(run_id: str, store: EventStore = Depends(get_store)) -> dict[str, Any]:
