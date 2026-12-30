@@ -90,7 +90,7 @@ def test_retrieved_passages_with_their_line_ranges_go_into_the_context(source, t
     _answer(_inp(source, "Skill này dùng để làm gì?"), tmp_path, model)
     prompt = model.prompts[0][0]
     assert "<passages>" in prompt
-    assert "[SKILL.md, dòng 1-5]" in prompt  # the file is one section, so one chunk
+    assert "[SKILL.md:1-5 | SKILL.md, dòng 1-5 | mục: Tóm tắt | ngày: không rõ]" in prompt  # one section, one chunk
     assert "   3| Dùng để tóm tắt văn bản." in prompt
 
 
@@ -100,7 +100,7 @@ def test_only_the_top_passages_go_into_the_context_even_when_many_sections_match
     model = Scripted(_j(ANSWER_OK), _j(REVIEW_OK))
     _answer(_inp(source, "Skill này dùng để tóm tắt văn bản như thế nào?"), tmp_path, model)
     prompt = model.prompts[0][0]
-    assert prompt.count("[SKILL.md, dòng ") == 3
+    assert prompt.count("| SKILL.md, dòng ") == 3
 
 
 def test_passage_text_cannot_close_the_passages_tag(source, tmp_path):

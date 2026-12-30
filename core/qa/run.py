@@ -407,7 +407,9 @@ def passages_text(hits: list[Hit]) -> str:
     for hit in hits:
         chunk = hit.chunk
         rows = [f"{number:>4}| {line}" for number, line in enumerate(chunk.text.split("\n"), start=chunk.start)]
-        blocks.append(f"[{chunk.file}, dòng {chunk.start}-{chunk.end}]\n" + "\n".join(rows))
+        head = (f"[{chunk.id} | {chunk.file}, dòng {chunk.start}-{chunk.end} | "
+                f"mục: {chunk.title or 'không rõ'} | ngày: {chunk.date or 'không rõ'}]")
+        blocks.append(head + "\n" + "\n".join(rows))
     return "\n\n".join(blocks)
 
 
