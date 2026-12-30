@@ -367,7 +367,7 @@ def test_model_and_tool_calls_are_logged_one_by_one(store, tmp_path):
     models = _data(events, "model.called")
     assert models == [{
         "model": "claude-test", "input_tokens": 10, "cache_read_tokens": 5, "cache_write_tokens": 3,
-        "output_tokens": 7, "duration_ms": 500, "attempt": 2,
+        "output_tokens": 7, "duration_ms": 500, "attempt": 2, "cost_usd": 0.0,
     }]
     tools = [e for e in events if e.type == "tool.finished"]
     assert [(e.data["tool"], e.data["status"]) for e in tools] == [

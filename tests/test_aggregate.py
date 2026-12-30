@@ -149,6 +149,26 @@ def test_a_reply_that_is_not_json_is_a_failed_round_and_is_revised():
     assert agg.rounds[1]["grade"]["passed"]
 
 
+def test_the_published_draft_is_the_one_with_fewest_failures_not_the_last_one():
+    # Round 0 has 2 failures (an invented location and an uncovered finding). The revisions are worse: 3 each.
+    first = {"claims": [claim("a.py", 3, "HIGH", "Đọc khoá."), claim("zz.py", 1, "HIGH", "bịa")]}
+    worse = {"claims": [claim("a.py", 3, "HIGH", "Bản sửa."), claim("zz.py", 1, "HIGH", "bịa"),
+                        claim("yy.py", 2, "LOW", "bịa")]}
+    model = Scripted([reply(first), reply(worse), reply(worse), reply(worse)])
+    agg = run(model)
+    assert [len(r["grade"]["failures"]) for r in agg.rounds] == [2, 3, 3, 3]
+    assert agg.published_round == 0
+    assert [c.text for c in agg.published if c.file == "a.py"] == ["Đọc khoá."]
+    assert {c.file for c in agg.published} == {"a.py", "b.py"}  # the invented names are not published
+
+
+def test_when_no_draft_parses_nothing_is_published_from_the_model():
+    model = Scripted([reply("không phải JSON")] * 4)
+    agg = run(model)
+    assert agg.published_round is None
+    assert agg.published_from == {"model": 0, "deterministic": 2}
+
+
 def test_a_failed_model_call_stops_the_loop_and_publishes_the_deterministic_text():
     model = Scripted([ModelError("permanent", transient=False)])
     agg = run(model)

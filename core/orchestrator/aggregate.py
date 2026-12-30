@@ -96,6 +96,7 @@ class Aggregate:
     rounds: list[dict[str, Any]]  # one entry per graded draft: round, grade, claims as the model wrote them
     published: list[Claim]  # what goes out: grounded model claims plus deterministic sentences
     published_from: dict[str, int]  # {"model": n, "deterministic": n}
+    published_round: int | None = None  # the draft whose claims were used; None when no draft parsed
 
 
 def items_from(outcome: Outcome) -> list[Item]:
@@ -198,6 +199,11 @@ def aggregate(
     rounds: list[dict[str, Any]] = []
     failures: list[str] | None = None
     claims: list[Claim] = []
+    # The best draft is the parsed one with the fewest grading failures (the earliest on a tie), not the last one:
+    # a revision can make a draft worse, and the reader sees only what is published.
+    best_claims: list[Claim] = []
+    best_failures: int | None = None
+    best_round: int | None = None
     for round_no in range(MAX_REVIEW_ROUNDS + 1):
         spent = budget.exhausted() if budget is not None else None
         if spent:  # no call at all, not even for the first draft; the deterministic sentences publish
@@ -219,6 +225,8 @@ def aggregate(
         else:
             claims = parsed
             g = grade(claims, items, source_text)
+            if best_failures is None or len(g.failures) < best_failures:
+                best_claims, best_failures, best_round = claims, len(g.failures), round_no
         rounds.append({"round": round_no, "grade": g.to_dict(),
                        "claims": [_claim_dict(c) for c in claims]})
         if log is not None:
@@ -227,8 +235,8 @@ def aggregate(
         if g.passed:
             break
         failures = g.failures
-    published, source = _publish(items, claims, source_text)
-    return Aggregate(items=items, rounds=rounds, published=published, published_from=source)
+    published, source = _publish(items, best_claims, source_text)
+    return Aggregate(items=items, rounds=rounds, published=published, published_from=source, published_round=best_round)
 
 
 def _publish(items: list[Item], claims: list[Claim], source_text: str) -> tuple[list[Claim], dict[str, int]]:

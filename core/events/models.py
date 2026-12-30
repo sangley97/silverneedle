@@ -114,6 +114,9 @@ class ModelCalled(_Data):
     output_tokens: int = Field(ge=0)
     duration_ms: int = Field(ge=0)
     attempt: int = Field(ge=1)
+    # What the claude CLI reported for this call (total_cost_usd). None when the CLI did not report one,
+    # for example for an older event or a call that the CLI answered without a cost.
+    cost_usd: float | None = Field(default=None, ge=0)
 
 
 class AgentFinished(_Data):
