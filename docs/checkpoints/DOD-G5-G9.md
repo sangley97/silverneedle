@@ -4,7 +4,7 @@ PR này đổi prompt của answerer: hiển thị id, mục, ngày; quy tắc �
 
 Ghi chú về mã: H01, H02 (G8) và R01, R02 (G9) là mã case của roadmap gốc. Chúng không phải file `docs/checkpoints/H01.md`, `H02.md` hay `R01.md` của repo.
 
-Trang roadmap được đọc qua web-fetch và tóm lại, nên ý được diễn đạt lại; chỉ trích ngắn. Các trang chính thức được đọc qua web-fetch, và mỗi nguồn ghi ngay trong mục.
+Ý lấy từ roadmap và từ tài liệu chính thức được diễn đạt lại, chỉ trích ngắn. Mỗi nguồn ghi ngay trong mục.
 
 ## G5 AG13: chọn topology
 
@@ -13,7 +13,7 @@ Trang roadmap được đọc qua web-fetch và tóm lại, nên ý được di�
 | Single agent | Mặc định. Một vòng lặp chỉ đọc, mỗi lượt đúng một lệnh model. | `core/harness/loop.py` (docstring), `core/harness/claude_cli.py` |
 | Supervisor | `core/orchestrator/` (route → dispatch → aggregate). Đã đo ở O01, không chọn làm mặc định. | `docs/checkpoints/O01.md` |
 | Hierarchical | Không có. Chưa đo. | — |
-| Handoffs | Không có chuyển quyền giữa các agent. `handoff.requested` chỉ chuyển cho người. | `core/events/models.py:52`, `core/workflow/check.py:533` |
+| Handoffs | Không có chuyển quyền giữa các agent. `handoff.requested` chỉ chuyển cho người. | `core/events/models.py:52`, `core/workflow/check.py:535` |
 
 **Chọn single agent.** O01 cho cùng nhãn với một agent ở 90/90 lượt, nhưng không tốt hơn mốc, và tốn khoảng 1,8 lần lượt model và token. Kết luận của O01: đường mặc định giữ một agent (`docs/checkpoints/O01.md:116`).
 
@@ -128,7 +128,7 @@ File: `evals/calibration/ag12-scoring-sheet.csv`. 30 câu trả lời có điể
 
 Mọi số lấy từ file trong `evals/results/`. Trước = commit `476d113` (main), chạy hai lần. Ba variant là các commit cộng dồn trên PR này: a (header), b (a + quy tắc ngày), c (b + quy tắc dừng và ngân sách). Mỗi variant chạy hai lần.
 
-**Quy tắc gộp** (theo yêu cầu): mỗi lần chạy của variant không kém lần trước tệ nhất của main quá một ca ở số ca trả lời và số ca không có đáp án, và tỉ lệ grounded không thấp hơn quá một điểm phần trăm.
+**Quy tắc gộp**: mỗi lần chạy của variant không kém lần trước tệ nhất của main quá một ca ở số ca trả lời và số ca không có đáp án, và tỉ lệ grounded không thấp hơn quá một điểm phần trăm.
 
 **RAG** (`evals/rag/run.py`, 52 ca). Số trong ngoặc là số ca hoặc số điểm.
 
@@ -151,6 +151,15 @@ Mọi số lấy từ file trong `evals/results/`. Trước = commit `476d113` (
 
 PR này gộp variant c, trong đó có cả a và b, vì c là trạng thái cộng dồn đã được đo. a và b đứng riêng không đạt; nếu chủ repo muốn bỏ riêng quy tắc ngày (b) thì phải đo lại.
 
+**Đo lại variant c trước khi gộp** (hai lần nữa, `rag-live-g9-c-3.json` và `rag-live-g9-c-4.json`):
+
+| Lần | recall@3 | answer | grounded | no_answer |
+|---|---|---|---|---|
+| c, lần 3 | 97,6 | 97,6 (40/41) | 89,6 (43/48) | 90,9 (10/11) |
+| c, lần 4 | 97,6 | 100,0 (41/41) | 90,2 (46/51) | 81,8 (9/11) |
+
+Cả hai lần vẫn trong quy tắc gộp, nhưng mỗi lần có một câu không có đáp án dừng ở trạng thái `failed` (n04 và n03), điều không thấy ở hai lần trước của main. Để biết có phải do giới hạn 8 lượt hay không, 11 câu không có đáp án được chạy thêm 4 lần với mỗi mức ngân sách: 7 bước đạt 43/44, không lần nào hết lượt; 11 bước đạt 35/44, có 2 lần `failed` vì câu trả lời sai định dạng. Vậy giới hạn 7 bước không phải là nguyên nhân. Kết quả thăm dò này không lưu thành file.
+
 **Ngưỡng của bộ đo** (`evals/thresholds.json`, `evals/rag/questions.json`): grounded ≥ 90 và no_answer = 100. Trước 1 đạt cả hai. c lần 2 đạt grounded 90,2 nhưng no_answer 90,9. Không lần nào ngoài trước 1 đạt no_answer = 100. Đây là số thật; không đổi ngưỡng.
 
 **Giả thuyết câu "two sources" làm giảm số:** chưa kiểm tra trực tiếp vì không chạy lại prompt của PR #42. Các dao động vẫn có ở a và b, nơi câu hai nguồn đã bỏ, nên câu đó không phải nguyên nhân duy nhất. Dao động giữa hai lần "trước" cũng lớn (grounded 93,9 so với 88,2), nên hai lần đo không đủ để tách tác động nhỏ.
@@ -163,7 +172,7 @@ PR này gộp variant c, trong đó có cả a và b, vì c là trạng thái c�
 
 ## Chưa làm, và vì sao
 
-- Approved stack: để trống theo yêu cầu.
+- Approved stack: để trống, chờ chủ repo xác nhận.
 - Score scale của bảng G6: chủ repo đặt.
 - Quy tắc "tìm nguồn thứ hai" là câu trong prompt, không được code kiểm.
 - Không đo lại prompt của PR #42 riêng; hai lần đo mỗi bên quá ít để tách tác động nhỏ.
