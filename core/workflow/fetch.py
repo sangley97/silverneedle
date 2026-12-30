@@ -161,6 +161,7 @@ def _clone_and_measure(url: str, link: RepoLink, dest: Path, timeout: float, env
     head = subprocess.run(
         ["git", *GIT_OPTIONS, "-C", str(dest), "rev-parse", "HEAD"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, check=False, env=env,
+        stdin=subprocess.DEVNULL,
     )
     commit = head.stdout.strip()
     if head.returncode != 0 or not _COMMIT.match(commit):
@@ -181,7 +182,7 @@ def _git(args: list[str], dest: Path, timeout: float, env: dict[str, str]) -> su
         return subprocess.run(
             ["git", *GIT_OPTIONS, "-C", str(dest), *args],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
-            timeout=timeout, check=False, env=env,
+            timeout=timeout, check=False, env=env, stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired as exc:
         raise FetchError(f"tải repo quá {timeout:g} giây") from exc
@@ -197,7 +198,7 @@ def _clone_branch(url: str, link: RepoLink, dest: Path, timeout: float, env: dic
             ["git", *GIT_OPTIONS, "clone", "--depth", "1", "--single-branch", "--no-tags", "--quiet",
              *branch, url, str(dest)],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
-            timeout=timeout, check=False, env=env,
+            timeout=timeout, check=False, env=env, stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired as exc:
         raise FetchError(f"tải repo quá {timeout:g} giây") from exc
@@ -214,6 +215,7 @@ def _fetch_commit(url: str, sha: str, dest: Path, timeout: float, env: dict[str,
         proc = subprocess.run(
             ["git", *GIT_OPTIONS, "init", "--quiet", str(dest)],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False, env=env,
+            stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired as exc:
         raise FetchError(f"tải repo quá {timeout:g} giây") from exc
