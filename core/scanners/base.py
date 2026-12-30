@@ -105,6 +105,9 @@ def run_command(
             encoding="utf-8",
             errors="replace",
             cwd=str(cwd) if cwd else None,
+            # SkillSpector reads stdin and waits for it to close. Inherited from the API window
+            # that never closes, a scan stalls until its timeout, so the child gets no stdin.
+            stdin=subprocess.DEVNULL,
         )
     except FileNotFoundError:
         return CommandOutput(
