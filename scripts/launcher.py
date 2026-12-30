@@ -105,7 +105,7 @@ def wait(api_port: int, web_port: int, seconds: float = 60.0) -> bool:
 
 
 CLAUDE_TIMEOUT = 15.0
-CLAUDE_DOCS = "https://code.claude.com/docs/en/cli-reference"
+CLAUDE_DOCS = "https://code.claude.com/docs/en/setup"
 
 # States of claude_status. The app runs in every state; only the agent step needs a login.
 CLAUDE_OK = "ok"
@@ -116,15 +116,15 @@ CLAUDE_UNKNOWN = "unknown"
 CLAUDE_MESSAGES = {
     CLAUDE_OK: "Claude Code đã cài và đã đăng nhập.",
     CLAUDE_NOT_INSTALLED: (
-        "CHƯA CÀI Claude Code. Bước agent (điều tra) sẽ không chạy được. "
+        "CHƯA CÀI Claude Code. App vẫn mở và quét được, nhưng điều tra, hướng dẫn và hỏi đáp sẽ không chạy. "
         f"Cài theo hướng dẫn chính thức: {CLAUDE_DOCS} . Cài xong, mở cửa sổ mới rồi chạy lại file này."
     ),
     CLAUDE_NOT_LOGGED_IN: (
-        "CHƯA ĐĂNG NHẬP Claude Code. Bước agent (điều tra) sẽ không chạy được. "
+        "CHƯA ĐĂNG NHẬP Claude Code. App vẫn mở và quét được, nhưng điều tra, hướng dẫn và hỏi đáp sẽ không chạy. "
         "Cách sửa: mở cửa sổ lệnh mới, chạy 'claude auth login' và làm theo hướng dẫn."
     ),
     CLAUDE_UNKNOWN: (
-        "Chưa kiểm tra được trạng thái đăng nhập Claude Code. Nếu bước điều tra lỗi, "
+        "Chưa kiểm tra được trạng thái đăng nhập Claude Code. Nếu điều tra, hướng dẫn hoặc hỏi đáp bị lỗi, "
         "chạy 'claude auth login' để đăng nhập lại."
     ),
 }
@@ -137,7 +137,7 @@ def claude_status(binary: str | None, run: Callable[..., object] | None = None) 
         return CLAUDE_NOT_INSTALLED
     run = run or subprocess.run
     try:
-        proc = run([binary, "auth", "status", "--json"], capture_output=True, text=True,
+        proc = run([binary, "auth", "status", "--json"], capture_output=True, text=True, encoding="utf-8",
                    timeout=CLAUDE_TIMEOUT, check=False)
     except subprocess.TimeoutExpired:
         return CLAUDE_UNKNOWN
