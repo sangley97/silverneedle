@@ -122,7 +122,7 @@ File: `evals/calibration/ag12-scoring-sheet.csv`. 30 câu trả lời có điể
 - `model.called` có thêm `cost_usd`, lấy từ `total_cost_usd` của claude CLI (`core/events/models.py`, `core/workflow/check.py`). Nếu CLI không trả về thì để `null`. Sự kiện cũ vẫn hợp lệ.
 - Lệnh báo cáo: `python -m core.events.report --db <run-log.sqlite> [--run <run_id>] [--json]`. Đọc log ở chế độ chỉ đọc. In một dòng cho mỗi lượt model (run, seq, actor, model, input, cache_read, cache_write, output, cost_usd) và tổng cộng. Test: `tests/test_cost_report.py`.
 
-**Approved stack:** để trống. Chủ repo sẽ xác nhận.
+**Approved stack** (chủ repo xác nhận ngày 30/12/2026): Python 3.12, FastAPI, SQLite, SkillSpector, Claude Code CLI với model `claude-haiku-5-5`, không dùng API key.
 
 ## Đo (PR này)
 
@@ -172,7 +172,7 @@ Cả hai lần vẫn trong quy tắc gộp, nhưng mỗi lần có một câu kh
 
 ## Chưa làm, và vì sao
 
-- Approved stack: để trống, chờ chủ repo xác nhận.
+- Hiệu chỉnh với điểm người chấm (G6 AG12): chưa làm. Bảng 30 câu đã có, cột điểm để trống.
 - Score scale của bảng G6: chủ repo đặt.
 - Quy tắc "tìm nguồn thứ hai" là câu trong prompt, không được code kiểm.
 - Không đo lại prompt của PR #42 riêng; hai lần đo mỗi bên quá ít để tách tác động nhỏ.
