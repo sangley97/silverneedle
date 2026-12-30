@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { LabelBadge } from "@/components/label-badge";
 import { LABELS } from "@/domain/labels";
-import { checkedDate, KIND_TEXT, linkText, shortCommit } from "@/domain/library";
+import { checkedDate, linkText, shortCommit } from "@/domain/library";
 import { useLibrary } from "@/state/use-library";
 
 // Thư viện: chỉ các lượt đã có kết luận, đọc từ event log qua GET /api/runs.
@@ -45,7 +45,6 @@ export function LibraryPage() {
             <thead className="bg-slate-50 text-left">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">Link</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Loại</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Nhãn</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Commit</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Ngày kiểm tra</th>
@@ -60,7 +59,6 @@ export function LibraryPage() {
                       {linkText(r.sourceUrl)}
                     </a>
                   </td>
-                  <td className="px-4 py-3">{KIND_TEXT[r.kind]}</td>
                   <td className="px-4 py-3"><LabelBadge label={r.label} /></td>
                   <td className="mono px-4 py-3" title={r.commit}>{shortCommit(r.commit)}</td>
                   <td className="px-4 py-3 whitespace-nowrap">{checkedDate(r.checkedAt)}</td>

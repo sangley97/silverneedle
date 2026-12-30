@@ -15,16 +15,14 @@ describe("parseLibraryRow", () => {
     expect(parseLibraryRow(GOOD)).toEqual({
       runId: GOOD.run_id,
       sourceUrl: GOOD.source_url,
-      kind: "skill",
       label: "NO_ISSUES_SEEN",
       commit: GOOD.commit,
       checkedAt: GOOD.checked_at,
     });
   });
 
-  it("bỏ dòng có nhãn lạ, loại lạ, hoặc thiếu trường", () => {
+  it("bỏ dòng có nhãn lạ hoặc thiếu trường", () => {
     expect(parseLibraryRow({ ...GOOD, label: "NHAN_LA" })).toBeNull();
-    expect(parseLibraryRow({ ...GOOD, kind: "app" })).toBeNull();
     expect(parseLibraryRow({ ...GOOD, commit: undefined })).toBeNull();
     expect(parseLibraryRow(null)).toBeNull();
     expect(parseLibraryRow("chuỗi")).toBeNull();
@@ -40,9 +38,11 @@ describe("parseLibraryRows", () => {
 });
 
 describe("hiển thị", () => {
-  it("commit rút gọn 7 ký tự, ngày lấy từ dấu thời gian", () => {
+  it("commit rút gọn 7 ký tự, ngày theo giờ của người xem", () => {
     expect(shortCommit(GOOD.commit)).toBe("0123456");
-    expect(checkedDate(GOOD.checked_at)).toBe("2026-12-30");
+    expect(checkedDate(GOOD.checked_at, "UTC")).toMatch(/^30\D12\D2026$/);
+    // 22:41 giờ UTC là sáng hôm sau ở Việt Nam.
+    expect(checkedDate("2026-12-30T22:41:36+00:00", "Asia/Ho_Chi_Minh")).toMatch(/^31\D12\D2026$/);
     expect(checkedDate("không rõ")).toBe("");
   });
 
