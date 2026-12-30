@@ -105,7 +105,7 @@ class ClaudeCli:
         """Version string printed by the claude binary, read once."""
         if self._cli_version is None:
             try:
-                proc = subprocess.run([self.binary, "--version"], capture_output=True, text=True,
+                proc = subprocess.run([self.binary, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
                                       encoding="utf-8", errors="replace", timeout=60, check=False)
                 self._cli_version = proc.stdout.strip() or "unknown"
             except (OSError, subprocess.TimeoutExpired):

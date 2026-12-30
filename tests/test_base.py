@@ -34,7 +34,7 @@ def test_missing_program_is_reported_and_not_raised():
 
 
 def test_run_command_gives_the_child_no_stdin(monkeypatch):
-    """SkillSpector waits for stdin to close. A child that inherits the API window's stdin
+    """SkillSpector waits for stdin to close. A child that inherits an open stdin pipe
     stalls until the scan times out, so run_command must pass stdin=DEVNULL."""
     seen = {}
     real_popen = subprocess.Popen

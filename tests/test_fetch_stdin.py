@@ -1,5 +1,5 @@
-"""git runs in the background of the API window. It must not inherit that window's stdin:
-the Vite server in the same window reads it, and a clone then stalled until the 120 s limit."""
+"""git must not inherit the stdin of the API. When another program starts start-windows.cmd with an open
+stdin pipe, a clone stalled until the 120 s limit. A double-clicked console window did not show this."""
 import os
 import shutil
 import subprocess
