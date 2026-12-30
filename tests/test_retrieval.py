@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from core.retrieval.chunk import MAX_CHUNK_CHARS, chunk_lines
+from core.retrieval.chunk import MAX_CHUNK_CHARS, chunk_lines, file_date
 from core.retrieval.index import Index, build_index, folder_chunks, retrieve
 
 FIXTURE = Path(__file__).resolve().parent.parent / "evals" / "fixtures" / "rag" / "doi-don-vi"
@@ -101,3 +101,42 @@ def test_version_numbers_stay_one_word_and_are_searchable():
     chunks = chunk_lines("c.md", ["## 1.4.0", "- Thêm nhiệt độ Kelvin.", "", "## 1.3.0", "- Thêm lệnh đổi."])
     top = Index(chunks).search("Phiên bản 1.4.0 thêm gì?", k=1)
     assert top and top[0].chunk.start == 1
+
+
+def test_chunk_id_is_unique_and_the_title_is_the_nearest_heading_above_it():
+    lines = ["# Phần một", "", "chữ", "", "## Con", "", "chữ hai", "", "# Phần hai", "", "chữ ba"]
+    chunks = chunk_lines("doc.md", lines)
+    assert [c.id for c in chunks] == ["doc.md:1-3", "doc.md:5-7", "doc.md:9-11"]
+    assert len({c.id for c in chunks}) == len(chunks)
+    assert [c.title for c in chunks] == ["Phần một", "Con", "Phần hai"]
+
+
+def test_chunk_before_any_heading_has_no_title():
+    chunks = chunk_lines("doc.md", ["chữ đầu", "", "# Sau"])
+    assert [(c.title, c.date) for c in chunks] == [("", None), ("Sau", None)]
+
+
+@pytest.mark.parametrize("line, expected", [
+    ("date: 2024-05-03", "2024-05-03"),
+    ("**Date:** 2021-07-09", "2021-07-09"),
+    ("Cập nhật: 03/05/2023", "2023-05-03"),
+    ("- Ngày cập nhật: 1/2/2022", "2022-02-01"),
+    ("date: 2024-02-30", None),  # not a real day
+    ("no date here 2020-01-01", None),  # the date is not labelled
+    ("Ngày 2020-01-01 là ngày phát hành", None),  # a date in running text is not the file's date
+])
+def test_file_date_comes_only_from_a_labelled_line_and_is_a_real_day(line, expected):
+    assert file_date([line]) == expected
+
+
+def test_file_date_is_read_from_the_first_lines_only():
+    lines = ["# Tiêu đề"] + [""] * 40 + ["date: 2024-05-03"]
+    assert file_date(lines) is None
+
+
+def test_chunks_of_one_file_share_its_date_and_the_fixture_has_none(tmp_path):
+    chunks = chunk_lines("log.md", ["---", "date: 2024-05-03", "---", "# A", "x", "", "# B", "y"])
+    assert {c.date for c in chunks} == {"2024-05-03"}
+    fixture_chunks = folder_chunks(FIXTURE)
+    assert fixture_chunks and all(c.date is None for c in fixture_chunks)
+    assert all(c.id.startswith(c.file + ":") for c in fixture_chunks)

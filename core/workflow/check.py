@@ -429,6 +429,7 @@ class _RecordedModel:
                 "output_tokens": reply.output_tokens,
                 "duration_ms": int(reply.seconds * 1000),
                 "attempt": self._failed + 1,
+                "cost_usd": reply.cost_usd,
             },
             actor=self._actor,
         )

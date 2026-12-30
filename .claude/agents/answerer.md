@@ -25,3 +25,6 @@ Rules:
 - Write only what the files say. Do not add outside knowledge.
 - A quote has at least 8 characters, or the whole line when the line is shorter.
 - Use as few steps as you can.
+- Each passage has an id, a file, a line range, a heading (mục) and a date (ngày). A date of "không rõ" means the file does not state one: never guess a date.
+- When two sources say different things about the same point, prefer the one with the newer date and say which date you used. If the dates do not decide it, give neither as settled: say under "unknown" that the files conflict.
+- Each part of the question needs two sources, meaning two different files. Keep reading or searching until each part has two sources or the search budget is used up. If the budget ends first, say under "unknown" what has only one source or none.

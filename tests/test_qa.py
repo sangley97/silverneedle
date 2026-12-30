@@ -90,7 +90,8 @@ def test_retrieved_passages_with_their_line_ranges_go_into_the_context(source, t
     _answer(_inp(source, "Skill này dùng để làm gì?"), tmp_path, model)
     prompt = model.prompts[0][0]
     assert "<passages>" in prompt
-    assert "[SKILL.md, dòng 1-5]" in prompt  # the file is one section, so one chunk
+    assert "[SKILL.md:1-5 | SKILL.md, dòng 1-5 | mục: Tóm tắt | ngày: không rõ]" in prompt  # one section, one chunk
+    assert "Search budget: at most 7 read_file, grep or list_files steps" in prompt
     assert "   3| Dùng để tóm tắt văn bản." in prompt
 
 
@@ -100,7 +101,7 @@ def test_only_the_top_passages_go_into_the_context_even_when_many_sections_match
     model = Scripted(_j(ANSWER_OK), _j(REVIEW_OK))
     _answer(_inp(source, "Skill này dùng để tóm tắt văn bản như thế nào?"), tmp_path, model)
     prompt = model.prompts[0][0]
-    assert prompt.count("[SKILL.md, dòng ") == 3
+    assert prompt.count("| SKILL.md, dòng ") == 3
 
 
 def test_passage_text_cannot_close_the_passages_tag(source, tmp_path):
@@ -330,3 +331,9 @@ def test_memory_without_a_length_request_keeps_every_supported_point(source, tmp
     assert wants_one_sentence("- tone: trả lời lịch sự") is False
     assert wants_one_sentence("") is False
     assert wants_one_sentence("- vi-du: mỗi khi mình hỏi một câu thì thêm ví dụ") is False
+
+
+def test_answerer_turn_cap_is_the_search_budget_plus_the_report():
+    from core.qa.run import ANSWER_LIMITS, SEARCH_STEPS
+    assert SEARCH_STEPS == 7
+    assert ANSWER_LIMITS.max_turns == SEARCH_STEPS + 1  # the report is the last turn after the searches
