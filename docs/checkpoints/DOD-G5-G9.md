@@ -1,6 +1,6 @@
 # DoD G5 đến G9: bằng chứng bổ sung
 
-PR này không đổi prompt. Các phần đổi prompt (PE15 hiển thị, AG17 quy tắc dừng) nằm ở PR riêng và được ghi là chưa bật ở đây.
+PR này đổi prompt của answerer: hiển thị id, mục, ngày; quy tắc ưu tiên nguồn mới hơn; quy tắc dừng và ngân sách 7 bước. Phần không đổi prompt (chunk metadata, cost_usd, báo cáo chi phí, chọn bản nháp tốt nhất, bảng 30 bản) nằm ở PR #43.
 
 Ghi chú về mã: H01, H02 (G8) và R01, R02 (G9) là mã case của roadmap gốc. Chúng không phải file `docs/checkpoints/H01.md`, `H02.md` hay `R01.md` của repo.
 
@@ -78,21 +78,28 @@ Ngoài prompt, code kiểm tra lại: `aggregate.grade()` bỏ claim không kh�
 
 - Repo: `evals/rag/grade.py` đo recall@1/3/5, grounded, và no_answer. `evals/rag/questions.json` gồm 40 câu, cộng 12 câu thêm. Gold ghi trước khi chạy.
 
-## G9 PE15: chunk có id, title, date; ưu tiên nguồn mới (chưa bật trong prompt)
+## G9 PE15: chunk có id, title, date; ưu tiên nguồn mới
 
-Đã làm trong PR này (`core/retrieval/chunk.py`), nhưng chưa đưa vào prompt:
+Chunk metadata (`core/retrieval/chunk.py`):
 
 - `id` là `<file>:<dòng đầu>-<dòng cuối>`, duy nhất trong thư mục.
 - `title` là heading gần nhất ở trên dòng đầu của chunk. Không có heading thì để trống.
 - `date` là ngày file tự ghi trong 30 dòng đầu, chỉ khi dòng đó có nhãn (`date`, `updated`, `ngày`, `cập nhật`…) ở đầu dòng và theo sau là dấu hai chấm. Ngày phải là ngày thật (`2024-02-30` không được nhận). Không đoán từ tên file. Không có ngày thì để trống, và khi hiển thị sẽ là "không rõ".
 
-**Chưa bật:** hiển thị id, mục, ngày trong prompt của answerer, và quy tắc ưu tiên nguồn mới hơn khi mâu thuẫn. Hai phần này đo ở PR riêng. Lý do: đo trước khi đổi prompt.
+**Đã bật trong PR này:** prompt của answerer hiển thị `[id | file, dòng | mục | ngày]` cho mỗi đoạn (variant a), và có quy tắc: khi hai nguồn mâu thuẫn thì ưu tiên nguồn có ngày mới hơn; nếu ngày không quyết được thì ghi là các file mâu thuẫn, không chọn bên nào (variant b). Quy tắc chỉ dùng ngày file tự ghi; không đoán ngày.
 
 **Lưu ý:** không file nào trong fixture `evals/fixtures/rag/doi-don-vi` hay `evals/fixtures/qa` ghi ngày, nên trong bộ đo mọi đoạn đều không có ngày. Quy tắc ưu tiên ngày mới vì vậy không được bộ đo nào kiểm tra; nó chỉ có test với fixture trong `tmp_path`.
 
-## G9 AG17: quy tắc dừng của answerer (chưa bật)
+## G9 AG17: quy tắc dừng của answerer
 
-Chưa bật trong PR này. Prompt answerer không đổi.
+Đã bật trong PR này (variant c). Quy tắc được viết là điều kiện dừng, không phải yêu cầu:
+
+- Dừng tìm ngay khi một đoạn trả lời trực tiếp câu hỏi.
+- Chỉ tìm nguồn thứ hai (file khác) khi câu hỏi có nhiều phần hoặc các nguồn mâu thuẫn.
+- Hết ngân sách thì dừng và ghi phần còn thiếu vào `unknown`. Ngân sách là code: `SEARCH_STEPS = 7`, `max_turns = 8` (lượt cuối là báo cáo).
+- Không thêm ý chỉ để đủ số nguồn.
+
+Phiên bản trước (PR #42) yêu cầu hai nguồn cho mỗi phần của câu hỏi. Bản đó không được đo lại riêng trong vòng này.
 
 ## G9 AG17: vì sao retrieval thay cho long context
 
@@ -117,26 +124,50 @@ File: `evals/calibration/ag12-scoring-sheet.csv`. 30 câu trả lời có điể
 
 **Approved stack:** để trống. Chủ repo sẽ xác nhận.
 
-## Đo trước (PR này)
+## Đo (PR này)
 
-Mọi số lấy từ file trong `evals/results/` trên commit `476d113` (main).
+Mọi số lấy từ file trong `evals/results/`. Trước = commit `476d113` (main), chạy hai lần. Ba variant là các commit cộng dồn trên PR này: a (header), b (a + quy tắc ngày), c (b + quy tắc dừng và ngân sách). Mỗi variant chạy hai lần.
 
-- **RAG, retrieval only** (`evals/rag/run.py --no-model`, 52 câu): recall@1 75,6; recall@3 97,6; recall@5 97,6. Danh sách chunk trả về giống hệt lần đo có model ở 52/52 câu (`evals/results/rag-retrieval-part1.json`). Chunk metadata không đổi thứ hạng.
-- **RAG, có model** (`evals/rag/run.py`): answer 100,0; grounded 93,9; no_answer 100,0 (`evals/results/rag-live-g9-before.json`).
-- **QA** (`evals/qa/run.py`, 14 câu): 14/14 (`evals/results/qa-live-g9-before.json`).
-- **Context** (`evals/measure_context.py`, 12 lần): đúng 11/12 (`evals/results/context-g9-before.json`).
+**Quy tắc gộp** (theo yêu cầu): mỗi lần chạy của variant không kém lần trước tệ nhất của main quá một ca ở số ca trả lời và số ca không có đáp án, và tỉ lệ grounded không thấp hơn quá một điểm phần trăm.
 
-Số đo có model chỉ có một lần cho mỗi bên trong PR này. Lặp lại ở PR đổi prompt.
+**RAG** (`evals/rag/run.py`, 52 ca). Số trong ngoặc là số ca hoặc số điểm.
+
+| Lần | recall@3 | answer | grounded | no_answer |
+|---|---|---|---|---|
+| Trước 1 | 97,6 | 100,0 (41/41) | 93,9 (46/49) | 100,0 (11/11) |
+| Trước 2 | 97,6 | 100,0 (41/41) | 88,2 (45/51) | 90,9 (10/11) |
+| a, lần 1 | 97,6 | 97,6 (40/41) | 86,0 (43/50) | 81,8 (9/11) |
+| a, lần 2 | 97,6 | 100,0 (41/41) | 88,2 (45/51) | 81,8 (9/11) |
+| b, lần 1 | 97,6 | 95,1 (39/41) | 93,3 (42/45) | 90,9 (10/11) |
+| b, lần 2 | 97,6 | 100,0 (41/41) | 90,2 (46/51) | 81,8 (9/11) |
+| c, lần 1 | 97,6 | 100,0 (41/41) | 88,0 (44/50) | 90,9 (10/11) |
+| c, lần 2 | 97,6 | 100,0 (41/41) | 90,2 (46/51) | 90,9 (10/11) |
+
+**Kết quả theo quy tắc gộp:**
+
+- a: không đạt. Lần 1 grounded 86,0, thấp hơn trước tệ nhất (88,2) hơn một điểm. Lần 2 đạt.
+- b: không đạt. Lần 1 có 39/41 ca trả lời, kém hai ca.
+- c: đạt. Cả hai lần đều 41/41 ca trả lời; no_answer 10/11 (bằng trước tệ nhất). Grounded lần 1 là 88,0 (trước tệ nhất 88,2, chênh 0,2), lần 2 là 90,2.
+
+PR này gộp variant c, trong đó có cả a và b, vì c là trạng thái cộng dồn đã được đo. a và b đứng riêng không đạt; nếu chủ repo muốn bỏ riêng quy tắc ngày (b) thì phải đo lại.
+
+**Ngưỡng của bộ đo** (`evals/thresholds.json`, `evals/rag/questions.json`): grounded ≥ 90 và no_answer = 100. Trước 1 đạt cả hai. c lần 2 đạt grounded 90,2 nhưng no_answer 90,9. Không lần nào ngoài trước 1 đạt no_answer = 100. Đây là số thật; không đổi ngưỡng.
+
+**Giả thuyết câu "two sources" làm giảm số:** chưa kiểm tra trực tiếp vì không chạy lại prompt của PR #42. Các dao động vẫn có ở a và b, nơi câu hai nguồn đã bỏ, nên câu đó không phải nguyên nhân duy nhất. Dao động giữa hai lần "trước" cũng lớn (grounded 93,9 so với 88,2), nên hai lần đo không đủ để tách tác động nhỏ.
+
+**QA** (`evals/qa/run.py`, 14 ca): 14/14 ở trước 1, trước 2, a, b, c (cả hai lần mỗi bên).
+
+**Context** (`evals/measure_context.py`, 5 lần mỗi ca, 20 lần mỗi bên, cùng `investigator.md` sha256 `2ab9060cf54e…`): trước 17/20; sau 17/20. Lần đo 11/12 và 8/12 trước đó là dao động; investigator không dùng answerer.md và không đổi trong PR này. Kết quả: `context-g9-before-5x.json`, `context-g9-after-5x.json`.
+
+**Lịch sử PR #42** (prompt có câu hai nguồn, hai lần): grounded 84,0 và 84,6, no_answer 81,8 ở cả hai lần. Số này nằm trong lịch sử commit của PR #42 và không dùng để gộp.
 
 ## Chưa làm, và vì sao
 
-- Không có thang điểm cho bảng G6: chủ repo chấm.
 - Approved stack: để trống theo yêu cầu.
-- Hiển thị id, mục, ngày trong prompt và quy tắc ưu tiên nguồn mới: chưa bật, đo ở PR riêng.
-- Quy tắc dừng và hai nguồn: chưa bật, đo ở PR riêng. Quy tắc hai nguồn không được code kiểm, chỉ là câu trong prompt.
-- Hierarchical và handoffs chưa được đo; số hiện có là ước lượng.
-- Độ trễ retrieval so với long context chưa được đo.
-- Không chạy SDK hay LangGraph trên repo; so sánh dựa trên tài liệu.
+- Score scale của bảng G6: chủ repo đặt.
+- Quy tắc "tìm nguồn thứ hai" là câu trong prompt, không được code kiểm.
+- Không đo lại prompt của PR #42 riêng; hai lần đo mỗi bên quá ít để tách tác động nhỏ.
+- Hierarchical, handoffs và độ trễ retrieval: chưa đo.
 
 ## Nguồn
 
