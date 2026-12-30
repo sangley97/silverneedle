@@ -86,8 +86,8 @@ Kết quả gắn với một commit. Nếu repo có commit mới hơn, trang k�
 Đây là phần quan trọng nhất để không hiểu sai kết quả:
 
 - **Hướng dẫn do agent viết là bản nháp có căn cứ.** Nó chỉ có khi lượt chạy tới bước viết hướng dẫn và agent soát lại giữ ý đó. Mỗi ý có file và dòng trích dẫn; ý không có trích dẫn hợp lệ bị bỏ. Phần không rõ được ghi ở mục "Chưa biết". Nếu trang không có hướng dẫn, lý do được ghi ngay trên trang (nguồn: [core/guide/run.py](../core/guide/run.py), [apps/web/src/components/guide-view.tsx](../apps/web/src/components/guide-view.tsx)).
-- **Hỏi đáp về skill chưa nối với mô hình.** Ô hỏi đáp hiện chỉ báo chưa nối (cùng nguồn trên).
-- **Thư viện là dữ liệu mẫu.** Trang thư viện đang dùng dữ liệu giả (nguồn: [apps/web/src/pages/library-page.tsx](../apps/web/src/pages/library-page.tsx)).
+- **Hỏi đáp có giới hạn.** Câu hỏi về nhãn hoặc an toàn được code trả lời bằng nhãn và lý do đã ghi, không qua mô hình. Câu hỏi khác do agent trả lời từ một số đoạn đã quét, mỗi ý có file, dòng và trích dẫn, và có bước kiểm tra lại. Máy chưa cài claude CLI thì câu hỏi báo lỗi thay vì trả lời (nguồn: [core/qa/run.py](../core/qa/run.py), [apps/web/src/components/qa-panel.tsx](../apps/web/src/components/qa-panel.tsx)).
+- **Thư viện chỉ liệt kê lượt đã có kết luận.** Dữ liệu đọc từ nhật ký sự kiện của API cục bộ; mỗi cặp link và commit hiện lượt mới nhất (nguồn: [apps/api/main.py](../apps/api/main.py), `_library_rows`; [apps/web/src/pages/library-page.tsx](../apps/web/src/pages/library-page.tsx)).
 - **Quét repo thường còn hạn chế.** Máy quét đang có là install_check và SkillSpector. Chưa có máy quét lỗ hổng thư viện hay quét mã bằng luật riêng (nguồn: `default_scanners` trong [core/workflow/check.py](../core/workflow/check.py)). Ngôn ngữ mục tiêu của bản đầu là Python và JavaScript/TypeScript (nguồn: [docs/brief.md](brief.md)).
 - **Không kiểm tra hành vi khi chạy thật.** Đây là giới hạn cố ý, không phải thiếu sót.
 
@@ -103,7 +103,7 @@ Vì nhãn chỉ lên "Không nên cài" khi có một trong các dấu hiệu ng
 Vì kết quả gắn với commit. Repo đổi commit thì kết quả cũ không còn bảo đảm.
 
 **Tôi không hiểu một cảnh báo thì làm gì?**
-Mở file và dòng được ghi trong cảnh báo và đọc đoạn đó. Nếu vẫn chưa rõ, đừng cài cho đến khi hiểu, hoặc hỏi người bạn tin cậy. Bản này chưa có hỏi đáp có trích nguồn.
+Mở file và dòng được ghi trong cảnh báo và đọc đoạn đó. Nếu vẫn chưa rõ, đừng cài cho đến khi hiểu, hoặc hỏi người bạn tin cậy. Hỏi đáp có trích file và dòng, nhưng vẫn cần tự đọc đoạn đó.
 
 ## Nguồn
 
