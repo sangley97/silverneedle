@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeGaps, MAX_REASON_LINES, summarizeReasons } from "@/domain/reasons";
+import { describeGaps, FAILED_TEXT, MAX_REASON_LINES, NOT_FOUND_TEXT, summarizeReasons } from "@/domain/reasons";
 
 const LP = "skillspector: scripts/file.py: Without declared permissions the skill's intent is opaque.";
 
@@ -87,5 +87,21 @@ describe("describeGaps", () => {
     expect(out).toHaveLength(1);
     expect(out[0].text).toBe("File quá lớn để máy quét đọc hết");
     expect(out[0].count).toBe(2);
+  });
+});
+
+describe("máy quét không chạy được", () => {
+  it("dòng lỗi cũ 'program not found' hiện câu tiếng Việt, không chỉ tên máy quét", () => {
+    expect(summarizeReasons(["skillspector: program not found: skillspector"])).toEqual([NOT_FOUND_TEXT]);
+  });
+
+  it("câu mới từ máy quét giữ nguyên và có tên máy quét ở đầu dòng", () => {
+    const line = "skillspector: Chưa chạy được SkillSpector vì không tìm thấy chương trình. Cài SkillSpector 2.14.0 (start-windows.cmd), hoặc đặt SILVERNEEDLE_SKILLSPECTOR_BIN, rồi chạy lại lượt.";
+    expect(summarizeReasons([line])).toEqual([NOT_FOUND_TEXT]);
+  });
+
+  it("'Chưa quét' với câu tiếng Anh cũ hiện câu tiếng Việt", () => {
+    const out = describeGaps(["skillspector: skill: scanner failed; nothing reliable scanned"]);
+    expect(out.map((g) => g.text)).toEqual([FAILED_TEXT]);
   });
 });

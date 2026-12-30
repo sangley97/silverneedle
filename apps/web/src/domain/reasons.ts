@@ -14,6 +14,12 @@ export const MAX_REASON_LINES = 5;
 // Dòng không phải lý do làm đổi nhãn: chúng đã có ở phần khác của trang.
 const NOT_A_REASON = ["các phân tích bằng LLM", "chỉ quét thư mục"];
 
+// Hai câu tiếng Việt khi máy quét không chạy được (giống hệt bản trong core/scanners/skillspector.py).
+export const NOT_FOUND_TEXT =
+  "Chưa chạy được SkillSpector vì không tìm thấy chương trình. Cài SkillSpector 2.14.0 (start-windows.cmd), hoặc đặt SILVERNEEDLE_SKILLSPECTOR_BIN, rồi chạy lại lượt.";
+export const FAILED_TEXT =
+  "SkillSpector chạy lỗi nên chưa quét được skill này. Kiểm tra SkillSpector 2.14.0 rồi chạy lại lượt.";
+
 // Câu tiếng Việt cho các thông điệp máy quét hay gặp. Thông điệp khác giữ nguyên.
 const KNOWN_MESSAGES: Array<[RegExp, string]> = [
   [/without declared permissions/i, "Skill không khai báo quyền nên khó biết ý định của nó"],
@@ -24,6 +30,9 @@ const KNOWN_MESSAGES: Array<[RegExp, string]> = [
   [/status:?\s*(degraded|failed|partial|skipped)/i, "Một phân tích của máy quét chạy chưa đầy đủ"],
   [/could not be fully evaluated/i, "Một đoạn văn bản bị làm rối chưa được đánh giá đầy đủ"],
   [/not fully inspected/i, "Một phần file chưa được đọc đầy đủ"],
+  // Máy quét không chạy được: câu này khớp với NOT_FOUND_SENTENCE / FAILED_SENTENCE trong core/scanners/skillspector.py.
+  [/không tìm thấy chương trình|chưa chạy được skillspector/i, NOT_FOUND_TEXT],
+  [/scanner failed; nothing reliable scanned|chạy lỗi nên chưa quét được/i, FAILED_TEXT],
   [/size_limit|too large|file size/i, "File quá lớn để máy quét đọc hết"],
   [/read_error|could not read|cannot read/i, "Không đọc được một file"],
   [/traversal_depth_limit|depth/i, "Thư mục lồng nhau quá sâu để máy quét đi hết"],
@@ -43,12 +52,19 @@ function sentenceFor(message: string): string {
   return message;
 }
 
+// Câu tiếng Việt của một dòng. Dòng lỗi cũ "skillspector: program not found: skillspector" có hai dấu hai chấm
+// nên messageOf sẽ cắt mất chữ; với dòng này đọc cả dòng.
+function textOf(line: string): string {
+  if (/program not found/i.test(line)) return NOT_FOUND_TEXT;
+  return sentenceFor(messageOf(line));
+}
+
 // Gom các dòng giống nhau thành một dòng kèm số lần, tối đa MAX_REASON_LINES dòng.
 export function summarizeReasons(lines: string[]): string[] {
   const counts = new Map<string, number>();
   for (const line of lines) {
     if (NOT_A_REASON.some((skip) => line.includes(skip))) continue;
-    const text = sentenceFor(messageOf(line));
+    const text = textOf(line);
     counts.set(text, (counts.get(text) ?? 0) + 1);
   }
   const items = [...counts].map(([text, count]) => (count > 1 ? `${text} (${count} lần)` : text));
@@ -68,9 +84,7 @@ export interface GapText {
 export function describeGaps(lines: string[]): GapText[] {
   const groups = new Map<string, GapText>();
   for (const line of lines) {
-    const message = messageOf(line);
-    const known = KNOWN_MESSAGES.find(([pattern]) => pattern.test(message));
-    const text = known ? known[1] : message;
+    const text = textOf(line);
     const group = groups.get(text) ?? { text, count: 0, originals: [] };
     group.count += 1;
     if (!group.originals.includes(line)) group.originals.push(line);
