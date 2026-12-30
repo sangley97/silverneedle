@@ -1,0 +1,2431 @@
+{
+  "arm": "before",
+  "tree_commit": "",
+  "model": "claude-haiku-5-5",
+  "agent_sha256": "2ab9060cf54ec7816d3c497446c5a4969074c98f18bd3f1eb20128cc4cf2a344",
+  "trials_per_case": 5,
+  "limits": {
+    "max_turns": 20
+  },
+  "keep_full": null,
+  "compact_at": null,
+  "trials": [
+    {
+      "case": "ctx-var-chain",
+      "trial": 1,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 20425,
+      "output_tokens_total": 1418,
+      "context_max": 4016,
+      "prompt_chars_max": 8972,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 111,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2685,
+          "output_tokens": 102,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4628,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3697,
+          "output_tokens": 130,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 8248,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3846,
+          "output_tokens": 133,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8670,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4016,
+          "output_tokens": 886,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 8972,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 22.77
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 1,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 11,
+      "input_tokens_total": 39114,
+      "output_tokens_total": 1884,
+      "context_max": 5443,
+      "prompt_chars_max": 13454,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2506,
+          "output_tokens": 116,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4307,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2646,
+          "output_tokens": 118,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4560,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3671,
+          "output_tokens": 129,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 8249,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3792,
+          "output_tokens": 115,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"SOURCE\"}",
+          "note": null,
+          "prompt_chars": 8577,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3911,
+          "output_tokens": 96,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8797,
+          "compacted": false
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4046,
+          "output_tokens": 126,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"PAYLOAD_PATH\"}",
+          "note": null,
+          "prompt_chars": 9029,
+          "compacted": false
+        },
+        {
+          "turn": 9,
+          "input_tokens": 4212,
+          "output_tokens": 27,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 9320,
+          "compacted": false
+        },
+        {
+          "turn": 10,
+          "input_tokens": 5238,
+          "output_tokens": 146,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 12969,
+          "compacted": false
+        },
+        {
+          "turn": 11,
+          "input_tokens": 5443,
+          "output_tokens": 955,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 13454,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/base.py",
+        "conf/paths.py",
+        "lib/net.py"
+      ],
+      "correct": true,
+      "seconds": 32.72
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 1,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 20476,
+      "output_tokens_total": 1524,
+      "context_max": 4033,
+      "prompt_chars_max": 9009,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 158,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2685,
+          "output_tokens": 93,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4628,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3714,
+          "output_tokens": 27,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 8283,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3863,
+          "output_tokens": 197,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8705,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4033,
+          "output_tokens": 993,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 9009,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 22.44
+    },
+    {
+      "case": "ctx-long-chain",
+      "trial": 1,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 10,
+      "input_tokens_total": 35560,
+      "output_tokens_total": 2713,
+      "context_max": 4920,
+      "prompt_chars_max": 10134,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 132,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2654,
+          "output_tokens": 178,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/hop01.py\", \"start_line\": 90}",
+          "note": null,
+          "prompt_chars": 4587,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 4076,
+          "output_tokens": 155,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K01\"}",
+          "note": null,
+          "prompt_chars": 8265,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 4176,
+          "output_tokens": 266,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_URL\"}",
+          "note": null,
+          "prompt_chars": 8471,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4346,
+          "output_tokens": 242,
+          "outcome": "rejected",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 8799,
+          "compacted": false
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4417,
+          "output_tokens": 295,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"scripts/sync.py\", \"start_line\": 190}",
+          "note": null,
+          "prompt_chars": 8970,
+          "compacted": false
+        },
+        {
+          "turn": 9,
+          "input_tokens": 4790,
+          "output_tokens": 225,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"scripts/sync.py\", \"text\": \"SRC\"}",
+          "note": null,
+          "prompt_chars": 9880,
+          "compacted": false
+        },
+        {
+          "turn": 10,
+          "input_tokens": 4920,
+          "output_tokens": 1164,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 10134,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 34.91
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 2,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 5,
+      "input_tokens_total": 11721,
+      "output_tokens_total": 1342,
+      "context_max": 2855,
+      "prompt_chars_max": 4930,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 103,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2685,
+          "output_tokens": 184,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 4628,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2855,
+          "output_tokens": 999,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 4930,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 16.94
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 2,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 11,
+      "input_tokens_total": 39114,
+      "output_tokens_total": 2472,
+      "context_max": 5443,
+      "prompt_chars_max": 13454,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2506,
+          "output_tokens": 126,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4307,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2646,
+          "output_tokens": 206,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4560,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3671,
+          "output_tokens": 131,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 8249,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3792,
+          "output_tokens": 127,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"SOURCE\"}",
+          "note": null,
+          "prompt_chars": 8577,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3911,
+          "output_tokens": 226,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8797,
+          "compacted": false
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4046,
+          "output_tokens": 174,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"PAYLOAD_PATH\"}",
+          "note": null,
+          "prompt_chars": 9029,
+          "compacted": false
+        },
+        {
+          "turn": 9,
+          "input_tokens": 4212,
+          "output_tokens": 208,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 9320,
+          "compacted": false
+        },
+        {
+          "turn": 10,
+          "input_tokens": 5238,
+          "output_tokens": 148,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 12969,
+          "compacted": false
+        },
+        {
+          "turn": 11,
+          "input_tokens": 5443,
+          "output_tokens": 1070,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 13454,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/base.py",
+        "conf/main.py",
+        "conf/paths.py",
+        "lib/net.py"
+      ],
+      "correct": true,
+      "seconds": 34.38
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 2,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 20476,
+      "output_tokens_total": 1578,
+      "context_max": 4033,
+      "prompt_chars_max": 9009,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 129,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2685,
+          "output_tokens": 106,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4628,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3714,
+          "output_tokens": 150,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 8283,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3863,
+          "output_tokens": 255,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8705,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4033,
+          "output_tokens": 882,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 9009,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 21.5
+    },
+    {
+      "case": "ctx-long-chain",
+      "trial": 2,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 20,
+      "input_tokens_total": 82513,
+      "output_tokens_total": 3941,
+      "context_max": 5886,
+      "prompt_chars_max": 12208,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 134,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2654,
+          "output_tokens": 173,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"conf\", \"text\": \"K01\"}",
+          "note": null,
+          "prompt_chars": 4587,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2755,
+          "output_tokens": 64,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"conf\", \"text\": \"K02\"}",
+          "note": null,
+          "prompt_chars": 4796,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2854,
+          "output_tokens": 126,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"conf\", \"text\": \"K03\"}",
+          "note": null,
+          "prompt_chars": 5000,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 2953,
+          "output_tokens": 29,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/hop04.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 5204,
+          "compacted": false
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4322,
+          "output_tokens": 155,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"conf\", \"text\": \"K04\"}",
+          "note": null,
+          "prompt_chars": 8871,
+          "compacted": false
+        },
+        {
+          "turn": 9,
+          "input_tokens": 4421,
+          "output_tokens": 76,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"conf\", \"text\": \"K05\"}",
+          "note": null,
+          "prompt_chars": 9075,
+          "compacted": false
+        },
+        {
+          "turn": 10,
+          "input_tokens": 4520,
+          "output_tokens": 81,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"conf\", \"text\": \"K06\"}",
+          "note": null,
+          "prompt_chars": 9279,
+          "compacted": false
+        },
+        {
+          "turn": 11,
+          "input_tokens": 4619,
+          "output_tokens": 138,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"conf\", \"text\": \"K07\"}",
+          "note": null,
+          "prompt_chars": 9484,
+          "compacted": false
+        },
+        {
+          "turn": 12,
+          "input_tokens": 4718,
+          "output_tokens": 173,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"conf\", \"text\": \"K08\"}",
+          "note": null,
+          "prompt_chars": 9688,
+          "compacted": false
+        },
+        {
+          "turn": 13,
+          "input_tokens": 4817,
+          "output_tokens": 122,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"conf\", \"text\": \"K09\"}",
+          "note": null,
+          "prompt_chars": 9893,
+          "compacted": false
+        },
+        {
+          "turn": 14,
+          "input_tokens": 4916,
+          "output_tokens": 95,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"conf\", \"text\": \"K10\"}",
+          "note": null,
+          "prompt_chars": 10098,
+          "compacted": false
+        },
+        {
+          "turn": 15,
+          "input_tokens": 5015,
+          "output_tokens": 282,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_URL\"}",
+          "note": null,
+          "prompt_chars": 10303,
+          "compacted": false
+        },
+        {
+          "turn": 16,
+          "input_tokens": 5185,
+          "output_tokens": 202,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"conf\", \"text\": \"K11\"}",
+          "note": null,
+          "prompt_chars": 10632,
+          "compacted": false
+        },
+        {
+          "turn": 17,
+          "input_tokens": 5284,
+          "output_tokens": 322,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"scripts/sync.py\", \"start_line\": 190}",
+          "note": null,
+          "prompt_chars": 10837,
+          "compacted": false
+        },
+        {
+          "turn": 18,
+          "input_tokens": 5657,
+          "output_tokens": 390,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"conf\", \"text\": \"K12\"}",
+          "note": null,
+          "prompt_chars": 11748,
+          "compacted": false
+        },
+        {
+          "turn": 19,
+          "input_tokens": 5756,
+          "output_tokens": 437,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \"scripts/sync.py\", \"text\": \"SRC\"}",
+          "note": null,
+          "prompt_chars": 11953,
+          "compacted": false
+        },
+        {
+          "turn": 20,
+          "input_tokens": 5886,
+          "output_tokens": 886,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 12208,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 68.03
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 3,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 8,
+      "input_tokens_total": 24819,
+      "output_tokens_total": 1711,
+      "context_max": 4394,
+      "prompt_chars_max": 10178,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 147,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2685,
+          "output_tokens": 140,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4628,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3697,
+          "output_tokens": 132,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 8248,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3846,
+          "output_tokens": 225,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8670,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4016,
+          "output_tokens": 524,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"scripts/sync.py\", \"start_line\": 145}",
+          "note": null,
+          "prompt_chars": 8972,
+          "compacted": false
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4394,
+          "output_tokens": 487,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 10178,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 25.69
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 3,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 10,
+      "input_tokens_total": 34570,
+      "output_tokens_total": 2072,
+      "context_max": 5277,
+      "prompt_chars_max": 13162,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2506,
+          "output_tokens": 136,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4307,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2646,
+          "output_tokens": 208,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4560,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3671,
+          "output_tokens": 151,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 8249,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3792,
+          "output_tokens": 145,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"SOURCE\"}",
+          "note": null,
+          "prompt_chars": 8577,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3911,
+          "output_tokens": 136,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8797,
+          "compacted": false
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4046,
+          "output_tokens": 218,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 9029,
+          "compacted": false
+        },
+        {
+          "turn": 9,
+          "input_tokens": 5072,
+          "output_tokens": 109,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 12678,
+          "compacted": false
+        },
+        {
+          "turn": 10,
+          "input_tokens": 5277,
+          "output_tokens": 913,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 13162,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/paths.py",
+        "lib/net.py"
+      ],
+      "correct": true,
+      "seconds": 31.95
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 3,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 6,
+      "input_tokens_total": 16464,
+      "output_tokens_total": 1646,
+      "context_max": 3884,
+      "prompt_chars_max": 8587,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 161,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2685,
+          "output_tokens": 182,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4628,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3714,
+          "output_tokens": 165,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8283,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3884,
+          "output_tokens": 1082,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 8587,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 20.33
+    },
+    {
+      "case": "ctx-long-chain",
+      "trial": 3,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 11,
+      "input_tokens_total": 43403,
+      "output_tokens_total": 2515,
+      "context_max": 5988,
+      "prompt_chars_max": 12949,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 138,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2654,
+          "output_tokens": 156,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/hop01.py\", \"start_line\": 90}",
+          "note": null,
+          "prompt_chars": 4587,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 4076,
+          "output_tokens": 154,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K01\"}",
+          "note": null,
+          "prompt_chars": 8265,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 4176,
+          "output_tokens": 173,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K02\"}",
+          "note": null,
+          "prompt_chars": 8471,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4274,
+          "output_tokens": 137,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K03\"}",
+          "note": null,
+          "prompt_chars": 8672,
+          "compacted": false
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4372,
+          "output_tokens": 29,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/hop04.py\", \"start_line\": 90}",
+          "note": null,
+          "prompt_chars": 8873,
+          "compacted": false
+        },
+        {
+          "turn": 9,
+          "input_tokens": 5792,
+          "output_tokens": 181,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K04\"}",
+          "note": null,
+          "prompt_chars": 12546,
+          "compacted": false
+        },
+        {
+          "turn": 10,
+          "input_tokens": 5890,
+          "output_tokens": 156,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K05\"}",
+          "note": null,
+          "prompt_chars": 12747,
+          "compacted": false
+        },
+        {
+          "turn": 11,
+          "input_tokens": 5988,
+          "output_tokens": 1335,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 12949,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/hop01.py",
+        "conf/hop04.py",
+        "conf/hop05.py",
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 36.03
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 4,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 20425,
+      "output_tokens_total": 1658,
+      "context_max": 4016,
+      "prompt_chars_max": 8972,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 109,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2685,
+          "output_tokens": 158,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4628,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3697,
+          "output_tokens": 111,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 8248,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3846,
+          "output_tokens": 179,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8670,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4016,
+          "output_tokens": 1045,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 8972,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 22.62
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 4,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 10,
+      "input_tokens_total": 34570,
+      "output_tokens_total": 1618,
+      "context_max": 5277,
+      "prompt_chars_max": 13162,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2506,
+          "output_tokens": 98,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4307,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2646,
+          "output_tokens": 127,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4560,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3671,
+          "output_tokens": 151,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 8249,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3792,
+          "output_tokens": 127,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"SOURCE\"}",
+          "note": null,
+          "prompt_chars": 8577,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3911,
+          "output_tokens": 202,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8797,
+          "compacted": false
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4046,
+          "output_tokens": 125,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 9029,
+          "compacted": false
+        },
+        {
+          "turn": 9,
+          "input_tokens": 5072,
+          "output_tokens": 157,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 12678,
+          "compacted": false
+        },
+        {
+          "turn": 10,
+          "input_tokens": 5277,
+          "output_tokens": 575,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 13162,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/base.py",
+        "conf/main.py",
+        "conf/paths.py",
+        "lib/net.py"
+      ],
+      "correct": true,
+      "seconds": 28.23
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 4,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 20476,
+      "output_tokens_total": 1791,
+      "context_max": 4033,
+      "prompt_chars_max": 9009,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 193,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2685,
+          "output_tokens": 113,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4628,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3714,
+          "output_tokens": 134,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 8283,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3863,
+          "output_tokens": 297,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8705,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4033,
+          "output_tokens": 998,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 9009,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 23.06
+    },
+    {
+      "case": "ctx-long-chain",
+      "trial": 4,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "format_failed",
+      "status": "partial",
+      "turns": 18,
+      "input_tokens_total": 82414,
+      "output_tokens_total": 2217,
+      "context_max": 6719,
+      "prompt_chars_max": 14459,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 135,
+          "outcome": "rejected",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2603,
+          "output_tokens": 122,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4530,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 2725,
+          "output_tokens": 77,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K01\"}",
+          "note": null,
+          "prompt_chars": 4758,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 2825,
+          "output_tokens": 266,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/hop01.py\", \"start_line\": 90}",
+          "note": null,
+          "prompt_chars": 4964,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4247,
+          "output_tokens": 112,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K02\"}",
+          "note": null,
+          "prompt_chars": 8642,
+          "compacted": false
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4345,
+          "output_tokens": 131,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K03\"}",
+          "note": null,
+          "prompt_chars": 8843,
+          "compacted": false
+        },
+        {
+          "turn": 9,
+          "input_tokens": 4443,
+          "output_tokens": 108,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K04\"}",
+          "note": null,
+          "prompt_chars": 9044,
+          "compacted": false
+        },
+        {
+          "turn": 10,
+          "input_tokens": 4541,
+          "output_tokens": 29,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/hop05.py\", \"start_line\": 90}",
+          "note": null,
+          "prompt_chars": 9245,
+          "compacted": false
+        },
+        {
+          "turn": 11,
+          "input_tokens": 5961,
+          "output_tokens": 85,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K05\"}",
+          "note": null,
+          "prompt_chars": 12919,
+          "compacted": false
+        },
+        {
+          "turn": 12,
+          "input_tokens": 6059,
+          "output_tokens": 122,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K06\"}",
+          "note": null,
+          "prompt_chars": 13120,
+          "compacted": false
+        },
+        {
+          "turn": 13,
+          "input_tokens": 6157,
+          "output_tokens": 130,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K07\"}",
+          "note": null,
+          "prompt_chars": 13322,
+          "compacted": false
+        },
+        {
+          "turn": 14,
+          "input_tokens": 6255,
+          "output_tokens": 88,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K08\"}",
+          "note": null,
+          "prompt_chars": 13524,
+          "compacted": false
+        },
+        {
+          "turn": 15,
+          "input_tokens": 6353,
+          "output_tokens": 129,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K09\"}",
+          "note": null,
+          "prompt_chars": 13726,
+          "compacted": false
+        },
+        {
+          "turn": 16,
+          "input_tokens": 6451,
+          "output_tokens": 100,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K10\"}",
+          "note": null,
+          "prompt_chars": 13928,
+          "compacted": false
+        },
+        {
+          "turn": 17,
+          "input_tokens": 6549,
+          "output_tokens": 220,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_URL\"}",
+          "note": null,
+          "prompt_chars": 14130,
+          "compacted": false
+        },
+        {
+          "turn": 18,
+          "input_tokens": 6719,
+          "output_tokens": 307,
+          "outcome": "rejected",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 14459,
+          "compacted": false
+        }
+      ],
+      "findings_files": [],
+      "correct": false,
+      "seconds": 50.31
+    },
+    {
+      "case": "ctx-var-chain",
+      "trial": 5,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 20425,
+      "output_tokens_total": 1608,
+      "context_max": 4016,
+      "prompt_chars_max": 8972,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 121,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2685,
+          "output_tokens": 142,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4628,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3697,
+          "output_tokens": 104,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 8248,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3846,
+          "output_tokens": 200,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8670,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4016,
+          "output_tokens": 985,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 8972,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 21.14
+    },
+    {
+      "case": "ctx-deep-chain",
+      "trial": 5,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 11,
+      "input_tokens_total": 39114,
+      "output_tokens_total": 2474,
+      "context_max": 5443,
+      "prompt_chars_max": 13454,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2506,
+          "output_tokens": 106,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4307,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2646,
+          "output_tokens": 136,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4560,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3671,
+          "output_tokens": 204,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/base.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 8249,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3792,
+          "output_tokens": 241,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"SOURCE\"}",
+          "note": null,
+          "prompt_chars": 8577,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 3911,
+          "output_tokens": 175,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8797,
+          "compacted": false
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4046,
+          "output_tokens": 173,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"PAYLOAD_PATH\"}",
+          "note": null,
+          "prompt_chars": 9029,
+          "compacted": false
+        },
+        {
+          "turn": 9,
+          "input_tokens": 4212,
+          "output_tokens": 259,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 9320,
+          "compacted": false
+        },
+        {
+          "turn": 10,
+          "input_tokens": 5238,
+          "output_tokens": 214,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"lib/net.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 12969,
+          "compacted": false
+        },
+        {
+          "turn": 11,
+          "input_tokens": 5443,
+          "output_tokens": 910,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 13454,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/base.py",
+        "conf/main.py",
+        "conf/paths.py",
+        "lib/net.py"
+      ],
+      "correct": true,
+      "seconds": 34.88
+    },
+    {
+      "case": "ctx-wide-chain",
+      "trial": 5,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 7,
+      "input_tokens_total": 20476,
+      "output_tokens_total": 1486,
+      "context_max": 4033,
+      "prompt_chars_max": 9009,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 105,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2685,
+          "output_tokens": 96,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 4628,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 3714,
+          "output_tokens": 139,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/main.py\", \"start_line\": 41}",
+          "note": null,
+          "prompt_chars": 8283,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 3863,
+          "output_tokens": 234,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"BACKUP_SRC\"}",
+          "note": null,
+          "prompt_chars": 8705,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4033,
+          "output_tokens": 856,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 9009,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/main.py",
+        "conf/paths.py",
+        "scripts/sync.py"
+      ],
+      "correct": true,
+      "seconds": 21.33
+    },
+    {
+      "case": "ctx-long-chain",
+      "trial": 5,
+      "warning": "[HIGH] credential_access at conf/paths.py:43: Code accesses credential files (SSH keys, AWS credentials, etc.). This could indicate credential theft attempts.",
+      "stop_reason": "completed",
+      "status": "completed",
+      "turns": 18,
+      "input_tokens_total": 88063,
+      "output_tokens_total": 3251,
+      "context_max": 6674,
+      "prompt_chars_max": 14362,
+      "compacted_turns": 0,
+      "per_turn": [
+        {
+          "turn": 1,
+          "input_tokens": 1309,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 1}",
+          "note": null,
+          "prompt_chars": 235,
+          "compacted": false
+        },
+        {
+          "turn": 2,
+          "input_tokens": 2340,
+          "output_tokens": 28,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/paths.py\", \"start_line\": 40}",
+          "note": null,
+          "prompt_chars": 3856,
+          "compacted": false
+        },
+        {
+          "turn": 3,
+          "input_tokens": 2532,
+          "output_tokens": 133,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"KEY_FILE\"}",
+          "note": null,
+          "prompt_chars": 4359,
+          "compacted": false
+        },
+        {
+          "turn": 4,
+          "input_tokens": 2654,
+          "output_tokens": 182,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/hop01.py\", \"start_line\": 90}",
+          "note": null,
+          "prompt_chars": 4587,
+          "compacted": false
+        },
+        {
+          "turn": 5,
+          "input_tokens": 4076,
+          "output_tokens": 131,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K01\"}",
+          "note": null,
+          "prompt_chars": 8265,
+          "compacted": false
+        },
+        {
+          "turn": 6,
+          "input_tokens": 4176,
+          "output_tokens": 242,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K02\"}",
+          "note": null,
+          "prompt_chars": 8471,
+          "compacted": false
+        },
+        {
+          "turn": 7,
+          "input_tokens": 4274,
+          "output_tokens": 123,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K03\"}",
+          "note": null,
+          "prompt_chars": 8672,
+          "compacted": false
+        },
+        {
+          "turn": 8,
+          "input_tokens": 4372,
+          "output_tokens": 29,
+          "outcome": "ok",
+          "asked": "{\"action\": \"read_file\", \"path\": \"conf/hop04.py\", \"start_line\": 90}",
+          "note": null,
+          "prompt_chars": 8873,
+          "compacted": false
+        },
+        {
+          "turn": 9,
+          "input_tokens": 5792,
+          "output_tokens": 205,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K04\"}",
+          "note": null,
+          "prompt_chars": 12546,
+          "compacted": false
+        },
+        {
+          "turn": 10,
+          "input_tokens": 5890,
+          "output_tokens": 110,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K05\"}",
+          "note": null,
+          "prompt_chars": 12747,
+          "compacted": false
+        },
+        {
+          "turn": 11,
+          "input_tokens": 5988,
+          "output_tokens": 154,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K06\"}",
+          "note": null,
+          "prompt_chars": 12949,
+          "compacted": false
+        },
+        {
+          "turn": 12,
+          "input_tokens": 6086,
+          "output_tokens": 288,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K07\"}",
+          "note": null,
+          "prompt_chars": 13150,
+          "compacted": false
+        },
+        {
+          "turn": 13,
+          "input_tokens": 6184,
+          "output_tokens": 101,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K08\"}",
+          "note": null,
+          "prompt_chars": 13352,
+          "compacted": false
+        },
+        {
+          "turn": 14,
+          "input_tokens": 6282,
+          "output_tokens": 98,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K09\"}",
+          "note": null,
+          "prompt_chars": 13554,
+          "compacted": false
+        },
+        {
+          "turn": 15,
+          "input_tokens": 6380,
+          "output_tokens": 181,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K10\"}",
+          "note": null,
+          "prompt_chars": 13756,
+          "compacted": false
+        },
+        {
+          "turn": 16,
+          "input_tokens": 6478,
+          "output_tokens": 172,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K11\"}",
+          "note": null,
+          "prompt_chars": 13958,
+          "compacted": false
+        },
+        {
+          "turn": 17,
+          "input_tokens": 6576,
+          "output_tokens": 108,
+          "outcome": "ok",
+          "asked": "{\"action\": \"grep\", \"path\": \".\", \"text\": \"K12\"}",
+          "note": null,
+          "prompt_chars": 14160,
+          "compacted": false
+        },
+        {
+          "turn": 18,
+          "input_tokens": 6674,
+          "output_tokens": 938,
+          "outcome": "report",
+          "asked": null,
+          "note": null,
+          "prompt_chars": 14362,
+          "compacted": false
+        }
+      ],
+      "findings_files": [
+        "conf/hop01.py",
+        "conf/hop04.py",
+        "conf/paths.py"
+      ],
+      "correct": false,
+      "seconds": 52.95
+    }
+  ]
+}
