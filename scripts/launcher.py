@@ -1,4 +1,4 @@
-"""Ports and readiness for start-windows.cmd. Standard library only; it runs before any dependency is installed.
+"""Ports, readiness and install markers for start-windows.cmd. Standard library only; it runs before any dependency is installed.
 
   python scripts/launcher.py pick
       Prints KEY=VALUE lines for the batch file:
@@ -9,10 +9,15 @@
   python scripts/launcher.py claude-check
       Prints one line on whether Claude Code is installed and logged in. Always exits 0.
       Uses `claude auth status --json` (local, no model call); its output is never printed.
+  python scripts/launcher.py installed <marker> <manifest>
+      Exit 0 if the marker records the current hash of the manifest; exit 1 if packages must be installed.
+  python scripts/launcher.py mark <marker> <manifest>
+      Records the manifest hash in the marker. Run only after the install succeeded.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import socket
@@ -22,6 +27,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable
+from pathlib import Path
 
 HOST = "127.0.0.1"
 API_PORTS = range(8765, 8775)
@@ -104,6 +110,23 @@ def wait(api_port: int, web_port: int, seconds: float = 60.0) -> bool:
         time.sleep(0.5)
 
 
+def manifest_hash(manifest: Path) -> str:
+    return hashlib.sha256(manifest.read_bytes()).hexdigest()
+
+
+def installed(marker: Path, manifest: Path) -> bool:
+    """False for a missing marker, another manifest, or the empty marker written by older versions."""
+    try:
+        recorded = marker.read_bytes().strip()
+    except OSError:
+        return False
+    return recorded == manifest_hash(manifest).encode("ascii")
+
+
+def mark(marker: Path, manifest: Path) -> None:
+    marker.write_text(manifest_hash(manifest), encoding="ascii")
+
+
 CLAUDE_TIMEOUT = 15.0
 CLAUDE_DOCS = "https://code.claude.com/docs/en/setup"
 
@@ -157,6 +180,11 @@ def main(argv: list[str]) -> int:
         state = claude_status(shutil.which("claude"))
         print(CLAUDE_MESSAGES[state])
         return 0  # a missing or logged-out Claude Code is reported, never a reason to stop the app
+    if argv[:1] == ["installed"] and len(argv) == 3:
+        return 0 if installed(Path(argv[1]), Path(argv[2])) else 1
+    if argv[:1] == ["mark"] and len(argv) == 3:
+        mark(Path(argv[1]), Path(argv[2]))
+        return 0
     if argv[:1] == ["pick"]:
         try:
             values = pick()

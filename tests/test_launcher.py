@@ -178,3 +178,36 @@ def test_claude_check_always_exits_zero_even_when_missing(monkeypatch, capsys):
     monkeypatch.setattr(L.shutil, "which", lambda name: None)
     assert L.main(["claude-check"]) == 0
     assert "CHƯA CÀI" in capsys.readouterr().out
+
+
+# Install markers: the marker records the hash of the manifest it was installed from.
+
+
+def _manifest(tmp_path, text="one"):
+    manifest = tmp_path / "package-lock.json"
+    manifest.write_text(text, encoding="utf-8")
+    return manifest, tmp_path / ".sn-installed"
+
+
+def test_no_marker_means_not_installed(tmp_path):
+    manifest, marker = _manifest(tmp_path)
+    assert L.main(["installed", str(marker), str(manifest)]) == 1
+
+
+def test_marked_install_is_skipped_while_the_manifest_is_unchanged(tmp_path):
+    manifest, marker = _manifest(tmp_path)
+    assert L.main(["mark", str(marker), str(manifest)]) == 0
+    assert L.main(["installed", str(marker), str(manifest)]) == 0
+
+
+def test_changed_manifest_needs_a_new_install(tmp_path):
+    manifest, marker = _manifest(tmp_path)
+    L.main(["mark", str(marker), str(manifest)])
+    manifest.write_text("two", encoding="utf-8")
+    assert L.main(["installed", str(marker), str(manifest)]) == 1
+
+
+def test_empty_marker_from_an_older_version_needs_a_new_install(tmp_path):
+    manifest, marker = _manifest(tmp_path)
+    marker.write_bytes(b"")
+    assert L.main(["installed", str(marker), str(manifest)]) == 1
