@@ -62,7 +62,13 @@ from core.harness.runstore import (
     target_digest,
 )
 from core.harness.tools import ReadOnlyTools
-from core.scanners.base import KIND_SCANNER_IGNORE, Finding, ScanResult
+from core.scanners.base import (
+    KIND_MALICIOUS_PACKAGE,
+    KIND_SCANNER_IGNORE,
+    KIND_VULNERABLE_DEPENDENCY,
+    Finding,
+    ScanResult,
+)
 from core.scanners.skillspector import SkillSpectorScanner
 from core.verdict import decide
 from core.verdict.downgrade import Approval, gate_label
@@ -71,7 +77,7 @@ _SEVERITY_ORDER = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "UNKNOWN": 2, "LOW": 1
 
 
 # Kinds the agent cannot check by reading the repository: it would spend turns, or stop early and raise the label.
-NOT_INVESTIGATED_KINDS = frozenset({KIND_SCANNER_IGNORE})
+NOT_INVESTIGATED_KINDS = frozenset({KIND_SCANNER_IGNORE, KIND_VULNERABLE_DEPENDENCY, KIND_MALICIOUS_PACKAGE})
 
 
 def pick_warning(findings: list[Finding]) -> Warning | None:
