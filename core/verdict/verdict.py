@@ -38,6 +38,7 @@ from core.scanners.base import (
     KIND_MALICIOUS_PACKAGE,
     KIND_OTHER,
     KIND_PROMPT_INJECTION,
+    KIND_SCANNER_IGNORE,
     KIND_VULNERABLE_DEPENDENCY,
     STATUS_OK,
     Finding,
@@ -208,6 +209,8 @@ KIND_TEXT = {
     KIND_INSTALL_SCRIPT: "có thể tự chạy code khi cài",
     KIND_VULNERABLE_DEPENDENCY: "thư viện có lỗ hổng đã biết",
     KIND_PROMPT_INJECTION: "có chỗ cố ghi đè chỉ dẫn của agent",
+    # PR B and C make these files have no effect; the sentence can then say SilverNeedle does not follow them.
+    KIND_SCANNER_IGNORE: "Repo có file có thể khiến máy quét bỏ qua một số chỗ",
     KIND_OTHER: "một mẫu khác",
 }
 
@@ -232,7 +235,19 @@ RULE_TEXT = {
     "TT5": "dữ liệu từ đầu vào bên ngoài đi tới lệnh thực thi code hoặc lệnh hệ điều hành",
     "YR1": "khớp một mẫu mã độc đã biết, như shell ngược, cửa hậu hoặc mã tống tiền",
     "RA2": "skill tự thiết lập để chạy lại qua nhiều phiên, như cron job hoặc file khởi động",
+    # install_check: files that run by themselves. Each sentence says when.
+    "install:setup-py": "setup.py tự chạy lệnh hoặc mã riêng khi cài gói bằng pip",
+    "install:binding-gyp": "binding.gyp tự chạy lệnh khi biên dịch lúc cài gói npm",
 }
+_AUTORUN_TEXT = {
+    "vscode-folder-open": "lệnh tự chạy khi mở thư mục bằng VS Code",
+    "devcontainer": "lệnh tự chạy khi mở repo bằng Dev Container hoặc Codespaces",
+    "envrc": "lệnh tự chạy khi vào thư mục bằng terminal có direnv đã cho phép",
+    "claude-hook": "hook tự chạy lệnh khi Claude Code làm việc với dự án hoặc plugin này",
+}
+for _name, _text in _AUTORUN_TEXT.items():
+    RULE_TEXT[f"autorun:{_name}"] = _text
+    RULE_TEXT[f"autorun:{_name}-network"] = f"{_text}, và lệnh này gọi mạng"
 
 
 def explain_note(finding: Finding) -> str:

@@ -17,6 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from core.harness.loop import Warning
+from core.harness.run import NOT_INVESTIGATED_KINDS
 from core.scanners.base import Finding
 
 ROUTE_NONE = "none"
@@ -42,6 +43,8 @@ def route(findings: list[Finding], *, scan_complete: bool = True) -> Route:
     # Per location, keep the strongest finding; on a tie, the one that comes first in the list.
     best: dict[tuple, tuple[int, Finding]] = {}
     for index, finding in enumerate(findings):
+        if finding.kind in NOT_INVESTIGATED_KINDS:
+            continue
         if finding.file is None:
             key: tuple = ("unlocated", index)
         else:
