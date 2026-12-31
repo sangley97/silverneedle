@@ -211,7 +211,7 @@ KIND_TEXT = {
     KIND_VULNERABLE_DEPENDENCY: "thư viện có lỗ hổng đã biết",
     KIND_PROMPT_INJECTION: "có chỗ cố ghi đè chỉ dẫn của agent",
     KIND_SCANNER_IGNORE: "Repo có file yêu cầu máy quét bỏ qua một số chỗ. SilverNeedle không làm theo file này",
-    KIND_EXPOSED_SECRET: "giống khoá bí mật, có thể chỉ là ví dụ; nếu thật là lỗi của chủ repo, không hại người cài",
+    KIND_EXPOSED_SECRET: "giống khoá bí mật, có thể chỉ là ví dụ; nếu là khoá thật thì chủ repo đã để lộ",
     KIND_OTHER: "một mẫu khác",
 }
 

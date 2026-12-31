@@ -56,7 +56,7 @@ call :skillspector
 rem --- 4b. Gitleaks: use the given one, else download the pinned release into .gitleaks ------
 call :gitleaks
 
-rem --- 4b. OSV-Scanner: use the given one, else download 2.8.1 into .osv-scanner (checked by SHA-256)
+rem --- 4c. OSV-Scanner: use the given one, else download 2.8.1 into .osv-scanner (checked by SHA-256)
 call :osvscanner
 
 rem --- 5. Ports: reuse a running SilverNeedle, skip ports used by other programs ---------------

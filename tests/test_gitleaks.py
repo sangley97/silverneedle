@@ -235,7 +235,7 @@ def test_the_agent_does_not_investigate_a_secret():
 
 def test_the_note_says_it_is_the_owners_mistake():
     note = explain_note(Finding("gitleaks", "github-pat", "MEDIUM", KIND_EXPOSED_SECRET, "m", "a.py", 1))
-    assert "khoá bí mật" in note and "không hại người cài" in note
+    assert "khoá bí mật" in note and "chủ repo đã để lộ" in note
 
 
 # --- hiding the value from the agents --------------------------------------------------------
@@ -303,5 +303,5 @@ def test_the_sentence_says_the_key_may_only_be_an_example_and_is_not_cut_off():
     # 34 characters, as long as the longest rule ids of Gitleaks
     finding = Finding("gitleaks", "authress-service-client-access-key", "MEDIUM", KIND_EXPOSED_SECRET, "m", "a.py", 1)
     note = explain_note(finding)
-    assert "giống khoá bí mật" in note and "chỉ là ví dụ" in note and "không hại người cài" in note
+    assert "giống khoá bí mật" in note and "chỉ là ví dụ" in note and "chủ repo đã để lộ" in note
     assert len(note) <= 200
