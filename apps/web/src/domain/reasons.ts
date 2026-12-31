@@ -20,8 +20,20 @@ export const NOT_FOUND_TEXT =
 export const FAILED_TEXT =
   "SkillSpector chạy lỗi nên chưa quét được skill này. Kiểm tra SkillSpector 2.14.0 rồi chạy lại lượt.";
 
+// Câu của OSV-Scanner (giống hệt bản trong core/scanners/osv.py).
+export const OSV_NOT_FOUND_TEXT =
+  "Chưa tra được lỗ hổng thư viện vì không tìm thấy chương trình OSV-Scanner. Chạy lại start-windows.cmd để tải bản 2.8.1, hoặc đặt SILVERNEEDLE_OSV_BIN, rồi chạy lại lượt.";
+export const OSV_NETWORK_TEXT =
+  "Chưa tra được lỗ hổng thư viện vì không kết nối được tới api.osv.dev. Kiểm tra mạng rồi chạy lại lượt.";
+export const OSV_FAILED_TEXT =
+  "OSV-Scanner chạy lỗi nên chưa tra được lỗ hổng thư viện. Kiểm tra OSV-Scanner 2.8.1 rồi chạy lại lượt.";
+
 // Câu tiếng Việt cho các thông điệp máy quét hay gặp. Thông điệp khác giữ nguyên.
 const KNOWN_MESSAGES: Array<[RegExp, string]> = [
+  // Câu OSV đứng trước, vì mẫu của SkillSpector cũng khớp "không tìm thấy chương trình".
+  [/không tìm thấy chương trình OSV-Scanner/i, OSV_NOT_FOUND_TEXT],
+  [/không kết nối được tới api\.osv\.dev/i, OSV_NETWORK_TEXT],
+  [/OSV-Scanner chạy lỗi/i, OSV_FAILED_TEXT],
   [/without declared permissions/i, "Skill không khai báo quyền nên khó biết ý định của nó"],
   [/path-like reference does not match/i, "Một đường dẫn trong SKILL.md không khớp file nào trong skill, nên không kiểm tra được"],
   [/referenced artifact was not completely inspected/i, "Một file được tham chiếu chưa được kiểm tra đầy đủ"],

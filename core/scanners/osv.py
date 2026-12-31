@@ -73,6 +73,8 @@ NETWORK_SENTENCE = (
     "Chưa tra được lỗ hổng thư viện vì không kết nối được tới api.osv.dev. Kiểm tra mạng rồi chạy lại lượt."
 )
 FAILED_SENTENCE = "OSV-Scanner chạy lỗi nên chưa tra được lỗ hổng thư viện. Kiểm tra OSV-Scanner 2.8.1 rồi chạy lại lượt."
+TIMEOUT_SENTENCE = "OSV-Scanner chạy quá thời gian nên chưa tra được lỗ hổng thư viện."
+STOPPED_SENTENCE = "Lượt bị dừng nên chưa tra được lỗ hổng thư viện."
 
 _NETWORK_MARKS = ("api.osv.dev", "vulnmatch/osvdev", "request failed", "dial tcp")
 
@@ -106,11 +108,11 @@ class OsvScanner(Scanner):
         try:
             return self._run(target.resolve(), base, started, timeout, cancelled)
         except _Stop as stop:
-            status = STATUS_TIMEOUT if str(stop) == "timeout" else STATUS_ERROR
-            message = f"timed out after {timeout:g} s" if status == STATUS_TIMEOUT else "stopped by the user"
-            return self._failure(status, message, message, started)
+            if str(stop) == "timeout":
+                return self._failure(STATUS_TIMEOUT, f"timed out after {timeout:g} s", TIMEOUT_SENTENCE, started)
+            return self._failure(STATUS_ERROR, "stopped by the user", STOPPED_SENTENCE, started)
         except OSError as exc:
-            return self._failure(STATUS_ERROR, f"{type(exc).__name__} while copying", FAILED_SENTENCE, started)
+            return self._failure(STATUS_ERROR, type(exc).__name__, FAILED_SENTENCE, started)
         finally:
             shutil.rmtree(base, ignore_errors=True)
 
@@ -196,6 +198,7 @@ class _Copy:
         self.staged: dict[str, str] = {}  # path in the copy -> path in the repository
         self.pins: dict[str, dict[tuple[str, str], int]] = {}  # repository path -> (name, version) -> line
         self.incomplete = False
+        self._bun_binary: set[str] = set()  # folders that hold a bun.lockb
         self._gaps: list[Gap] = []
 
     def gap(self, item: str, reason: str, blocking: bool = False) -> None:
@@ -257,6 +260,7 @@ class _Copy:
                     group = unsupported
                 elif name == "bun.lockb":
                     self.gap(rel, "chưa hỗ trợ file khoá dạng nhị phân")
+                    self._bun_binary.add(posixpath.dirname(rel))
                     continue
                 else:
                     continue
@@ -339,7 +343,7 @@ class _Copy:
     def _declared_only(self, manifests: list[str], locks: list[str], requirements: list[str]) -> None:
         """A manifest that names libraries, with no lockfile in its folder or above, is not looked up."""
         npm = {posixpath.dirname(r) for r in locks if posixpath.basename(r) in NPM_LOCKS}
-        npm |= {p.relative_to(self.root).parent.as_posix().removeprefix(".") for p in self.root.rglob("bun.lockb")}
+        npm |= self._bun_binary
         python = {posixpath.dirname(r) for r in locks if posixpath.basename(r) in PYTHON_LOCKS}
         python |= {posixpath.dirname(r) for r in requirements}
         for rel in manifests:

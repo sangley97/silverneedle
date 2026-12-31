@@ -23,7 +23,7 @@ Chưa nên dùng SilverNeedle để:
 Theo [README.md](../README.md):
 
 1. Cài Python 3.12, Node.js (LTS) và git. Nếu thiếu, file khởi động sẽ báo rõ thiếu gì.
-2. Nhấp đúp `start-windows.cmd` ở thư mục gốc. Lần đầu, file tự tạo môi trường Python, cài gói và cài SkillSpector 2.14.0. Bước này mất vài phút.
+2. Nhấp đúp `start-windows.cmd` ở thư mục gốc. Lần đầu, file tự tạo môi trường Python, cài gói, cài SkillSpector 2.14.0 và tải OSV-Scanner 2.8.1. Bước này mất vài phút.
 3. Trang mở khi API và giao diện đã sẵn sàng. Cổng được chọn tự động; cửa sổ ghi cổng đang dùng.
 4. Đóng cửa sổ đó để tắt API và giao diện do nó bật.
 5. Nếu SkillSpector cài lỗi, SilverNeedle vẫn chạy, nhưng kết quả sẽ là "Chưa đủ thông tin" cho tới khi cài được.
@@ -66,7 +66,7 @@ Mỗi kết quả có hai danh sách:
 Với mọi repo, danh sách "chưa quét" luôn có bốn dòng (nguồn: `NOT_SCANNED_ALWAYS` trong [core/workflow/check.py](../core/workflow/check.py)):
 
 - Chạy thử: không chạy mã của dự án.
-- Thư viện phụ thuộc: không cài và không quét.
+- Thư viện phụ thuộc: chỉ tra phiên bản ghi trong file, không cài và không đọc mã thư viện.
 - File nhị phân: không đọc nội dung.
 - Lịch sử commit: không quét.
 
@@ -88,7 +88,7 @@ Kết quả gắn với một commit. Nếu repo có commit mới hơn, trang k�
 - **Hướng dẫn do agent viết là bản nháp có căn cứ.** Nó chỉ có khi lượt chạy tới bước viết hướng dẫn và agent soát lại giữ ý đó. Mỗi ý có file và dòng trích dẫn; ý không có trích dẫn hợp lệ bị bỏ. Phần không rõ được ghi ở mục "Chưa biết". Nếu trang không có hướng dẫn, lý do được ghi ngay trên trang (nguồn: [core/guide/run.py](../core/guide/run.py), [apps/web/src/components/guide-view.tsx](../apps/web/src/components/guide-view.tsx)).
 - **Hỏi đáp có giới hạn.** Câu hỏi về nhãn hoặc an toàn được code trả lời bằng nhãn và lý do đã ghi, không qua mô hình. Câu hỏi khác do agent trả lời từ một số đoạn đã quét, mỗi ý có file, dòng và trích dẫn, và có bước kiểm tra lại. Máy chưa cài claude CLI thì câu hỏi báo lỗi thay vì trả lời (nguồn: [core/qa/run.py](../core/qa/run.py), [apps/web/src/components/qa-panel.tsx](../apps/web/src/components/qa-panel.tsx)).
 - **Thư viện chỉ liệt kê lượt đã có kết luận.** Dữ liệu đọc từ nhật ký sự kiện của API cục bộ; mỗi cặp link và commit hiện lượt mới nhất (nguồn: [apps/api/main.py](../apps/api/main.py), `_library_rows`; [apps/web/src/pages/library-page.tsx](../apps/web/src/pages/library-page.tsx)).
-- **Quét repo thường còn hạn chế.** Máy quét đang có là install_check và SkillSpector. Chưa có máy quét lỗ hổng thư viện hay quét mã bằng luật riêng (nguồn: `default_scanners` trong [core/workflow/check.py](../core/workflow/check.py)). Ngôn ngữ mục tiêu của bản đầu là Python và JavaScript/TypeScript (nguồn: [docs/brief.md](brief.md)).
+- **Quét repo thường còn hạn chế.** Máy quét đang có là install_check, SkillSpector và OSV-Scanner. OSV-Scanner chỉ tra phiên bản ghi trong file khoá npm, Python và dòng `==` trong requirements (tra trực tuyến ở api.osv.dev, nên tên và phiên bản gói được gửi đi, và kết quả có thể đổi theo ngày); hệ thư viện khác chưa hỗ trợ. Chưa có máy quét mã bằng luật riêng (nguồn: `default_scanners` trong [core/workflow/check.py](../core/workflow/check.py)). Ngôn ngữ mục tiêu của bản đầu là Python và JavaScript/TypeScript (nguồn: [docs/brief.md](brief.md)).
 - **Không kiểm tra hành vi khi chạy thật.** Đây là giới hạn cố ý, không phải thiếu sót.
 
 ## 9. Câu hỏi thường gặp

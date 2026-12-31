@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { describeGaps, FAILED_TEXT, MAX_REASON_LINES, NOT_FOUND_TEXT, summarizeReasons } from "@/domain/reasons";
+import {
+  describeGaps,
+  FAILED_TEXT,
+  insufficientReasons,
+  MAX_REASON_LINES,
+  NOT_FOUND_TEXT,
+  OSV_FAILED_TEXT,
+  OSV_NETWORK_TEXT,
+  OSV_NOT_FOUND_TEXT,
+  summarizeReasons,
+} from "@/domain/reasons";
 
 const LP = "skillspector: scripts/file.py: Without declared permissions the skill's intent is opaque.";
 
@@ -103,5 +113,20 @@ describe("máy quét không chạy được", () => {
   it("'Chưa quét' với câu tiếng Anh cũ hiện câu tiếng Việt", () => {
     const out = describeGaps(["skillspector: skill: scanner failed; nothing reliable scanned"]);
     expect(out.map((g) => g.text)).toEqual([FAILED_TEXT]);
+  });
+});
+
+describe("OSV-Scanner", () => {
+  it.each([OSV_NOT_FOUND_TEXT, OSV_NETWORK_TEXT, OSV_FAILED_TEXT])("giữ đúng câu của OSV: %s", (sentence) => {
+    expect(summarizeReasons([`osv-scanner: ${sentence}`])).toEqual([sentence]);
+    expect(summarizeReasons([`osv-scanner: thư viện: ${sentence}`])).toEqual([sentence]);
+  });
+
+  it("bỏ cả câu cố định cũ lẫn mới", () => {
+    const lines = [
+      "thư viện phụ thuộc: không cài và không quét",
+      "thư viện phụ thuộc: chỉ tra phiên bản ghi trong file, không cài và không đọc mã thư viện",
+    ];
+    expect(insufficientReasons([], lines)).toEqual(["Phạm vi quét chưa đầy đủ, máy quét không nêu chi tiết."]);
   });
 });

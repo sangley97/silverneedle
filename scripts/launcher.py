@@ -9,11 +9,16 @@
   python scripts/launcher.py claude-check
       Prints one line on whether Claude Code is installed and logged in. Always exits 0.
       Uses `claude auth status --json` (local, no model call); its output is never printed.
+  python scripts/launcher.py osv <path>
+      Download OSV-Scanner to <path> from its GitHub release, pinned by version and SHA-256. A file
+      that is already there is checked too. Exit 0 when <path> holds the pinned file, else exit 1.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -22,12 +27,23 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable
+from pathlib import Path
 
 HOST = "127.0.0.1"
 API_PORTS = range(8765, 8775)
 WEB_PORTS = range(5173, 5183)
 WEB_TITLE = b"<title>SilverNeedle</title>"
 PROBE_TIMEOUT = 1.0
+
+
+# Programs that start-windows.cmd downloads: official release file and its SHA-256.
+TOOLS = {
+    "osv": (
+        "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_windows_amd64.exe",
+        "aa70d283726977941ff7a0f227601f763b359b68d81f24e8514e7fe7b90809af",
+    ),
+}
+DOWNLOAD_TIMEOUT = 120.0
 
 
 class LaunchError(Exception):
@@ -152,11 +168,49 @@ def claude_status(binary: str | None, run: Callable[..., object] | None = None) 
     return CLAUDE_OK if info["loggedIn"] else CLAUDE_NOT_LOGGED_IN
 
 
+def _sha256(path: Path) -> str:
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def ensure_tool(url: str, sha256: str, dest: Path, opener: Callable[..., object] | None = None) -> bool:
+    """True when dest holds the file with this hash, downloading it if needed. A file with another
+    hash is removed, so it is never run."""
+    opener = opener or urllib.request.urlopen
+    part = dest.with_name(dest.name + ".part")
+    try:
+        if dest.is_file():
+            if _sha256(dest) == sha256:
+                return True
+            dest.unlink()
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with opener(url, timeout=DOWNLOAD_TIMEOUT) as response, part.open("wb") as out:
+            shutil.copyfileobj(response, out)
+        if _sha256(part) != sha256:
+            part.unlink()
+            return False
+        os.replace(part, dest)
+    except (OSError, ValueError):
+        part.unlink(missing_ok=True)
+        return False
+    return True
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == ["claude-check"]:
         state = claude_status(shutil.which("claude"))
         print(CLAUDE_MESSAGES[state])
         return 0  # a missing or logged-out Claude Code is reported, never a reason to stop the app
+    if len(argv) == 2 and argv[0] in TOOLS:
+        url, sha256 = TOOLS[argv[0]]
+        dest = Path(argv[1])
+        if not dest.is_file():
+            print(f"Đang tải {url} (chỉ lần đầu) ...", flush=True)
+        if ensure_tool(url, sha256, dest):
+            return 0
+        print("Cảnh báo: không tải được hoặc mã SHA-256 không khớp. App vẫn chạy, nhưng repo có khai báo "
+              "thư viện sẽ ra \"Chưa đủ thông tin\" cho đến khi tải được.")
+        return 1
     if argv[:1] == ["pick"]:
         try:
             values = pick()

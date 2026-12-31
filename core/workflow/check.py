@@ -37,6 +37,7 @@ from core.harness.run import pick_warning
 from core.harness.tools import ReadOnlyTools
 from core.scanners.base import SEVERITIES, STATUS_ERROR, STATUS_OK, STATUS_TIMEOUT, Finding, ScanResult
 from core.scanners.install_check import InstallCheckScanner
+from core.scanners.osv import OsvScanner
 from core.scanners.skillspector import SkillSpectorScanner
 from core.verdict import decide
 from core.verdict.verdict import explain_note, explain_reason, tier_of
@@ -54,7 +55,7 @@ INVESTIGATION_LIMITS = Limits(max_turns=20, max_seconds=600.0)
 # What this workflow never looks at. Always shown on the result page, next to the label.
 NOT_SCANNED_ALWAYS = (
     "chạy thử: không chạy mã của dự án",
-    "thư viện phụ thuộc: không cài và không quét",
+    "thư viện phụ thuộc: chỉ tra phiên bản ghi trong file, không cài và không đọc mã thư viện",
     "file nhị phân: không đọc nội dung",
     "lịch sử commit: không quét",
 )
@@ -85,7 +86,7 @@ class RunRef:
 
 
 def default_scanners() -> list:
-    return [InstallCheckScanner(), SkillSpectorScanner()]
+    return [InstallCheckScanner(), SkillSpectorScanner(), OsvScanner()]
 
 
 def real_investigator(warning: Warning, source: Path, trace_path: Path, observer: "Observer") -> Investigation | None:

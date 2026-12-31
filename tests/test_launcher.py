@@ -1,6 +1,8 @@
 """Ports and readiness for start-windows.cmd. Local HTTP servers only; no network."""
 
+import hashlib
 import importlib.util
+import io
 import json
 import socket
 import threading
@@ -178,3 +180,57 @@ def test_claude_check_always_exits_zero_even_when_missing(monkeypatch, capsys):
     monkeypatch.setattr(L.shutil, "which", lambda name: None)
     assert L.main(["claude-check"]) == 0
     assert "CHƯA CÀI" in capsys.readouterr().out
+
+
+# --- tools downloaded by start-windows.cmd ---------------------------------------------------
+
+
+class _Body:
+    def __init__(self, data):
+        self.data = data
+
+    def __enter__(self):
+        return io.BytesIO(self.data)
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _opener(data, asked):
+    def open_url(url, timeout):
+        asked.append(url)
+        return _Body(data)
+
+    return open_url
+
+
+def test_a_tool_with_the_pinned_hash_is_kept_and_not_downloaded_again(tmp_path):
+    dest, asked = tmp_path / "d" / "tool.exe", []
+    sha = hashlib.sha256(b"good").hexdigest()
+    assert L.ensure_tool("https://x.invalid/t", sha, dest, _opener(b"good", asked)) is True
+    assert L.ensure_tool("https://x.invalid/t", sha, dest, _opener(b"good", asked)) is True
+    assert dest.read_bytes() == b"good"
+    assert asked == ["https://x.invalid/t"]
+
+
+@pytest.mark.parametrize("before", [None, b"tampered"])
+def test_a_tool_with_the_wrong_hash_is_never_left_in_place(tmp_path, before):
+    dest = tmp_path / "tool.exe"
+    if before:
+        dest.write_bytes(before)
+    sha = hashlib.sha256(b"good").hexdigest()
+    assert L.ensure_tool("https://x.invalid/t", sha, dest, _opener(b"bad", [])) is False
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_failed_download_is_reported_and_not_fatal(tmp_path):
+    def offline(url, timeout):
+        raise OSError("offline")
+
+    assert L.ensure_tool("https://x.invalid/t", "0" * 64, tmp_path / "tool.exe", offline) is False
+
+
+def test_osv_is_pinned_to_the_release_and_hash():
+    url, sha = L.TOOLS["osv"]
+    assert url == "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_windows_amd64.exe"
+    assert sha == "aa70d283726977941ff7a0f227601f763b359b68d81f24e8514e7fe7b90809af"

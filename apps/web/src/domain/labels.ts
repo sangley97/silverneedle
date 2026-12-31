@@ -54,6 +54,8 @@ export const STEP_ORDER = ["fetch", "scan", "investigate", "verdict", "guide"] a
 // nên không phải lý do vì sao kết luận là Chưa đủ thông tin.
 export const NOT_SCANNED_ALWAYS = [
   "chạy thử: không chạy mã của dự án",
+  "thư viện phụ thuộc: chỉ tra phiên bản ghi trong file, không cài và không đọc mã thư viện",
+  // Câu cũ: các lượt đã lưu trong Thư viện vẫn mang dòng này.
   "thư viện phụ thuộc: không cài và không quét",
   "file nhị phân: không đọc nội dung",
   "lịch sử commit: không quét",

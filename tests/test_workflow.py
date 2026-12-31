@@ -16,7 +16,15 @@ from core.scanners.install_check import InstallCheckScanner
 from core.workflow import fetch as fetch_mod
 from core.scanners.base import run_command
 from core.guide.brief import GuideInput, GuideResult
-from core.workflow.check import MAX_CONCURRENT_RUNS, NOT_SCANNED_ALWAYS, RunRef, list_skills, run_check
+from core.scanners.osv import OsvScanner
+from core.workflow.check import (
+    MAX_CONCURRENT_RUNS,
+    NOT_SCANNED_ALWAYS,
+    RunRef,
+    default_scanners,
+    list_skills,
+    run_check,
+)
 from core.workflow.fetch import FetchError, SourceInfo, _check_subdir, fetch_source, parse_github_url
 
 TRACE = "0123456789abcdef0123456789abcdef"
@@ -917,3 +925,19 @@ def test_completed_investigation_and_clean_scan_write_no_handoff(store, tmp_path
     src = _skill(tmp_path / "src")
     clean = _run(store, tmp_path, src, skill=FakeSkillSpector(STATUS_OK))
     assert _data(clean, "handoff.requested") == []
+
+
+def test_the_default_scanners_include_osv_and_the_fixed_line_says_what_it_does():
+    assert [s.name for s in default_scanners()] == ["install_check", "skillspector", "osv-scanner"]
+    assert "thư viện phụ thuộc: chỉ tra phiên bản ghi trong file, không cài và không đọc mã thư viện" in NOT_SCANNED_ALWAYS
+
+
+def test_a_skill_without_libraries_keeps_its_label_when_osv_is_missing(store, tmp_path):
+    src = _skill(tmp_path / "src")
+    ref = _new_run(store)
+    run_check(store, ref, runs_dir=tmp_path / "runs", fetch=_fetch_from(src),
+              scanners=[InstallCheckScanner(), OsvScanner(str(tmp_path / "no-such-program"))],
+              investigator=lambda *a: None, guide=_skip_guide)
+    events = store.run_events("run_w")
+    assert _data(events, "verdict.decided")[0]["label"] == "Chưa thấy vấn đề trong phần đã quét"
+    assert _data(events, "scanner.finished")[1]["scanner"] == "osv-scanner"
