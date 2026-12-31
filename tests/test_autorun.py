@@ -273,7 +273,7 @@ def test_scanner_ignore_file_is_one_low_note(tmp_path, name):
     assert [(f.kind, f.severity, f.file) for f in result.findings] == [(KIND_SCANNER_IGNORE, "LOW", f"sub/{name}")]
     assert result.coverage.complete is True
     assert decide([result]).label is Label.NO_ISSUES_SEEN
-    assert "Repo có file có thể khiến máy quét bỏ qua một số chỗ." in explain_note(result.findings[0])
+    assert "Repo có file yêu cầu máy quét bỏ qua một số chỗ. SilverNeedle không làm theo file này." in explain_note(result.findings[0])
 
 
 def test_several_ignore_files_give_one_finding(tmp_path):

@@ -210,9 +210,8 @@ KIND_TEXT = {
     KIND_INSTALL_SCRIPT: "có thể tự chạy code khi cài",
     KIND_VULNERABLE_DEPENDENCY: "thư viện có lỗ hổng đã biết",
     KIND_PROMPT_INJECTION: "có chỗ cố ghi đè chỉ dẫn của agent",
-    # PR B and C make these files have no effect; the sentence can then say SilverNeedle does not follow them.
-    KIND_SCANNER_IGNORE: "Repo có file có thể khiến máy quét bỏ qua một số chỗ",
-    KIND_EXPOSED_SECRET: "có khoá bí mật ghi trong file; đây là lỗi lộ khoá của chủ repo, không phải dấu hiệu hại người cài",
+    KIND_SCANNER_IGNORE: "Repo có file yêu cầu máy quét bỏ qua một số chỗ. SilverNeedle không làm theo file này",
+    KIND_EXPOSED_SECRET: "giống khoá bí mật, có thể chỉ là ví dụ; nếu thật là lỗi của chủ repo, không hại người cài",
     KIND_OTHER: "một mẫu khác",
 }
 
