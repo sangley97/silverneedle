@@ -1,22 +1,30 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { FindingInfo, ScannerInfo } from "@/state/run-reducer";
-import { formatLocation } from "@/lib/location";
+import { Places } from "@/components/places";
+import { groupFindings, type FindingGroup } from "@/domain/group-findings";
 import { describeGaps, insufficientReasons, summarizeReasons } from "@/domain/reasons";
 import type { LabelKey } from "@/domain/labels";
 
-// Một phát hiện hoặc một lưu ý: câu tiếng Việt (nếu có) và vị trí file:dòng.
+// Một câu phát hiện hoặc lưu ý, kèm số lần khi nhiều phát hiện cùng câu, và các vị trí file:dòng.
+function FindingItem({ group }: { group: FindingGroup }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="[overflow-wrap:anywhere]">
+      <p>
+        {group.text}
+        {group.count > 1 && <strong className="font-semibold"> ({group.count} lần)</strong>}
+      </p>
+      <Places places={group.places} open={open} onToggle={() => setOpen(!open)} />
+    </li>
+  );
+}
+
 function FindingList({ items }: { items: FindingInfo[] }) {
   return (
     <ul className="space-y-2">
-      {items.map((f) => {
-        const where = formatLocation(f.file, f.line);
-        return (
-          <li key={f.seq} className="[overflow-wrap:anywhere]">
-            <p>{f.note ?? `${f.ruleId} · ${f.severity}`}</p>
-            {where && <p className="mono text-[var(--soft)]">{where}</p>}
-          </li>
-        );
-      })}
+      {groupFindings(items).map((g) => (
+        <FindingItem key={g.text} group={g} />
+      ))}
     </ul>
   );
 }

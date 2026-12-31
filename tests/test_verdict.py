@@ -360,3 +360,40 @@ def test_raised_reason_keeps_the_rule_sentence_first_and_adds_the_agent_message(
     assert reason.endswith("Agent ghi: đọc khoá SSH trong cùng hàm")
     assert len(reason) <= 200
     assert _raised_reason(raised, [raised], None).startswith("PE3 (HIGH): ")
+
+
+# Every rule id of SkillSpector 2.14.0, the version the adapter is written for: the static and YARA
+# analyzers, the artifact, hook and rug-pull checks, and the LLM analyzers (off under --no-llm).
+SKILLSPECTOR_2_14_0_RULES = tuple(
+    f"{prefix}{number}"
+    for prefix, numbers in (
+        ("AE", range(1, 8)), ("AR", range(1, 4)), ("AS", range(1, 4)), ("AST", range(1, 11)),
+        ("BH", range(1, 5)), ("DS", range(1, 5)), ("E", range(1, 6)), ("EA", range(1, 6)),
+        ("LP", range(1, 5)), ("MP", range(1, 4)), ("OH", range(1, 4)), ("P", range(1, 10)),
+        ("PE", range(1, 6)), ("RA", range(1, 3)), ("RP", range(1, 4)), ("SC", range(1, 11)),
+        ("SSRF", range(1, 4)), ("TM", range(1, 5)), ("TP", range(1, 5)), ("TR", range(1, 4)),
+        ("TT", range(1, 7)), ("YR", range(1, 5)), ("SSD-", range(1, 5)), ("SDI-", range(1, 5)),
+        ("SQP-", range(1, 4)),
+    )
+    for number in numbers
+)
+
+
+def test_every_skillspector_rule_has_its_own_sentence():
+    from core.verdict.verdict import RULE_TEXT
+
+    missing = [rule for rule in SKILLSPECTOR_2_14_0_RULES if rule not in RULE_TEXT]
+    assert not missing
+    sentences = [RULE_TEXT[rule] for rule in SKILLSPECTOR_2_14_0_RULES]
+    assert len(set(sentences)) == len(sentences)
+
+
+def test_skillspector_rule_sentences_fit_the_note_limit():
+    from core.events.models import SUMMARY_MAX
+    from core.verdict.verdict import explain_note, explain_reason
+
+    for rule in SKILLSPECTOR_2_14_0_RULES:
+        note = explain_note(_finding(kind=KIND_CREDENTIAL_ACCESS, severity="CRITICAL", rule=rule, confidence=0.01))
+        assert len(note) <= SUMMARY_MAX, (rule, len(note))
+        reason = explain_reason(_finding(kind=KIND_CREDENTIAL_ACCESS, severity="CRITICAL", rule=rule))
+        assert len(reason) <= SUMMARY_MAX, (rule, len(reason))
