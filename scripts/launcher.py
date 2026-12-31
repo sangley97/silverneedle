@@ -1,5 +1,9 @@
 """Ports and readiness for start-windows.cmd. Standard library only; it runs before any dependency is installed.
 
+  python scripts/launcher.py get-gitleaks
+      Downloads Gitleaks from its official GitHub release into .gitleaks/, only when the SHA-256 is the
+      pinned one. Exit 1 with a warning when it could not; the app still starts.
+
   python scripts/launcher.py pick
       Prints KEY=VALUE lines for the batch file:
         API_PORT, API_RUNNING (1 if a SilverNeedle API already answers there), WEB_PORT, WEB_RUNNING.
@@ -13,6 +17,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import shutil
 import socket
@@ -21,13 +27,24 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import zipfile
 from collections.abc import Callable, Iterable
+from pathlib import Path
 
 HOST = "127.0.0.1"
 API_PORTS = range(8765, 8775)
 WEB_PORTS = range(5173, 5183)
 WEB_TITLE = b"<title>SilverNeedle</title>"
 PROBE_TIMEOUT = 1.0
+
+GITLEAKS_VERSION = "8.30.1"
+GITLEAKS_URL = (
+    "https://github.com/gitleaks/gitleaks/releases/download/"
+    f"v{GITLEAKS_VERSION}/gitleaks_{GITLEAKS_VERSION}_windows_x64.zip"
+)
+GITLEAKS_SHA256 = "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"
+DOWNLOAD_TIMEOUT = 120.0
+DOWNLOAD_MAX_BYTES = 100 * 1024 * 1024
 
 
 class LaunchError(Exception):
@@ -152,11 +169,39 @@ def claude_status(binary: str | None, run: Callable[..., object] | None = None) 
     return CLAUDE_OK if info["loggedIn"] else CLAUDE_NOT_LOGGED_IN
 
 
+def _download(url: str) -> bytes:
+    with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as resp:
+        return resp.read(DOWNLOAD_MAX_BYTES + 1)
+
+
+def get_gitleaks(folder: Path, download: Callable[[str], bytes] = _download) -> bool:
+    """Put gitleaks.exe in folder. The archive is checked before anything in it is used; only the program
+    is taken out of it. The marker file is written last."""
+    print(f"Dang tai Gitleaks {GITLEAKS_VERSION} tu GitHub Releases (chi lan dau)...")
+    try:
+        data = download(GITLEAKS_URL)
+        if hashlib.sha256(data).hexdigest() != GITLEAKS_SHA256:
+            print("Canh bao: file Gitleaks tai ve khong khop ma SHA-256 da ghim, nen khong dung.")
+            return False
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            program = archive.read("gitleaks.exe")
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / ".sn-installed").unlink(missing_ok=True)
+        (folder / "gitleaks.exe").write_bytes(program)
+        (folder / ".sn-installed").write_text(GITLEAKS_VERSION, encoding="ascii")
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+        print(f"Canh bao: chua tai duoc Gitleaks ({type(exc).__name__}). Ket qua se bao \"Chua du thong tin\".")
+        return False
+    return True
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == ["claude-check"]:
         state = claude_status(shutil.which("claude"))
         print(CLAUDE_MESSAGES[state])
         return 0  # a missing or logged-out Claude Code is reported, never a reason to stop the app
+    if argv[:1] == ["get-gitleaks"]:
+        return 0 if get_gitleaks(Path(__file__).resolve().parent.parent / ".gitleaks") else 1
     if argv[:1] == ["pick"]:
         try:
             values = pick()

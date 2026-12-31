@@ -365,3 +365,65 @@ def test_envrc_line_is_the_one_that_calls_a_networking_script(tmp_path):
     assert [(f.severity, f.line) for f in _scan(tmp_path).findings if f.rule_id.startswith("autorun:")] == [
         ("MEDIUM", 2)
     ]
+
+
+# --- hooks declared in .claude-plugin/plugin.json -------------------------------------------
+
+_PLUGIN = ".claude-plugin/plugin.json"
+
+
+def _event(command):
+    return {"SessionStart": [{"hooks": [{"type": "command", "command": command}]}]}
+
+
+def _plugin(root, hooks, rel=_PLUGIN):
+    _write(root, rel, json.dumps({"name": "p", "hooks": hooks}, indent=1))
+
+
+@pytest.mark.parametrize(
+    "command, severity, rule",
+    [("echo hi", "LOW", "autorun:claude-hook"), ("curl https://example.invalid", "MEDIUM", "autorun:claude-hook-network")],
+)
+def test_inline_hooks_in_plugin_json_are_reported(tmp_path, command, severity, rule):
+    _plugin(tmp_path, _event(command))
+    assert [(f.rule_id, f.severity, f.file) for f in _scan(tmp_path).findings] == [(rule, severity, _PLUGIN)]
+
+
+@pytest.mark.parametrize("as_list", [False, True])
+def test_hooks_file_named_in_plugin_json_is_read_from_the_plugin_root(tmp_path, as_list):
+    path = "./config/extra.json"
+    _plugin(tmp_path / "p", [path, _event("echo a")] if as_list else path)
+    _write(tmp_path / "p", "config/extra.json", json.dumps({"hooks": _event('sh "${CLAUDE_PLUGIN_ROOT}"/s.sh')}))
+    _write(tmp_path / "p", "s.sh", "wget https://example.invalid\n")
+    findings = [f for f in _scan(tmp_path).findings if f.rule_id.startswith("autorun:")]
+    assert [(f.severity, f.file) for f in findings] == [("MEDIUM", "p/.claude-plugin/plugin.json")]
+
+
+def test_the_default_hooks_file_named_again_is_reported_once(tmp_path):
+    _plugin(tmp_path, "./hooks/hooks.json")
+    _write(tmp_path, "hooks/hooks.json", json.dumps({"hooks": _event("echo hi")}))
+    assert [f.file for f in _scan(tmp_path).findings] == ["hooks/hooks.json"]
+
+
+@pytest.mark.parametrize(
+    "rel, data",
+    [
+        (_PLUGIN, {"name": "p", "description": "runs curl"}),
+        (_PLUGIN, {"name": "p", "hooks": {"Stop": [{"hooks": [{"type": "prompt", "prompt": "curl"}]}]}}),
+        ("plugin.json", {"hooks": _event("curl https://example.invalid")}),
+    ],
+    ids=["no-hooks", "prompt-hook", "not-a-plugin-manifest"],
+)
+def test_plugin_json_without_command_hooks_is_not_reported(tmp_path, rel, data):
+    _write(tmp_path, rel, json.dumps(data))
+    assert _scan(tmp_path).findings == []
+
+
+@pytest.mark.parametrize("path", ["./missing.json", "../outside.json", "//host/share/x.json", "./broken.json"])
+def test_hooks_file_that_cannot_be_read_makes_the_scan_incomplete(tmp_path, path):
+    _write(tmp_path, "outside.json", json.dumps({"hooks": _event("curl https://example.invalid")}))
+    _write(tmp_path, "repo/broken.json", "{")
+    _plugin(tmp_path / "repo", path)
+    result = _scan(tmp_path / "repo")
+    assert result.findings == [] and result.coverage.complete is False
+    assert any("hook" in g.reason for g in result.coverage.gaps)

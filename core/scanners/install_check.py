@@ -81,7 +81,7 @@ from core.scanners.base import (
     Scanner,
 )
 
-RULES_VERSION = "rules-12"
+RULES_VERSION = "rules-13"
 MAX_BYTES = 2 * 1024 * 1024
 MAX_COMMAND_CHARS = 4096
 LIFECYCLE_KEYS = (
