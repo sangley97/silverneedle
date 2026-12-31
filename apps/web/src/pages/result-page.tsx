@@ -7,6 +7,7 @@ import { useRun } from "@/state/use-run";
 import { useGuide } from "@/state/use-guide";
 import { GuideView } from "@/components/guide-view";
 import { QaPanel } from "@/components/qa-panel";
+import { TrustBox } from "@/components/trust-box";
 import { labelKeyFromText, PARTIAL_STOP_REASONS, STOP_REASON_TEXT } from "@/domain/labels";
 
 export function ResultPage() {
@@ -78,6 +79,9 @@ export function ResultPage() {
           <ReasonsBox notScanned={v?.notScanned ?? []} findings={state.findings} label={label} errors={v?.errors ?? []} />
           <ScopeBox scanners={state.scanners} notScanned={v?.notScanned ?? []} />
         </div>
+        {v && (
+          <TrustBox trust={state.trust} step={state.steps.trust} guideStep={state.steps.guide} status={state.status} link={link} />
+        )}
         {/* Trên điện thoại hỏi đáp nằm sau hướng dẫn và không dính. */}
         <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <article className="min-w-0 space-y-5">

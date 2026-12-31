@@ -45,10 +45,11 @@ export const STEP_TEXT: Record<string, string> = {
   investigate: "Điều tra cảnh báo",
   guide: "Viết hướng dẫn",
   verdict: "Kết luận",
+  trust: "Kiểm tra nguồn",
 };
 
-// "guide" (hướng dẫn) là bước cuối, sau nhãn.
-export const STEP_ORDER = ["fetch", "scan", "investigate", "verdict", "guide"] as const;
+// "trust" (kiểm tra nguồn) và "guide" (hướng dẫn) chạy sau nhãn.
+export const STEP_ORDER = ["fetch", "scan", "investigate", "verdict", "trust", "guide"] as const;
 
 // Mẫu gốc: NOT_SCANNED_ALWAYS trong core/workflow/check.py. Các dòng này luôn có trong "Chưa quét" của mọi repo,
 // nên không phải lý do vì sao kết luận là Chưa đủ thông tin.

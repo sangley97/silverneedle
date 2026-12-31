@@ -41,14 +41,16 @@ function Segment({ step, last }: { step: Step; last: boolean }) {
   );
 }
 
-export function StepsList({ steps }: { steps: RunState["steps"] }) {
+export function StepsList({ steps, running }: { steps: RunState["steps"]; running: boolean }) {
+  // Lượt lưu từ trước khi có bước kiểm tra nguồn thì không hiện dòng đó.
+  const order = STEP_ORDER.filter((id) => id !== "trust" || running || steps[id] !== undefined);
   return (
     <ol className="rounded-frame border border-[var(--line)] bg-[var(--surface)] px-4 py-3" aria-label="Các bước">
-      {STEP_ORDER.map((id, i) => {
+      {order.map((id, i) => {
         const st: Step = steps[id];
         return (
           <li key={id} className="grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-3">
-            <Segment step={st} last={i === STEP_ORDER.length - 1} />
+            <Segment step={st} last={i === order.length - 1} />
             <span
               className={cn(
                 "py-3.5",

@@ -27,6 +27,7 @@ const STEP_TITLE: Record<string, string> = {
   scan: "Đang quét",
   investigate: "Đang điều tra cảnh báo",
   verdict: "Đang kết luận",
+  trust: "Đang kiểm tra nguồn",
   guide: "Đang viết hướng dẫn",
 };
 
@@ -127,7 +128,7 @@ export function RunPage() {
       ))}
 
       <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <StepsList steps={state.steps} />
+        <StepsList steps={state.steps} running={running} />
 
         <section aria-labelledby="log-title" className="min-w-0 rounded-frame bg-[var(--gun)] p-[18px] text-[var(--on-gun)]">
           <h2 id="log-title" className="text-[17px] font-bold">Agent đang làm gì</h2>

@@ -1,3 +1,5 @@
+import type { SourceTrust } from "./trust";
+
 // Hợp đồng sự kiện theo docs/events-api.md (PR 4). Đây là bản sao kiểu để UI
 // biết hình dạng dữ liệu; không import code từ PR 4 và không đọc core/ ở đây.
 
@@ -6,6 +8,7 @@ export type EventType =
   | "run.resumed"
   | "run.finished"
   | "source.fetched"
+  | "source.trust"
   | "step.started"
   | "step.finished"
   | "scanner.finished"
@@ -41,6 +44,7 @@ export interface EventData {
   "run.resumed": { from_step: string; from_turn: number | null };
   "run.finished": { status: "done" | "failed" | "stopped"; reason: string };
   "source.fetched": { commit: string; files: number; total_bytes: number; skills: string[]; skills_total?: number };
+  "source.trust": SourceTrust;
   "step.started": { step: string };
   "step.finished": { step: string; status: "done" | "failed" | "skipped"; duration_ms: number };
   "scanner.finished": {

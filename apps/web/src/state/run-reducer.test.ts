@@ -231,9 +231,9 @@ describe("bước và sự kiện giao diện chưa biết", () => {
     const known = apply(before);
     const unknown = apply(
       [
-        ev(4, "step.started", { step: "trust" }),
-        ev(5, "source.trust", { repo: { status: "ok" }, flags: [] }),
-        ev(6, "step.finished", { step: "trust", status: "skipped", duration_ms: 1 }),
+        ev(4, "step.started", { step: "later_step" }),
+        ev(5, "source.later", { flags: [] }),
+        ev(6, "step.finished", { step: "later_step", status: "skipped", duration_ms: 1 }),
       ],
       known,
     );
@@ -244,5 +244,17 @@ describe("bước và sự kiện giao diện chưa biết", () => {
     const end = apply([ev(7, "run.finished", { status: "done", reason: "" })], unknown);
     expect(end.status).toBe("done");
     expect(end.steps.verdict).toBe("done");
+  });
+});
+
+describe("bước kiểm tra nguồn", () => {
+  it("nhật ký ghi 'Kiểm tra nguồn', kể cả khi phát lại lượt đã lưu; dữ liệu được giữ", () => {
+    const s = apply([
+      ev(1, "step.started", { step: "trust" }),
+      ev(2, "source.trust", { flags: [] }),
+      ev(3, "step.finished", { step: "trust", status: "done", duration_ms: 1 }),
+    ]);
+    expect(s.log.map((l) => l.text)).toEqual(["Bắt đầu: Kiểm tra nguồn", "Xong: Kiểm tra nguồn"]);
+    expect(s.trust).toEqual({ flags: [] });
   });
 });

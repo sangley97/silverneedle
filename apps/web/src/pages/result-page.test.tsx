@@ -66,6 +66,7 @@ describe("trang kết quả: thứ tự đọc", () => {
       "Lưu ý, không đổi nhãn",
       "Đã quét",
       "Chưa quét",
+      "Độ tin cậy của nguồn",
       "<article",
       "Hỏi thêm về skill này",
     ].map((text) => html.indexOf(text));
@@ -217,6 +218,6 @@ describe("trang kết quả: skill và hỏi đáp", () => {
 describe("trang kết quả: bước chưa biết", () => {
   it("trang giống hệt khi lượt có thêm một bước giao diện chưa biết", () => {
     const steps = { verdict: "done", guide: "done" } as const;
-    expect(render({ steps: { ...steps, trust: "done" } })).toBe(render({ steps }));
+    expect(render({ steps: { ...steps, later_step: "done" } })).toBe(render({ steps }));
   });
 });

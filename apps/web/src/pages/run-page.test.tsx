@@ -38,6 +38,7 @@ describe("trang Đang kiểm tra: tiêu đề", () => {
     ["điều tra", { steps: { investigate: "started" } }, "Đang điều tra cảnh báo"],
     ["kết luận", { steps: { verdict: "started" } }, "Đang kết luận"],
     ["viết hướng dẫn", { steps: { verdict: "done", guide: "started" } }, "Đang viết hướng dẫn"],
+    ["kiểm tra nguồn", { steps: { verdict: "done", trust: "started" } }, "Đang kiểm tra nguồn"],
     ["giữa hai bước", { steps: { fetch: "done" } }, "Đang kiểm tra"],
     ["xong", { status: "done" }, "Đã kiểm tra xong"],
     ["dừng", { status: "stopped" }, "Đã dừng"],
@@ -113,10 +114,18 @@ describe("trang Đang kiểm tra: các trạng thái khác", () => {
 
 describe("trang Đang kiểm tra: bước chưa biết", () => {
   it("vẫn hiện nhãn, nút Dừng và nút Xem kết quả", () => {
-    const html = render({ verdict: verdict(LABELS.REVIEW), steps: { verdict: "done", trust: "started" } });
+    const html = render({ verdict: verdict(LABELS.REVIEW), steps: { verdict: "done", later_step: "started" } });
     expect(h1(html)).toBe("Đang kiểm tra");
     expect(html).toContain(">Dừng</button>");
     expect(html).toContain("Xem kết quả");
     expect(html).toContain(LABELS.REVIEW);
+  });
+});
+
+describe("trang Đang kiểm tra: dòng Kiểm tra nguồn", () => {
+  it("có khi lượt đang chạy hoặc đã có bước đó, không có ở lượt cũ đã xong", () => {
+    expect(render({ steps: { fetch: "started" } })).toContain("Kiểm tra nguồn");
+    expect(render({ status: "done", steps: { trust: "done" } })).toContain("Kiểm tra nguồn");
+    expect(render({ status: "done", steps: { verdict: "done", guide: "done" } })).not.toContain("Kiểm tra nguồn");
   });
 });

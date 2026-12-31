@@ -1,4 +1,5 @@
 import type { SilverNeedleEvent, StopReason } from "@/domain/types";
+import type { SourceTrust } from "@/domain/trust";
 import { labelKeyFromText, STEP_TEXT, STOP_REASON_TEXT, type LabelKey } from "@/domain/labels";
 import { formatLocation, formatOptional } from "@/lib/location";
 
@@ -73,6 +74,8 @@ export interface RunState {
   agentTurns: number;
   approvals: ApprovalInfo[];
   verdict: VerdictInfo | null;
+  // Số liệu về nguồn (source.trust). Null khi lượt không có sự kiện này.
+  trust: SourceTrust | null;
 }
 
 export const LOG_LIMIT = 300;
@@ -115,6 +118,7 @@ export const initialRunState: RunState = {
   agentTurns: 0,
   approvals: [],
   verdict: null,
+  trust: null,
 };
 
 export type RunAction =
@@ -174,6 +178,8 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
         skills: e.data.skills ?? [],
         skillsTotal: e.data.skills_total ?? (e.data.skills ?? []).length,
       };
+    case "source.trust":
+      return { ...base, trust: e.data };
     case "run.resumed":
       // Chạy tiếp mở lại lượt đã thất bại hoặc đã dừng: trạng thái quay về đang chạy.
       return {
