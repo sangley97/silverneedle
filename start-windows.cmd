@@ -29,7 +29,7 @@ set "PYTHONIOENCODING="
 rem --- 2. Python environment. The marker records pyproject.toml, only after pip succeeded. ---
 python scripts\launcher.py installed ".venv\.sn-installed" pyproject.toml && goto python_ready
 if exist ".venv\.sn-installed" (
-  echo pyproject.toml da doi, dang cai lai goi cho API. Neu SilverNeedle dang chay o cua so khac, hay dong cua so do truoc.
+  echo Dang cai lai goi cho API vi ban nay can goi moi hoac chua ghi ma cua pyproject.toml. Neu SilverNeedle dang chay o cua so khac, hay dong cua so do truoc.
   rem Removed first: if this install is interrupted, the next run rebuilds .venv.
   del ".venv\.sn-installed"
 ) else (
