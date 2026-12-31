@@ -32,6 +32,8 @@ Với hệ điều hành khác Windows: repo chỉ có file khởi động cho W
 
 ## 4. Dán link nào
 
+![Trang Kiểm tra](../apps/web/evidence/01-kiem-tra.png)
+
 Ô kiểm tra nhận hai dạng (nguồn: [core/workflow/fetch.py](../core/workflow/fetch.py), [apps/web/src/lib/check-url.ts](../apps/web/src/lib/check-url.ts)):
 
 - Cả repo: `https://github.com/<chủ>/<repo>`
@@ -39,9 +41,25 @@ Với hệ điều hành khác Windows: repo chỉ có file khởi động cho W
 
 Link khác (trang khác, gist, link có `..` trong đường dẫn) bị từ chối ngay, không tạo lượt kiểm tra.
 
-Ba link mẫu có trong trang chủ (nguồn: [apps/web/src/lib/examples.ts](../apps/web/src/lib/examples.ts)). Trong repo chỉ có ghi nhận rằng chúng đã chạy hoàn tất qua API cục bộ. Tài liệu này không ghi nhãn của chúng, vì chưa mở lại kết quả để kiểm tra.
+Mục "Thử với repo mẫu" có ba link (nguồn: [apps/web/src/lib/examples.ts](../apps/web/src/lib/examples.ts)). "Dùng link này" chỉ điền link vào ô, bạn tự bấm "Kiểm tra". Thẻ chỉ có nhãn và "Xem kết quả" khi Thư viện trên máy bạn đã có lượt đúng link đó; nhãn là của lượt mới nhất (nguồn: [apps/web/src/pages/check-page.tsx](../apps/web/src/pages/check-page.tsx)). Máy mới cài thì ba thẻ chưa có nhãn.
+
+### Trong lúc chờ
+
+![Trang Đang kiểm tra](../apps/web/evidence/09-dang-chay-giua-chung.png)
+
+- Tiêu đề đổi theo bước: tải repo, quét, điều tra cảnh báo, kết luận, viết hướng dẫn. Cột trái là năm bước đó, mỗi bước ghi rõ trạng thái bằng chữ.
+- Cột "Agent đang làm gì" là nhật ký của lượt. Số lượt gọi model và token nằm trong "Chi tiết kỹ thuật".
+- Nhãn có trước hướng dẫn. Khi đã có nhãn, dải màu và nút "Xem kết quả" hiện ra, bạn không cần đợi hết.
+- "Dừng" chỉ có khi lượt đang chạy. Rời trang thì lượt vẫn chạy.
+- Tối đa 2 lượt chạy cùng lúc; lượt sau đó "Đang chờ tới lượt" (nguồn: [core/workflow/check.py](../core/workflow/check.py)).
+
+Nguồn: [apps/web/src/pages/run-page.tsx](../apps/web/src/pages/run-page.tsx).
 
 ## 5. Đọc nhãn
+
+![Trang Kết quả](../apps/web/evidence/05-ket-qua.png)
+
+Trên cùng trang Kết quả là dải màu của nhãn, kèm một câu giải thích và ba con số: cảnh báo (phát hiện làm đổi nhãn), lưu ý (phát hiện không đổi nhãn) và số máy quét hoàn tất.
 
 Có bốn nhãn. Không có nhãn "an toàn" (nguồn: [core/verdict/verdict.py](../core/verdict/verdict.py), phần mô tả đầu file).
 
@@ -58,7 +76,9 @@ Dưới nhãn có các cảnh báo không đổi nhãn (gọi là "lưu ý"). Ch
 
 ## 6. Đã quét gì, chưa quét gì
 
-Mỗi kết quả có hai danh sách:
+Ngay dưới dải nhãn là hai khung. Khung trái có "Vì sao ra nhãn này" và "Lưu ý, không đổi nhãn". Nhiều phát hiện cùng một câu được gộp lại: câu hiện một lần kèm số lần, bên dưới là các vị trí `file:dòng` (3 vị trí đầu, còn lại sau nút "Xem thêm N vị trí").
+
+Khung phải có hai danh sách, luôn mở:
 
 - **Đã quét:** tên máy quét, phiên bản và số file đã đọc.
 - **Chưa quét:** phần không được xem, kèm lý do.
@@ -70,14 +90,17 @@ Với mọi repo, danh sách "chưa quét" luôn có bốn dòng (nguồn: `NOT_
 - File nhị phân: không đọc nội dung.
 - Lịch sử commit: không quét.
 
-Ngoài ra còn có thể có: file vượt giới hạn, và các máy quét báo phạm vi thiếu (ví dụ file bị bỏ qua). Giới hạn hiện tại trong mã: tối đa 5 000 file và 100 MB cho một repo (nguồn: [core/workflow/fetch.py](../core/workflow/fetch.py)).
+Ngoài ra còn có thể có: file vượt giới hạn, và các máy quét báo phạm vi thiếu (ví dụ file bị bỏ qua). Câu nguyên văn của máy quét nằm trong "Câu gốc của máy quét". Giới hạn hiện tại trong mã: tối đa 5 000 file và 100 MB cho một repo (nguồn: [core/workflow/fetch.py](../core/workflow/fetch.py)).
 
-Kết quả gắn với một commit. Nếu repo có commit mới hơn, trang kết quả sẽ báo và yêu cầu kiểm tra lại trước khi cài (nguồn: [apps/web/src/pages/result-page.tsx](../apps/web/src/pages/result-page.tsx)).
+Kết quả gắn với một commit, ghi ở đầu trang. Bản này **không tự kiểm tra** repo đã có commit mới hơn hay chưa (nguồn: [apps/web/src/state/use-run.ts](../apps/web/src/state/use-run.ts) không lấy commit mới nhất). Trước khi cài, hãy so commit đó với commit hiện tại của repo, hoặc kiểm tra lại.
 
 ## 7. Tính năng đặc biệt
 
 - **Link thư mục.** Link dạng `/tree/<nhánh>/<thư mục>` chỉ quét thư mục đó. Phần còn lại của repo không được đọc (nguồn: comment trong [core/workflow/check.py](../core/workflow/check.py)). Khi đó, danh sách "chưa quét" có thêm một dòng "chỉ quét thư mục <thư mục>; phần còn lại của repo chưa xem" (nguồn: [core/workflow/check.py](../core/workflow/check.py)).
-- **Nút Dừng.** Khi lượt đang chạy, trang chạy có nút Dừng (nguồn: [apps/web/src/pages/run-page.tsx](../apps/web/src/pages/run-page.tsx)).
+- **Repo nhiều skill.** Trang Kết quả liệt kê các skill, hiện 5 skill đầu và nút "Xem tất cả N skill"; mỗi skill có nút kiểm tra riêng (nguồn: [apps/web/src/components/skill-list.tsx](../apps/web/src/components/skill-list.tsx)).
+- **File tự chạy.** install_check còn báo các file tự chạy lệnh (ví dụ hook của Claude Code, tác vụ VS Code khi mở thư mục, Dev Container, `.envrc`, `setup.py`) và file có thể khiến máy quét bỏ qua một số chỗ (nguồn: [core/scanners/autorun.py](../core/scanners/autorun.py), [core/scanners/install_check.py](../core/scanners/install_check.py)).
+- **Hướng dẫn chia tab.** Dùng để làm gì, Khi nào nên dùng, Cách bắt đầu, Tính năng đặc biệt, Giới hạn và lưu ý; tab không có ý nào thì ẩn. Mỗi trích dẫn `file:dòng` bấm vào để xem câu trích. Nhãn "Không nên cài" thì không có tab "Cách bắt đầu" (nguồn: [apps/web/src/components/guide-view.tsx](../apps/web/src/components/guide-view.tsx), [apps/web/src/domain/guide-plan.ts](../apps/web/src/domain/guide-plan.ts)).
+- **Hỏi thêm.** Khi lượt đã có kết luận, khung hỏi đáp có ba câu gợi ý, bấm là gửi; câu hỏi dài tối đa 300 ký tự (nguồn: [apps/web/src/components/qa-panel.tsx](../apps/web/src/components/qa-panel.tsx)).
 - **Nhật ký sự kiện.** Mỗi lượt ghi lại các bước, máy quét và phát hiện. Nhật ký không ghi nội dung file hay bí mật (nguồn: [docs/events-api.md](events-api.md)).
 - **Chỉ nghe trên máy bạn.** API chỉ mở ở 127.0.0.1 (nguồn: [docs/events-api.md](events-api.md)).
 
@@ -87,9 +110,11 @@ Kết quả gắn với một commit. Nếu repo có commit mới hơn, trang k�
 
 - **Hướng dẫn do agent viết là bản nháp có căn cứ.** Nó chỉ có khi lượt chạy tới bước viết hướng dẫn và agent soát lại giữ ý đó. Mỗi ý có file và dòng trích dẫn; ý không có trích dẫn hợp lệ bị bỏ. Phần không rõ được ghi ở mục "Chưa biết". Nếu trang không có hướng dẫn, lý do được ghi ngay trên trang (nguồn: [core/guide/run.py](../core/guide/run.py), [apps/web/src/components/guide-view.tsx](../apps/web/src/components/guide-view.tsx)).
 - **Hỏi đáp có giới hạn.** Câu hỏi về nhãn hoặc an toàn được code trả lời bằng nhãn và lý do đã ghi, không qua mô hình. Câu hỏi khác do agent trả lời từ một số đoạn đã quét, mỗi ý có file, dòng và trích dẫn, và có bước kiểm tra lại. Máy chưa cài claude CLI thì câu hỏi báo lỗi thay vì trả lời (nguồn: [core/qa/run.py](../core/qa/run.py), [apps/web/src/components/qa-panel.tsx](../apps/web/src/components/qa-panel.tsx)).
-- **Thư viện chỉ liệt kê lượt đã có kết luận.** Dữ liệu đọc từ nhật ký sự kiện của API cục bộ; mỗi cặp link và commit hiện lượt mới nhất (nguồn: [apps/api/main.py](../apps/api/main.py), `_library_rows`; [apps/web/src/pages/library-page.tsx](../apps/web/src/pages/library-page.tsx)).
+- **Thư viện chỉ liệt kê lượt đã có kết luận.** Lọc được theo nhãn. Dữ liệu đọc từ nhật ký sự kiện của API cục bộ; mỗi cặp link và commit hiện lượt mới nhất (nguồn: [apps/api/main.py](../apps/api/main.py), `_library_rows`; [apps/web/src/pages/library-page.tsx](../apps/web/src/pages/library-page.tsx)).
 - **Quét repo thường còn hạn chế.** Máy quét đang có là install_check, SkillSpector và OSV-Scanner. OSV-Scanner chỉ tra phiên bản ghi trong file khoá npm, Python và dòng `==` trong requirements (tra trực tuyến ở api.osv.dev, nên tên và phiên bản gói được gửi đi, và kết quả có thể đổi theo ngày); hệ thư viện khác chưa hỗ trợ. Chưa có máy quét mã bằng luật riêng (nguồn: `default_scanners` trong [core/workflow/check.py](../core/workflow/check.py)). Ngôn ngữ mục tiêu của bản đầu là Python và JavaScript/TypeScript (nguồn: [docs/brief.md](brief.md)).
 - **Không kiểm tra hành vi khi chạy thật.** Đây là giới hạn cố ý, không phải thiếu sót.
+
+![Thư viện](../apps/web/evidence/06-thu-vien.png)
 
 ## 9. Câu hỏi thường gặp
 
@@ -115,7 +140,13 @@ Mở file và dòng được ghi trong cảnh báo và đọc đoạn đó. Nế
 - [core/workflow/fetch.py](../core/workflow/fetch.py)
 - [apps/web/src/lib/check-url.ts](../apps/web/src/lib/check-url.ts)
 - [apps/web/src/lib/examples.ts](../apps/web/src/lib/examples.ts)
+- [apps/web/src/pages/check-page.tsx](../apps/web/src/pages/check-page.tsx)
 - [apps/web/src/pages/result-page.tsx](../apps/web/src/pages/result-page.tsx)
+- [apps/web/src/components/guide-view.tsx](../apps/web/src/components/guide-view.tsx)
+- [apps/web/src/components/skill-list.tsx](../apps/web/src/components/skill-list.tsx)
+- [apps/web/src/components/qa-panel.tsx](../apps/web/src/components/qa-panel.tsx)
+- [core/scanners/install_check.py](../core/scanners/install_check.py)
+- [core/scanners/autorun.py](../core/scanners/autorun.py)
 - [apps/web/src/pages/run-page.tsx](../apps/web/src/pages/run-page.tsx)
 - [apps/web/src/pages/library-page.tsx](../apps/web/src/pages/library-page.tsx)
 - [docs/events-api.md](events-api.md)
