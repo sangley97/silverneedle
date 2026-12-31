@@ -5,9 +5,11 @@ import { StepsList } from "@/components/steps-list";
 import { EventLog } from "@/components/event-log";
 import { ScanHint } from "@/components/scan-hint";
 import { ApprovalCard } from "@/components/approval-card";
-import { useRun } from "@/state/use-run";
-import { isQueued, pendingApprovals } from "@/state/run-reducer";
-import { STOP_REASON_TEXT } from "@/domain/labels";
+import { useRun, type Link as Connection } from "@/state/use-run";
+import { isQueued, pendingApprovals, type RunState } from "@/state/run-reducer";
+import { LABEL_STYLE, labelKeyFromText, STEP_ORDER, STOP_REASON_TEXT } from "@/domain/labels";
+import { linkText } from "@/domain/library";
+import { cn } from "@/lib/utils";
 
 const LINK_TEXT = {
   connecting: "Đang kết nối",
@@ -19,6 +21,25 @@ const LINK_TEXT = {
 } as const;
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
+
+const STEP_TITLE: Record<string, string> = {
+  fetch: "Đang tải repo",
+  scan: "Đang quét",
+  investigate: "Đang điều tra cảnh báo",
+  verdict: "Đang kết luận",
+  guide: "Đang viết hướng dẫn",
+};
+
+function runTitle(state: RunState, link: Connection): string {
+  // Chưa đọc được gì về lượt thì chưa biết nó đang chờ hay đã xong.
+  if (!state.sourceUrl && link === "connecting") return "Đang tải lượt kiểm tra";
+  if (state.status === "done") return "Đã kiểm tra xong";
+  if (state.status === "stopped") return "Đã dừng";
+  if (state.status === "failed") return "Lượt thất bại";
+  if (isQueued(state)) return "Đang chờ tới lượt";
+  const current = STEP_ORDER.find((id) => state.steps[id] === "started");
+  return current ? STEP_TITLE[current] : "Đang kiểm tra";
+}
 
 export function RunPage() {
   const { runId } = useParams();
@@ -39,15 +60,45 @@ export function RunPage() {
   const pending = pendingApprovals(state);
   const stopLabel = state.agentStop && state.agentStop !== "completed" ? STOP_REASON_TEXT[state.agentStop] : null;
 
+  const verdictStyle = state.verdict ? LABEL_STYLE[labelKeyFromText(state.verdict.label)] : null;
+
   return (
     <>
-      <div className="mb-2 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-extrabold">Đang kiểm tra</h1>
-        <span className="rounded-tag bg-[var(--surface)] px-2 py-0.5 text-sm" aria-live="polite">
-          {running ? "Đang chạy" : state.status === "done" ? "Xong" : state.status === "stopped" ? "Đã dừng" : "Thất bại"}
-        </span>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[clamp(26px,4.4vw,38px)] font-bold tracking-tight" aria-live="polite">
+            {runTitle(state, link)}
+          </h1>
+          <p className="mono mt-1 text-[var(--soft)]" title={state.sourceUrl || undefined}>
+            {state.sourceUrl ? linkText(state.sourceUrl) : "…"}
+          </p>
+        </div>
+        <div className="flex w-full gap-2 min-[480px]:w-auto">
+          {running && (
+            <Button variant="outline" onClick={stop} className="flex-1">
+              Dừng
+            </Button>
+          )}
+          {state.verdict && (
+            <Link to={`/runs/${runId}/result`} className={cn(buttonVariants(), "flex-1")}>
+              Xem kết quả
+            </Link>
+          )}
+        </div>
       </div>
-      <p className="mono mb-4 text-[var(--soft)]">{state.sourceUrl || "…"}</p>
+
+      {/* Khung luôn có sẵn để trình đọc màn hình đọc được dải nhãn lúc nó xuất hiện. */}
+      <div role="status">
+        {state.verdict && verdictStyle && (
+          <p className={cn("mb-4 flex gap-2 rounded-frame px-4 py-3 font-medium", verdictStyle.className)}>
+            <span aria-hidden="true">{verdictStyle.icon}</span>
+            <span>
+              Đã có nhãn: {state.verdict.label}.
+              {running && " Bạn xem được ngay, hướng dẫn sẽ hiện sau."}
+            </span>
+          </p>
+        )}
+      </div>
       {(state.status === "failed" || state.status === "stopped") && state.finishReason && (
         <Alert tone="bad" role="status" className="mb-4">
           Lý do: {state.finishReason}
@@ -69,55 +120,41 @@ export function RunPage() {
           Agent dừng sớm: {stopLabel}. Kết luận chỉ dựa trên phần đã kiểm tra.
         </Alert>
       )}
+      {pending.map((a) => (
+        <div key={a.approvalId} className="mb-4">
+          <ApprovalCard approval={a} onAnswer={answer} />
+        </div>
+      ))}
 
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div className="space-y-4">
-          <p className="text-sm text-[var(--soft)]">
-            {state.verdict
-              ? `Đã có kết luận: ${state.verdict.label}. ${running ? "Hướng dẫn vẫn đang được viết." : "Mở kết quả để xem nhãn."}`
-              : running
-                ? "Bạn có thể rời trang; lượt vẫn chạy."
+      <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <StepsList steps={state.steps} />
+
+        <section aria-labelledby="log-title" className="min-w-0 rounded-frame bg-[var(--gun)] p-[18px] text-[var(--on-gun)]">
+          <h2 id="log-title" className="text-[17px] font-bold">Agent đang làm gì</h2>
+          <p className="mt-1 text-sm text-[var(--soft-on-gun)]">
+            {running
+              ? "Bạn có thể rời trang, lượt vẫn chạy."
+              : state.verdict
+                ? "Mở kết quả để xem nhãn và bằng chứng."
                 : state.status === "done"
                   ? "Đã xong. Mở kết quả để xem nhãn."
                   : "Lượt không còn chạy."}
           </p>
-          <StepsList steps={state.steps} />
-
-          <dl className="grid grid-cols-2 gap-3 rounded-frame border border-[var(--line)] bg-[var(--surface)] p-4 text-sm">
-            <div><dt className="text-[var(--muted)]">Lượt mô hình</dt><dd className="font-bold">{fmt(state.modelCalls)}</dd></div>
-            <div><dt className="text-[var(--muted)]">Lượt agent</dt><dd className="font-bold">{fmt(state.agentTurns)}</dd></div>
-            <div><dt className="text-[var(--muted)]">Token vào (kể cả cache)</dt><dd className="font-bold">{fmt(state.inputTokens + state.cacheTokens)}</dd></div>
-            <div><dt className="text-[var(--muted)]">Token ra</dt><dd className="font-bold">{fmt(state.outputTokens)}</dd></div>
-          </dl>
-
-          {pending.map((a) => (
-            <ApprovalCard key={a.approvalId} approval={a} onAnswer={answer} />
-          ))}
-
-          <div className="flex flex-wrap gap-3">
-            <Button variant="danger" onClick={stop} disabled={!running}>
-              Dừng
-            </Button>
-            {state.verdict && (
-              <Link
-                to={`/runs/${runId}/result`}
-                className={buttonVariants()}
-              >
-                Xem kết quả
-              </Link>
-            )}
-          </div>
-        </div>
-
-        <section aria-labelledby="log-title">
-          <div className="mb-2 flex items-baseline justify-between">
-            <h2 id="log-title" className="text-base font-bold">Diễn biến</h2>
-            <span className="text-xs text-[var(--muted)]">
-              {LINK_TEXT[link]} · seq {state.lastSeq}
-            </span>
-          </div>
+          <p className="mt-1 text-xs text-[var(--soft-on-gun)]">
+            {LINK_TEXT[link]} · seq {state.lastSeq}
+          </p>
           {state.steps.scan === "started" && <ScanHint startedAt={state.scanStartedAt} />}
           <EventLog lines={state.log} waiting={isQueued(state)} />
+
+          <details className="mt-4 text-sm">
+            <summary className="cursor-pointer rounded-tag">Chi tiết kỹ thuật</summary>
+            <dl className="mt-3 grid grid-cols-2 gap-3">
+              <div><dt className="text-[var(--soft-on-gun)]">Lượt gọi model</dt><dd className="font-semibold tabular-nums">{fmt(state.modelCalls)}</dd></div>
+              <div><dt className="text-[var(--soft-on-gun)]">Lượt agent</dt><dd className="font-semibold tabular-nums">{fmt(state.agentTurns)}</dd></div>
+              <div><dt className="text-[var(--soft-on-gun)]">Token vào (kể cả cache)</dt><dd className="font-semibold tabular-nums">{fmt(state.inputTokens + state.cacheTokens)}</dd></div>
+              <div><dt className="text-[var(--soft-on-gun)]">Token ra</dt><dd className="font-semibold tabular-nums">{fmt(state.outputTokens)}</dd></div>
+            </dl>
+          </details>
         </section>
       </div>
     </>

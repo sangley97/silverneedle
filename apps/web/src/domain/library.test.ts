@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   checkedDate,
+  countByLabel,
+  filterByLabel,
   latestRunFor,
   linkText,
   parseLibraryRow,
@@ -78,5 +80,26 @@ describe("latestRunFor", () => {
   it("không khớp link gần giống", () => {
     const rows = [row("tree", "https://github.com/a/b/tree/main/x"), row("other", "https://github.com/a/bc")];
     expect(latestRunFor(rows, "https://github.com/a/b")).toBeUndefined();
+  });
+});
+
+describe("lọc theo nhãn", () => {
+  const row = (runId: string, label: LibraryRow["label"]): LibraryRow => ({
+    runId,
+    sourceUrl: "https://github.com/a/b",
+    label,
+    commit: "abc",
+    checkedAt: "2026-12-30T00:00:00Z",
+  });
+  const rows = [row("1", "REVIEW"), row("2", "INSUFFICIENT"), row("3", "REVIEW")];
+
+  it("đếm đủ cả bốn nhãn", () => {
+    expect(countByLabel(rows)).toEqual({ NOT_RECOMMENDED: 0, REVIEW: 2, NO_ISSUES_SEEN: 0, INSUFFICIENT: 1 });
+  });
+
+  it("lọc giữ nguyên thứ tự; 'all' là không lọc", () => {
+    expect(filterByLabel(rows, "REVIEW").map((r) => r.runId)).toEqual(["1", "3"]);
+    expect(filterByLabel(rows, "NO_ISSUES_SEEN")).toEqual([]);
+    expect(filterByLabel(rows, "all")).toEqual(rows);
   });
 });

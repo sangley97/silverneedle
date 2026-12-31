@@ -61,3 +61,17 @@ export function checkedDate(checkedAt: string, timeZone?: string): string {
 export function linkText(sourceUrl: string): string {
   return sourceUrl.replace(/^https?:\/\/(www\.)?github\.com\//, "");
 }
+
+export type LabelFilter = LabelKey | "all";
+
+// Số lượt của từng nhãn, đủ cả bốn nhãn kể cả nhãn chưa có lượt nào.
+export function countByLabel(rows: LibraryRow[]): Record<LabelKey, number> {
+  const counts = Object.fromEntries(LABEL_KEYS.map((k) => [k, 0])) as Record<LabelKey, number>;
+  for (const r of rows) counts[r.label] += 1;
+  return counts;
+}
+
+// Lọc ở trình duyệt, không đổi API. Giữ nguyên thứ tự mới nhất trước.
+export function filterByLabel(rows: LibraryRow[], filter: LabelFilter): LibraryRow[] {
+  return filter === "all" ? rows : rows.filter((r) => r.label === filter);
+}

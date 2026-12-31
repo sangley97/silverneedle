@@ -93,7 +93,7 @@ export function CheckPage() {
 
       <div className="wrap pb-10">
         <section aria-labelledby="ex-title" className="pt-9">
-          <h2 id="ex-title" className="mb-3.5 text-[22px] font-bold">Thử với repo đã kiểm tra</h2>
+          <h2 id="ex-title" className="mb-3.5 text-[22px] font-bold">Thử với repo mẫu</h2>
           <ul className="grid gap-3 min-[700px]:grid-cols-3">
             {EXAMPLE_LINKS.map((link, i) => {
               const [owner, repo] = linkText(link).split("/");

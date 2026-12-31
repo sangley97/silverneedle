@@ -2,37 +2,63 @@ import { STEP_ORDER, STEP_TEXT } from "@/domain/labels";
 import type { RunState } from "@/state/run-reducer";
 import { cn } from "@/lib/utils";
 
+type Step = RunState["steps"][string] | undefined;
+
+const STATUS_TEXT = {
+  started: "Đang chạy",
+  done: "Xong",
+  skipped: "Bỏ qua",
+  failed: "Lỗi",
+  stopped: "Đã dừng",
+} as const;
+
+// Đoạn kim của một bước, cao theo đúng dòng đó. Đã qua thì bạc đậm, chưa tới thì nhạt.
+function Segment({ step, last }: { step: Step; last: boolean }) {
+  const passed = step === "done" || step === "skipped";
+  return (
+    <span aria-hidden="true" className="relative w-6 self-stretch">
+      <span
+        className={cn(
+          "absolute inset-y-0 left-[9.5px] w-[5px]",
+          passed ? "bg-[linear-gradient(90deg,#5c6e7c,#aab8c3_45%,#4f606d)]" : "bg-[#dde4e9]",
+          last && "[clip-path:polygon(0_0,100%_0,100%_40%,50%_100%,0_40%)]",
+        )}
+      />
+      {step === "started" && (
+        <span className="absolute left-[5px] top-1/2 size-3.5 -translate-y-1/2 animate-pulse rounded-full bg-[var(--blue)] ring-4 ring-[#3b82c433]" />
+      )}
+      {(step === "failed" || step === "stopped") && (
+        <span
+          className={cn(
+            "absolute left-0.5 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-[11px] text-white",
+            step === "failed" ? "bg-[var(--bad)]" : "bg-[var(--unk)]",
+          )}
+        >
+          {step === "failed" ? "✕" : "■"}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function StepsList({ steps }: { steps: RunState["steps"] }) {
   return (
-    <ol className="divide-y divide-[var(--line)] rounded-frame border border-[var(--line)] bg-white" aria-label="Các bước">
+    <ol className="rounded-frame border border-[var(--line)] bg-[var(--surface)] px-4 py-3" aria-label="Các bước">
       {STEP_ORDER.map((id, i) => {
-        const st = steps[id];
-        const done = st === "done" || st === "skipped";
-        const running = st === "started";
-        const failed = st === "failed";
-        const stopped = st === "stopped";
+        const st: Step = steps[id];
         return (
-          <li
-            key={id}
-            className={cn(
-              "grid grid-cols-[28px_1fr_auto] items-center gap-3 px-4 py-3 text-sm",
-              running ? "font-semibold text-[var(--ink)]" : done ? "text-[var(--ink)]" : "text-[var(--muted)]",
-            )}
-          >
-            <span aria-hidden="true" className={cn(failed && "text-[var(--bad)]", done && "text-[var(--ok)]")}>
-              {failed ? "✕" : done ? "✓" : stopped ? "■" : running ? "▶" : i + 1}
+          <li key={id} className="grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-3">
+            <Segment step={st} last={i === STEP_ORDER.length - 1} />
+            <span
+              className={cn(
+                "py-3.5",
+                st === "started" ? "text-lg font-semibold" : st ? "font-semibold" : "text-[var(--soft)]",
+              )}
+            >
+              {STEP_TEXT[id]}
             </span>
-            <span>{STEP_TEXT[id]}</span>
-            <span className="text-xs">
-              {failed
-                ? "Lỗi"
-                : stopped
-                  ? "Đã dừng"
-                  : done
-                    ? st === "skipped" ? "Bỏ qua" : "Xong"
-                    : running
-                      ? "Đang chạy"
-                      : "Chờ"}
+            <span className={cn("text-xs", st === "failed" ? "font-semibold text-[var(--bad)]" : "text-[var(--soft)]")}>
+              {st ? STATUS_TEXT[st] : "Chờ"}
             </span>
           </li>
         );

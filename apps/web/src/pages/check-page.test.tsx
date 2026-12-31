@@ -25,7 +25,7 @@ describe("trang Kiểm tra", () => {
   it("có tiêu đề, ba thẻ repo mẫu và ba cột 'Bạn nhận được gì', theo thứ tự đó", () => {
     const html = render({ status: "ok", rows: [] });
     const title = html.indexOf("Biết rõ skill trước khi cài");
-    const examples = html.indexOf("Thử với repo đã kiểm tra");
+    const examples = html.indexOf("Thử với repo mẫu");
     const get = html.indexOf("Bạn nhận được gì");
     expect(title).toBeGreaterThan(-1);
     expect(examples).toBeGreaterThan(title);

@@ -11,7 +11,7 @@ export function ScanHint({ startedAt }: { startedAt: number | null }) {
   if (startedAt === null) return null;
   const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
   return (
-    <div className="mb-2 text-sm text-[var(--soft)]" role="status">
+    <div className="mt-2 text-sm text-[var(--soft-on-gun)]" role="status">
       <p>Đang quét: {seconds} giây đã chạy.</p>
       {seconds >= 60 && (
         <p>Repo lớn có thể mất vài phút, hoặc dán link một thư mục skill để nhanh hơn.</p>
