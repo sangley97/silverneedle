@@ -1,7 +1,8 @@
 @echo off
 rem SilverNeedle: start the local API and the web page on Windows (cmd, not PowerShell).
 rem Double-click this file. The first run creates .venv, installs packages, SkillSpector, Gitleaks and OSV-Scanner;
-rem later runs only start. Both servers run in this window; closing the window stops both.
+rem later runs only start, and install again only when pyproject.toml or package-lock.json changed.
+rem Both servers run in this window; closing the window stops both.
 rem If SilverNeedle already runs, this only opens its page.
 chcp 65001 >nul
 setlocal EnableExtensions
@@ -26,21 +27,28 @@ set "PYTHONIOENCODING=utf-8"
 python scripts\launcher.py claude-check
 set "PYTHONIOENCODING="
 
-rem --- 2. Python environment. The marker file is written only after pip succeeded. ------------
-if not exist ".venv\.sn-installed" (
+rem --- 2. Python environment. The marker records pyproject.toml, only after pip succeeded. ---
+python scripts\launcher.py installed ".venv\.sn-installed" pyproject.toml && goto python_ready
+if exist ".venv\.sn-installed" (
+  echo Dang cai lai goi cho API vi ban nay can goi moi hoac chua ghi ma cua pyproject.toml. Neu SilverNeedle dang chay o cua so khac, hay dong cua so do truoc.
+  rem Removed first: if this install is interrupted, the next run rebuilds .venv.
+  del ".venv\.sn-installed"
+) else (
   echo Dang tao moi truong Python va cai goi cho API ^(lan dau, mat vai phut^)...
   rem --clear: a folder left by an earlier interrupted run is rebuilt, not reused.
   python -m venv --clear .venv || goto end_fail
-  "%PY%" -m pip install -q -e ".[api]" || goto end_fail
-  type nul > ".venv\.sn-installed"
 )
+"%PY%" -m pip install -q -e ".[api]" || goto end_fail
+python scripts\launcher.py mark ".venv\.sn-installed" pyproject.toml || goto end_fail
+:python_ready
 
-rem --- 3. Web packages. Same rule: marker only after npm ci succeeded. ------------------------
-if not exist "apps\web\node_modules\.sn-installed" (
-  echo Dang cai goi cho giao dien web...
-  call npm --prefix apps\web ci || goto end_fail
-  type nul > "apps\web\node_modules\.sn-installed"
-)
+rem --- 3. Web packages. Same rule: the marker records package-lock.json, only after npm ci succeeded.
+python scripts\launcher.py installed "apps\web\node_modules\.sn-installed" apps\web\package-lock.json && goto web_ready
+echo Dang cai goi cho giao dien web. Neu SilverNeedle dang chay o cua so khac, hay dong cua so do truoc.
+if exist "apps\web\node_modules\.sn-installed" del "apps\web\node_modules\.sn-installed"
+call npm --prefix apps\web ci || goto end_fail
+python scripts\launcher.py mark "apps\web\node_modules\.sn-installed" apps\web\package-lock.json || goto end_fail
+:web_ready
 
 rem --- 4. SkillSpector: use the given one, else install 2.14.0 into .skillspector ------------
 call :skillspector

@@ -1,4 +1,4 @@
-"""Ports and readiness for start-windows.cmd. Standard library only; it runs before any dependency is installed.
+"""Ports, readiness and install markers for start-windows.cmd. Standard library only; it runs before any dependency is installed.
 
   python scripts/launcher.py get-gitleaks
       Downloads Gitleaks from its official GitHub release into .gitleaks/, only when the SHA-256 is the
@@ -13,6 +13,10 @@
   python scripts/launcher.py claude-check
       Prints one line on whether Claude Code is installed and logged in. Always exits 0.
       Uses `claude auth status --json` (local, no model call); its output is never printed.
+  python scripts/launcher.py installed <marker> <manifest>
+      Exit 0 if the marker records the current hash of the manifest; exit 1 if packages must be installed.
+  python scripts/launcher.py mark <marker> <manifest>
+      Records the manifest hash in the marker. Run only after the install succeeded.
   python scripts/launcher.py osv <path>
       Download OSV-Scanner to <path> from its GitHub release, pinned by version and SHA-256. A file
       that is already there is checked too. Exit 0 when <path> holds the pinned file, else exit 1.
@@ -134,6 +138,23 @@ def wait(api_port: int, web_port: int, seconds: float = 60.0) -> bool:
         time.sleep(0.5)
 
 
+def manifest_hash(manifest: Path) -> str:
+    return hashlib.sha256(manifest.read_bytes()).hexdigest()
+
+
+def installed(marker: Path, manifest: Path) -> bool:
+    """False for a missing marker, another manifest, or the empty marker written by older versions."""
+    try:
+        recorded = marker.read_bytes().strip()
+    except OSError:
+        return False
+    return recorded == manifest_hash(manifest).encode("ascii")
+
+
+def mark(marker: Path, manifest: Path) -> None:
+    marker.write_text(manifest_hash(manifest), encoding="ascii")
+
+
 CLAUDE_TIMEOUT = 15.0
 CLAUDE_DOCS = "https://code.claude.com/docs/en/setup"
 
@@ -241,6 +262,11 @@ def main(argv: list[str]) -> int:
         state = claude_status(shutil.which("claude"))
         print(CLAUDE_MESSAGES[state])
         return 0  # a missing or logged-out Claude Code is reported, never a reason to stop the app
+    if argv[:1] == ["installed"] and len(argv) == 3:
+        return 0 if installed(Path(argv[1]), Path(argv[2])) else 1
+    if argv[:1] == ["mark"] and len(argv) == 3:
+        mark(Path(argv[1]), Path(argv[2]))
+        return 0
     if argv[:1] == ["get-gitleaks"]:
         return 0 if get_gitleaks(Path(__file__).resolve().parent.parent / ".gitleaks") else 1
     if len(argv) == 2 and argv[0] in TOOLS:
