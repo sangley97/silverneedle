@@ -11,7 +11,7 @@ export function ApprovalCard({
   return (
     <section
       aria-labelledby={`apr-${approval.approvalId}`}
-      className="rounded-md border-2 border-[var(--warn)] bg-amber-50 p-4"
+      className="rounded-frame border-2 border-[var(--warn)] bg-[var(--warn-bg)] p-4"
     >
       <h2 id={`apr-${approval.approvalId}`} className="text-base font-bold">
         Cần bạn duyệt: {approval.action}

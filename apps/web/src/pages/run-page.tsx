@@ -1,6 +1,6 @@
 import { Link, useParams } from "react-router";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { StepsList } from "@/components/steps-list";
 import { EventLog } from "@/components/event-log";
 import { ScanHint } from "@/components/scan-hint";
@@ -30,7 +30,7 @@ export function RunPage() {
         <Alert tone="bad" role="alert">
           {link === "missing" ? `Không tìm thấy lượt ${runId}.` : actionError}
         </Alert>
-        <p className="mt-4"><Link className="text-[var(--blue)] underline" to="/">Quay lại trang kiểm tra</Link></p>
+        <p className="mt-4"><Link className="font-semibold underline" to="/">Quay lại trang kiểm tra</Link></p>
       </>
     );
   }
@@ -43,7 +43,7 @@ export function RunPage() {
     <>
       <div className="mb-2 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-extrabold">Đang kiểm tra</h1>
-        <span className="rounded-md bg-white px-2 py-0.5 text-sm" aria-live="polite">
+        <span className="rounded-tag bg-[var(--surface)] px-2 py-0.5 text-sm" aria-live="polite">
           {running ? "Đang chạy" : state.status === "done" ? "Xong" : state.status === "stopped" ? "Đã dừng" : "Thất bại"}
         </span>
       </div>
@@ -83,7 +83,7 @@ export function RunPage() {
           </p>
           <StepsList steps={state.steps} />
 
-          <dl className="grid grid-cols-2 gap-3 rounded-md border border-[var(--line)] bg-white p-4 text-sm">
+          <dl className="grid grid-cols-2 gap-3 rounded-frame border border-[var(--line)] bg-[var(--surface)] p-4 text-sm">
             <div><dt className="text-[var(--muted)]">Lượt mô hình</dt><dd className="font-bold">{fmt(state.modelCalls)}</dd></div>
             <div><dt className="text-[var(--muted)]">Lượt agent</dt><dd className="font-bold">{fmt(state.agentTurns)}</dd></div>
             <div><dt className="text-[var(--muted)]">Token vào (kể cả cache)</dt><dd className="font-bold">{fmt(state.inputTokens + state.cacheTokens)}</dd></div>
@@ -101,7 +101,7 @@ export function RunPage() {
             {state.verdict && (
               <Link
                 to={`/runs/${runId}/result`}
-                className="inline-flex items-center rounded-md bg-[var(--blue)] px-4 py-2 text-sm font-semibold text-white"
+                className={buttonVariants()}
               >
                 Xem kết quả
               </Link>

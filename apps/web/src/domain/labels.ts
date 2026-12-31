@@ -8,11 +8,11 @@ export const LABELS = {
 
 export type LabelKey = keyof typeof LABELS;
 
-export const LABEL_STYLE: Record<LabelKey, { icon: string; text: string; bg: string; border: string }> = {
-  NOT_RECOMMENDED: { icon: "✕", text: "text-[var(--bad)]", bg: "bg-red-50", border: "border-[var(--bad)]" },
-  REVIEW: { icon: "!", text: "text-[var(--warn)]", bg: "bg-amber-50", border: "border-[var(--warn)]" },
-  NO_ISSUES_SEEN: { icon: "✓", text: "text-[var(--ok)]", bg: "bg-emerald-50", border: "border-[var(--ok)]" },
-  INSUFFICIENT: { icon: "?", text: "text-[var(--muted)]", bg: "bg-slate-100", border: "border-[var(--muted)]" },
+export const LABEL_STYLE: Record<LabelKey, { icon: string; className: string }> = {
+  NOT_RECOMMENDED: { icon: "✕", className: "bg-[var(--bad-bg)] text-[var(--bad)]" },
+  REVIEW: { icon: "!", className: "bg-[var(--warn-bg)] text-[var(--warn)]" },
+  NO_ISSUES_SEEN: { icon: "✓", className: "bg-[var(--ok-bg)] text-[var(--ok)]" },
+  INSUFFICIENT: { icon: "?", className: "bg-[var(--unk-bg)] text-[var(--unk)]" },
 };
 
 // Chuỗi nhãn từ mô hình/verdict.decided có thể khác chữ; so khớp theo chữ đầy đủ.

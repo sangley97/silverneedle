@@ -27,7 +27,7 @@ export function ResultPage() {
     return (
       <>
         <Alert tone="info">
-          Lượt này chưa xong, chưa có kết quả. <Link className="text-[var(--blue)] underline" to={`/runs/${runId}`}>Xem đang kiểm tra</Link>
+          Lượt này chưa xong, chưa có kết quả. <Link className="font-semibold underline" to={`/runs/${runId}`}>Xem đang kiểm tra</Link>
         </Alert>
       </>
     );
@@ -61,7 +61,7 @@ export function ResultPage() {
         <p className="mono text-[var(--soft)]">{state.sourceUrl}</p>
       </header>
       <div className="grid gap-8 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <aside aria-labelledby="verdict-title" className="space-y-5 rounded-md border-2 border-[var(--ink)] bg-white p-5 md:col-start-2 md:row-start-1">
+        <aside aria-labelledby="verdict-title" className="space-y-5 rounded-frame border-2 border-[var(--ink)] bg-white p-5 md:col-start-2 md:row-start-1">
           <h2 id="verdict-title" className="text-sm font-bold text-[var(--soft)]">Nhãn bảo mật</h2>
           {label ? (
             <LabelBadge label={label} size="lg" />

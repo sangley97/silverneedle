@@ -14,18 +14,18 @@ export function LibraryPage() {
       <p className="mb-6 text-[var(--soft)]">Các lượt đã có kết luận, mới nhất trước. Mở một dòng để xem kết quả.</p>
 
       {library.status === "loading" && (
-        <p role="status" className="rounded-md border border-[var(--line)] bg-white p-6 text-center text-[var(--soft)]">
+        <p role="status" className="rounded-frame border border-[var(--line)] bg-white p-6 text-center text-[var(--soft)]">
           Đang tải thư viện…
         </p>
       )}
 
       {library.status === "error" && (
-        <div role="alert" className="rounded-md border border-[var(--line)] bg-white p-6 text-center">
+        <div role="alert" className="rounded-frame border border-[var(--line)] bg-white p-6 text-center">
           <p className="mb-3 text-[var(--bad)]">Không tải được thư viện. {library.message}</p>
           <button
             type="button"
             onClick={library.reload}
-            className="rounded-md border border-[var(--line)] px-4 py-2 text-sm font-semibold hover:bg-slate-50"
+            className="rounded-control border border-[var(--line)] px-4 py-2 text-sm font-semibold hover:bg-slate-50"
           >
             Thử lại
           </button>
@@ -33,13 +33,13 @@ export function LibraryPage() {
       )}
 
       {library.status === "ok" && library.rows.length === 0 && (
-        <p className="rounded-md border border-dashed border-[var(--line)] bg-white p-6 text-center text-[var(--soft)]">
+        <p className="rounded-frame border border-dashed border-[var(--line)] bg-white p-6 text-center text-[var(--soft)]">
           Chưa có lượt nào có kết luận. Kiểm tra một skill, plugin hoặc repo ở trang Kiểm tra để thấy nó ở đây.
         </p>
       )}
 
       {library.status === "ok" && library.rows.length > 0 && (
-        <div className="overflow-x-auto rounded-md border border-[var(--line)] bg-white">
+        <div className="relative overflow-x-auto rounded-frame border border-[var(--line)] bg-white">
           <table className="w-full border-collapse text-sm">
             <caption className="sr-only">Danh sách lượt đã kiểm tra</caption>
             <thead className="bg-slate-50 text-left">

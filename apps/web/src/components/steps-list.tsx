@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 export function StepsList({ steps }: { steps: RunState["steps"] }) {
   return (
-    <ol className="divide-y divide-[var(--line)] rounded-md border border-[var(--line)] bg-white" aria-label="Các bước">
+    <ol className="divide-y divide-[var(--line)] rounded-frame border border-[var(--line)] bg-white" aria-label="Các bước">
       {STEP_ORDER.map((id, i) => {
         const st = steps[id];
         const done = st === "done" || st === "skipped";

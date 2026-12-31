@@ -40,6 +40,11 @@ export function parseLibraryRows(body: unknown): LibraryRow[] | null {
   return body.map(parseLibraryRow).filter((r): r is LibraryRow => r !== null);
 }
 
+// Lượt mới nhất có đúng link đó. API trả danh sách mới nhất trước (_library_rows).
+export function latestRunFor(rows: LibraryRow[], sourceUrl: string): LibraryRow | undefined {
+  return rows.find((r) => r.sourceUrl === sourceUrl);
+}
+
 // Commit rút gọn 7 ký tự, như git.
 export function shortCommit(commit: string): string {
   return commit.slice(0, 7);

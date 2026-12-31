@@ -8,10 +8,8 @@ export function LabelBadge({ label, size = "md" }: { label: LabelKey | string; s
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-2 rounded-md border-2 font-bold",
-        style.bg,
-        style.border,
-        style.text,
+        "inline-flex items-center gap-2 rounded-tag font-semibold leading-snug",
+        style.className,
         size === "lg" ? "px-4 py-2 text-xl" : "px-2.5 py-0.5 text-sm",
       )}
     >

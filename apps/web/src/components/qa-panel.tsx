@@ -34,7 +34,7 @@ export function QaPanel({ runId, enabled }: { runId: string; enabled: boolean })
           disabled={!enabled}
           onChange={(e) => setText(e.target.value)}
           placeholder="Ví dụ: skill này làm gì trước tiên?"
-          className="w-full rounded-md border border-[var(--line)] px-3 py-2 text-sm disabled:bg-slate-100"
+          className="w-full rounded-control border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm disabled:bg-slate-100"
         />
         <div className="flex items-center justify-between gap-3 text-xs text-[var(--muted)]">
           <span>{questionLength(text)} / {QA_MAX_CHARS} ký tự</span>

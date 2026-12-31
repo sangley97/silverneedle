@@ -3,13 +3,13 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+export const buttonVariants = cva(
+  "inline-flex items-center justify-center gap-2 rounded-control px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
-        primary: "bg-[var(--blue)] text-white hover:brightness-110",
-        outline: "border border-[var(--line)] bg-white text-[var(--ink)] hover:bg-slate-50",
+        primary: "bg-[var(--gun)] text-[var(--on-gun)] hover:bg-[var(--gun-2)]",
+        outline: "border border-[#9fb0bc] bg-transparent text-[var(--ink)] hover:border-[var(--gun)]",
         danger: "bg-[var(--bad)] text-white hover:brightness-110",
         ghost: "text-[var(--soft)] hover:text-[var(--ink)]",
       },

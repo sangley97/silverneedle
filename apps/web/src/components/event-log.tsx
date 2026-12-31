@@ -39,7 +39,7 @@ export function EventLog({ lines, waiting = false }: { lines: LogLine[]; waiting
     <div
       ref={box}
       onScroll={onScroll}
-      className="mono h-80 overflow-y-auto rounded-md border border-[var(--line)] bg-white p-3"
+      className="mono h-80 overflow-y-auto rounded-frame border border-[var(--line)] bg-white p-3"
       aria-live="polite"
       aria-label="Diễn biến"
     >

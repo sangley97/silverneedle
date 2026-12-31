@@ -1,16 +1,55 @@
 @import "tailwindcss";
 
+/* Chỉ nạp bộ latin và vietnamese, từ gói npm: app không gọi Google Fonts. */
+@import "@fontsource/bricolage-grotesque/latin-700.css";
+@import "@fontsource/bricolage-grotesque/vietnamese-700.css";
+@import "@fontsource/be-vietnam-pro/latin-400.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-400.css";
+@import "@fontsource/be-vietnam-pro/latin-500.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-500.css";
+@import "@fontsource/be-vietnam-pro/latin-600.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-600.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/vietnamese-400.css";
+
+@theme {
+  --font-sans: "Be Vietnam Pro", system-ui, "Segoe UI", sans-serif;
+  --font-heading: "Bricolage Grotesque", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  /* Chữ nhỏ nhất 12,5px. */
+  --text-xs: 0.78125rem;
+  --radius-frame: 14px;
+  --radius-control: 9px;
+  --radius-tag: 7px;
+}
+
 :root {
-  --background: #f6f8fb;
+  --gun: #1b2a38;
+  --gun-2: #263a4c;
+  --silver: #c9d3db;
+  --background: #e9edf0;
   --surface: #ffffff;
-  --ink: #10233a;
-  --soft: #53667c;
-  --line: #c5d3e0;
-  --blue: #1c5fd1;
-  --ok: #157347;
+  --ink: #16222e;
+  --soft: #51626f;
+  --muted: var(--soft);
+  --line: #d0d9df;
+  /* Chỉ cho viền focus và chấm "đang chạy". */
+  --blue: #3b82c4;
+  /* Màu đậm chỉ dành cho nhãn và lỗi. */
+  --ok: #17693f;
+  --ok-bg: #e0f1e7;
   --warn: #8a4b00;
-  --bad: #b3261e;
-  --muted: #5b6b7d;
+  --warn-bg: #fbecd3;
+  --bad: #ad2118;
+  --bad-bg: #fbe3e0;
+  --unk: #4d5c69;
+  --unk-bg: #dfe5ea;
+  /* Chữ trên nền --gun. */
+  --on-gun: #ffffff;
+  --soft-on-gun: #a9b9c5;
+  --ok-on-gun: #7ad9a4;
+  --warn-on-gun: #f3b34c;
+  --bad-on-gun: #ff9b91;
   color-scheme: light;
 }
 
@@ -23,18 +62,38 @@
   }
 }
 
-body {
-  margin: 0;
-  background: var(--background);
-  color: var(--ink);
-  font-family: system-ui, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  line-height: 1.55;
+@layer base {
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    line-height: 1.2;
+    text-wrap: balance;
+  }
 }
 
-.mono {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-size: 12px;
-  overflow-wrap: anywhere;
+@layer components {
+  /* Khung chung: rộng tối đa 1120px, lề 20px. */
+  .wrap {
+    margin-inline: auto;
+    max-width: 1120px;
+    padding-inline: 20px;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+  }
 }
 
 :focus-visible {

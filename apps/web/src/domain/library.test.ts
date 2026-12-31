@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { checkedDate, linkText, parseLibraryRow, parseLibraryRows, shortCommit } from "@/domain/library";
+import {
+  checkedDate,
+  latestRunFor,
+  linkText,
+  parseLibraryRow,
+  parseLibraryRows,
+  shortCommit,
+  type LibraryRow,
+} from "@/domain/library";
 
 const GOOD = {
   run_id: "c0ffee00000000000000000000000001",
@@ -50,5 +58,25 @@ describe("hiển thị", () => {
     expect(linkText("https://github.com/owner/example-skill/tree/main/skills/a")).toBe(
       "owner/example-skill/tree/main/skills/a",
     );
+  });
+});
+
+describe("latestRunFor", () => {
+  const row = (runId: string, sourceUrl: string): LibraryRow => ({
+    runId,
+    sourceUrl,
+    label: "REVIEW",
+    commit: "abc",
+    checkedAt: "2026-12-30T00:00:00Z",
+  });
+
+  it("lấy lượt đầu tiên (mới nhất) có đúng link đó", () => {
+    const rows = [row("new", "https://github.com/a/b"), row("old", "https://github.com/a/b")];
+    expect(latestRunFor(rows, "https://github.com/a/b")?.runId).toBe("new");
+  });
+
+  it("không khớp link gần giống", () => {
+    const rows = [row("tree", "https://github.com/a/b/tree/main/x"), row("other", "https://github.com/a/bc")];
+    expect(latestRunFor(rows, "https://github.com/a/b")).toBeUndefined();
   });
 });
