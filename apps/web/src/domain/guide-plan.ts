@@ -19,7 +19,7 @@ export function startPlan(label: LabelKey | null): StartPlan {
     case "REVIEW":
       return {
         showStart: true,
-        warning: "Cần xem kỹ: đọc các lưu ý bên phải trước khi làm theo phần Cách bắt đầu.",
+        warning: "Cần xem kỹ: đọc các lý do và lưu ý ở phần trên trước khi làm theo phần Cách bắt đầu.",
         hiddenReason: null,
       };
     case "INSUFFICIENT":
