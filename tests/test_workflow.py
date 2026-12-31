@@ -917,3 +917,49 @@ def test_completed_investigation_and_clean_scan_write_no_handoff(store, tmp_path
     src = _skill(tmp_path / "src")
     clean = _run(store, tmp_path, src, skill=FakeSkillSpector(STATUS_OK))
     assert _data(clean, "handoff.requested") == []
+
+
+# --- a secret never reaches events, traces or agents ---------------------------------------------
+
+
+def test_the_value_of_a_key_is_in_no_event_file_or_agent_input(store, tmp_path):
+    from core.harness.tools import ReadOnlyTools
+    from core.scanners.gitleaks import GitleaksScanner
+    from tests.test_gitleaks import _binary, fake_key
+
+    if _binary() is None:
+        pytest.skip("gitleaks is not installed")
+    key = fake_key()
+    src = _skill(tmp_path / "src", script=f"echo start\nTOKEN={key}\n")
+    seen = []
+
+    class Echo:
+        """A scanner that quotes the line in its message, as a code scanner may."""
+
+        name = "skillspector"
+
+        def run(self, target, timeout, cancelled=None):
+            found = Finding("skillspector", "E2", "HIGH", KIND_OTHER, f"TOKEN={key}", "scripts/setup.sh", 2)
+            return ScanResult(scanner=self.name, status=STATUS_OK, findings=[found],
+                              coverage=Coverage(scanned=["SKILL.md"], complete=True))
+
+    def investigator(warning, source, trace_path, observer):
+        tools = observer.wrap_tools(ReadOnlyTools(source))
+        seen.append(warning.message + tools.read_file("scripts/setup.sh") + tools.grep("TOKEN"))
+        return None
+
+    def guide(inp, guide_dir, observer=None):
+        seen.append(ReadOnlyTools(inp.source).read_file("scripts/setup.sh"))
+        return _skip_guide(inp, guide_dir)
+
+    ref = _new_run(store)
+    run_check(store, ref, runs_dir=tmp_path / "runs", fetch=_fetch_from(src),
+              scanners=[InstallCheckScanner(), Echo(), GitleaksScanner(_binary())],
+              investigator=investigator, guide=guide)
+    events = store.run_events("run_w")
+    assert any(e.data["kind"] == "exposed_secret" for e in events if e.type == "finding.added")
+    assert len(seen) == 2 and all(key not in text for text in seen)
+    assert key not in repr([e.data for e in events])
+    written = [p for p in (tmp_path / "runs").rglob("*") if p.is_file()]
+    assert all(key.encode() not in p.read_bytes() for p in written)
+    assert key.encode() not in b"".join(p.read_bytes() for p in tmp_path.glob("events.sqlite3*"))

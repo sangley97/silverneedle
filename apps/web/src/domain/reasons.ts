@@ -20,6 +20,12 @@ export const NOT_FOUND_TEXT =
 export const FAILED_TEXT =
   "SkillSpector chạy lỗi nên chưa quét được skill này. Kiểm tra SkillSpector 2.14.0 rồi chạy lại lượt.";
 
+// Hai câu của Gitleaks (giống hệt bản trong core/scanners/gitleaks.py).
+export const GITLEAKS_NOT_FOUND_TEXT =
+  "Chưa chạy được Gitleaks vì không tìm thấy chương trình. Chạy lại start-windows.cmd để tải Gitleaks 8.30.1, hoặc đặt SILVERNEEDLE_GITLEAKS_BIN, rồi chạy lại lượt.";
+export const GITLEAKS_FAILED_TEXT =
+  "Gitleaks chạy lỗi nên chưa tìm được khoá bí mật trong repo này. Kiểm tra Gitleaks 8.30.1 rồi chạy lại lượt.";
+
 // Câu tiếng Việt cho các thông điệp máy quét hay gặp. Thông điệp khác giữ nguyên.
 const KNOWN_MESSAGES: Array<[RegExp, string]> = [
   [/without declared permissions/i, "Skill không khai báo quyền nên khó biết ý định của nó"],
@@ -30,6 +36,9 @@ const KNOWN_MESSAGES: Array<[RegExp, string]> = [
   [/status:?\s*(degraded|failed|partial|skipped)/i, "Một phân tích của máy quét chạy chưa đầy đủ"],
   [/could not be fully evaluated/i, "Một đoạn văn bản bị làm rối chưa được đánh giá đầy đủ"],
   [/not fully inspected/i, "Một phần file chưa được đọc đầy đủ"],
+  // Đặt trước hai mẫu của SkillSpector, vì câu của Gitleaks cũng có "không tìm thấy chương trình".
+  [/chưa chạy được gitleaks/i, GITLEAKS_NOT_FOUND_TEXT],
+  [/gitleaks chạy lỗi/i, GITLEAKS_FAILED_TEXT],
   // Máy quét không chạy được: câu này khớp với NOT_FOUND_SENTENCE / FAILED_SENTENCE trong core/scanners/skillspector.py.
   [/không tìm thấy chương trình|chưa chạy được skillspector/i, NOT_FOUND_TEXT],
   [/scanner failed; nothing reliable scanned|chạy lỗi nên chưa quét được/i, FAILED_TEXT],

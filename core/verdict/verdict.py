@@ -34,6 +34,7 @@ from core.scanners.base import (
     KIND_CREDENTIAL_ACCESS,
     KIND_DATA_EXFILTRATION,
     KIND_DOWNLOAD_AND_RUN,
+    KIND_EXPOSED_SECRET,
     KIND_INSTALL_SCRIPT,
     KIND_MALICIOUS_PACKAGE,
     KIND_OTHER,
@@ -211,6 +212,7 @@ KIND_TEXT = {
     KIND_PROMPT_INJECTION: "có chỗ cố ghi đè chỉ dẫn của agent",
     # PR B and C make these files have no effect; the sentence can then say SilverNeedle does not follow them.
     KIND_SCANNER_IGNORE: "Repo có file có thể khiến máy quét bỏ qua một số chỗ",
+    KIND_EXPOSED_SECRET: "có khoá bí mật ghi trong file; đây là lỗi lộ khoá của chủ repo, không phải dấu hiệu hại người cài",
     KIND_OTHER: "một mẫu khác",
 }
 

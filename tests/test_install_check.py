@@ -567,7 +567,7 @@ def test_node_modules_is_a_gap_and_pulls_the_label(tmp_path):
 def test_rules_version_is_bumped_for_this_change():
     from core.scanners.install_check import RULES_VERSION
 
-    assert RULES_VERSION == "rules-12"
+    assert RULES_VERSION == "rules-13"
 
 
 def test_from_dot_slash_script_in_prose_is_a_command_and_missing_is_insufficient(tmp_path):

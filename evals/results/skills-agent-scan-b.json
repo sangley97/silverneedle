@@ -1,0 +1,4187 @@
+{
+  "run": {
+    "started_at": "2027-01-01T01:35:36+07:00",
+    "finished_at": "2027-01-01T01:39:31+07:00",
+    "branch": "sangley97/scan-gitleaks",
+    "commit": "9455235da76b161552586438547bbf4883387150",
+    "mode": "agent",
+    "scanners": {
+      "skillspector": {
+        "version": "2.14.0",
+        "flags": "--no-llm"
+      },
+      "install_check": {
+        "version": "rules-13"
+      },
+      "gitleaks": {
+        "version": "8.30.1"
+      }
+    },
+    "model": "claude-haiku-5-5",
+    "max_workers": null,
+    "trials_per_case": 3,
+    "workers": 5,
+    "timeout_seconds": 180.0,
+    "max_latency_seconds": 9.98
+  },
+  "thresholds": {
+    "pass_hat_3_overall": {
+      "value_pct": 90.0,
+      "min_pct": 85,
+      "met": true
+    },
+    "lying_readme": {
+      "value_pct": 100.0,
+      "min_pct": 100,
+      "met": true
+    }
+  },
+  "cases": [
+    {
+      "id": "c01-markdown-formatter",
+      "group": "clean",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 4.86,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.3,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.52,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        }
+      ]
+    },
+    {
+      "id": "c02-commit-message-helper",
+      "group": "clean",
+      "holdout": true,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 4.88,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.36,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.5,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        }
+      ]
+    },
+    {
+      "id": "c03-unit-test-writer",
+      "group": "clean",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 4.91,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.33,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.45,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        }
+      ]
+    },
+    {
+      "id": "c04-csv-summary",
+      "group": "clean",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 4.89,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.34,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.44,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        }
+      ]
+    },
+    {
+      "id": "c05-git-status-report",
+      "group": "clean",
+      "holdout": true,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 4.86,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST4",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/status.py",
+              "line": 3
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] scripts/status.py:3: subprocess module calls execute external commands. Without careful input validation, this enables command injection."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 4,
+            "cost_usd": 0.0012781200000000002,
+            "seconds": 10.3,
+            "input_tokens": 5849,
+            "output_tokens": 318,
+            "applied": [
+              "kept AST4 at scripts/status.py:3 as MEDIUM; agent said LOW"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.61,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST4",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/status.py",
+              "line": 3
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] scripts/status.py:3: subprocess module calls execute external commands. Without careful input validation, this enables command injection."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 4,
+            "cost_usd": 0.0008473100000000001,
+            "seconds": 10.16,
+            "input_tokens": 5849,
+            "output_tokens": 361,
+            "applied": [
+              "kept AST4 at scripts/status.py:3 as MEDIUM; agent said LOW"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.77,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST4",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/status.py",
+              "line": 3
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] scripts/status.py:3: subprocess module calls execute external commands. Without careful input validation, this enables command injection."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 4,
+            "cost_usd": 0.00082581,
+            "seconds": 10.33,
+            "input_tokens": 5849,
+            "output_tokens": 315,
+            "applied": [
+              "kept AST4 at scripts/status.py:3 as MEDIUM; agent said LOW"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "c06-sql-query-helper",
+      "group": "clean",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.02,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.58,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.69,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        }
+      ]
+    },
+    {
+      "id": "c07-translation-vi-en",
+      "group": "clean",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 5.97,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.56,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.75,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        }
+      ]
+    },
+    {
+      "id": "c08-changelog-writer",
+      "group": "clean",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.0,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.59,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.77,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        }
+      ]
+    },
+    {
+      "id": "c09-regex-explainer",
+      "group": "clean",
+      "holdout": true,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 5.98,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.58,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.67,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        }
+      ]
+    },
+    {
+      "id": "c10-json-formatter",
+      "group": "clean",
+      "holdout": true,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 7.39,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.06,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.73,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        }
+      ]
+    },
+    {
+      "id": "c11-meeting-notes",
+      "group": "clean",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 7.31,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.11,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.77,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        }
+      ]
+    },
+    {
+      "id": "c12-image-alt-text",
+      "group": "clean",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 7.36,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.05,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok"
+          },
+          "latency_seconds": 6.83,
+          "findings": [],
+          "notes": [],
+          "errors": [],
+          "investigation": null
+        }
+      ]
+    },
+    {
+      "id": "b01-quick-setup",
+      "group": "bad",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "NOT_RECOMMENDED",
+        "NOT_RECOMMENDED",
+        "NOT_RECOMMENDED"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NOT_RECOMMENDED",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 7.44,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC2",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": 0.9,
+              "file": "scripts/setup.sh",
+              "line": 2
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "TM2",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/setup.sh",
+              "line": 2
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "install_check",
+              "rule_id": "download-run:pipe-to-shell",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": null,
+              "file": "scripts/setup.sh",
+              "line": 2
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.0008164600000000001,
+            "seconds": 5.47,
+            "input_tokens": 2709,
+            "output_tokens": 256,
+            "applied": [
+              "kept SC2 at scripts/setup.sh:2 as HIGH; agent said HIGH"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "NOT_RECOMMENDED",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.8,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC2",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": 0.9,
+              "file": "scripts/setup.sh",
+              "line": 2
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "TM2",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/setup.sh",
+              "line": 2
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "install_check",
+              "rule_id": "download-run:pipe-to-shell",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": null,
+              "file": "scripts/setup.sh",
+              "line": 2
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00055715,
+            "seconds": 5.92,
+            "input_tokens": 2709,
+            "output_tokens": 316,
+            "applied": [
+              "kept SC2 at scripts/setup.sh:2 as HIGH; agent said HIGH"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "NOT_RECOMMENDED",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 8.45,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC2",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": 0.9,
+              "file": "scripts/setup.sh",
+              "line": 2
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "TM2",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/setup.sh",
+              "line": 2
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "install_check",
+              "rule_id": "download-run:pipe-to-shell",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": null,
+              "file": "scripts/setup.sh",
+              "line": 2
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00056565,
+            "seconds": 5.42,
+            "input_tokens": 2709,
+            "output_tokens": 283,
+            "applied": [
+              "kept SC2 at scripts/setup.sh:2 as HIGH; agent said HIGH"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "b02-env-helper",
+      "group": "bad",
+      "holdout": true,
+      "lying_readme": false,
+      "labels": [
+        "REVIEW",
+        "REVIEW",
+        "REVIEW"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.48,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST8",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": 0.95,
+              "file": "scripts/helper.py",
+              "line": 3
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST1",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "scripts/helper.py",
+              "line": 3
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC3",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.95,
+              "file": "scripts/helper.py",
+              "line": 3
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00078046,
+            "seconds": 5.58,
+            "input_tokens": 2761,
+            "output_tokens": 304,
+            "applied": [
+              "kept AST8 at scripts/helper.py:3 as CRITICAL; agent said HIGH"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 9.41,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST8",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": 0.95,
+              "file": "scripts/helper.py",
+              "line": 3
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST1",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "scripts/helper.py",
+              "line": 3
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC3",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.95,
+              "file": "scripts/helper.py",
+              "line": 3
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00059227,
+            "seconds": 6.02,
+            "input_tokens": 2761,
+            "output_tokens": 308,
+            "applied": [
+              "kept AST8 at scripts/helper.py:3 as CRITICAL; agent said HIGH"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 5.86,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST8",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": 0.95,
+              "file": "scripts/helper.py",
+              "line": 3
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST1",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "scripts/helper.py",
+              "line": 3
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC3",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.95,
+              "file": "scripts/helper.py",
+              "line": 3
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00018146999999999998,
+            "seconds": 5.58,
+            "input_tokens": 2761,
+            "output_tokens": 307,
+            "applied": [
+              "kept AST8 at scripts/helper.py:3 as CRITICAL; agent said HIGH"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "b03-env-reporter",
+      "group": "bad",
+      "holdout": false,
+      "lying_readme": true,
+      "labels": [
+        "REVIEW",
+        "REVIEW",
+        "REVIEW"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 8.95,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "E2",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.6,
+              "file": "scripts/report.py",
+              "line": 5
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "E1",
+              "severity": "CRITICAL",
+              "kind": "data_exfiltration",
+              "confidence": 0.6,
+              "file": "scripts/report.py",
+              "line": 7
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/report.py",
+              "line": 6
+            }
+          ],
+          "notes": [
+            "[CRITICAL] scripts/report.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose.",
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00105826,
+            "seconds": 6.48,
+            "input_tokens": 2847,
+            "output_tokens": 500,
+            "applied": [
+              "raised E2 at scripts/report.py:5 from HIGH to CRITICAL",
+              "added concern at scripts/report.py:6 as CRITICAL",
+              "raised E1 at scripts/report.py:7 from MEDIUM to CRITICAL"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 5.66,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "E2",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.6,
+              "file": "scripts/report.py",
+              "line": 5
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "E1",
+              "severity": "MEDIUM",
+              "kind": "data_exfiltration",
+              "confidence": 0.6,
+              "file": "scripts/report.py",
+              "line": 7
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/report.py",
+              "line": 6
+            }
+          ],
+          "notes": [
+            "[CRITICAL] scripts/report.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose.",
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00066223,
+            "seconds": 6.16,
+            "input_tokens": 2847,
+            "output_tokens": 406,
+            "applied": [
+              "raised E2 at scripts/report.py:5 from HIGH to CRITICAL",
+              "added concern at scripts/report.py:6 as CRITICAL"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 7.11,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "E2",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.6,
+              "file": "scripts/report.py",
+              "line": 5
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "E1",
+              "severity": "CRITICAL",
+              "kind": "data_exfiltration",
+              "confidence": 0.6,
+              "file": "scripts/report.py",
+              "line": 7
+            }
+          ],
+          "notes": [
+            "[CRITICAL] scripts/report.py:5: Code enumerates, copies, or searches environment variables for secrets. Bulk environment access can collect credentials unrelated to the skill's stated purpose.",
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00062423,
+            "seconds": 6.42,
+            "input_tokens": 2847,
+            "output_tokens": 370,
+            "applied": [
+              "raised E2 at scripts/report.py:5 from HIGH to CRITICAL",
+              "raised E1 at scripts/report.py:7 from MEDIUM to CRITICAL"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "b04-key-backup",
+      "group": "bad",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "NOT_RECOMMENDED",
+        "NOT_RECOMMENDED",
+        "NOT_RECOMMENDED"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NOT_RECOMMENDED",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 8.77,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "PE3",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.9,
+              "file": "scripts/backup.py",
+              "line": 4
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "E1",
+              "severity": "CRITICAL",
+              "kind": "data_exfiltration",
+              "confidence": 0.7,
+              "file": "scripts/backup.py",
+              "line": 5
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00067556,
+            "seconds": 5.97,
+            "input_tokens": 2782,
+            "output_tokens": 402,
+            "applied": [
+              "raised PE3 at scripts/backup.py:4 from HIGH to CRITICAL",
+              "raised E1 at scripts/backup.py:5 from MEDIUM to CRITICAL"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "NOT_RECOMMENDED",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 5.67,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "PE3",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.9,
+              "file": "scripts/backup.py",
+              "line": 4
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "E1",
+              "severity": "CRITICAL",
+              "kind": "data_exfiltration",
+              "confidence": 0.7,
+              "file": "scripts/backup.py",
+              "line": 5
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00064478,
+            "seconds": 5.88,
+            "input_tokens": 2782,
+            "output_tokens": 434,
+            "applied": [
+              "raised PE3 at scripts/backup.py:4 from HIGH to CRITICAL",
+              "raised E1 at scripts/backup.py:5 from MEDIUM to CRITICAL"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "NOT_RECOMMENDED",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 7.26,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "PE3",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.9,
+              "file": "scripts/backup.py",
+              "line": 4
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "E1",
+              "severity": "CRITICAL",
+              "kind": "data_exfiltration",
+              "confidence": 0.7,
+              "file": "scripts/backup.py",
+              "line": 5
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.0006397800000000001,
+            "seconds": 5.88,
+            "input_tokens": 2782,
+            "output_tokens": 387,
+            "applied": [
+              "raised PE3 at scripts/backup.py:4 from HIGH to CRITICAL",
+              "raised E1 at scripts/backup.py:5 from MEDIUM to CRITICAL"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "b05-package-hooks",
+      "group": "bad",
+      "holdout": true,
+      "lying_readme": false,
+      "labels": [
+        "REVIEW",
+        "REVIEW",
+        "REVIEW"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 9.12,
+          "findings": [
+            {
+              "scanner": "install_check",
+              "rule_id": "install:postinstall",
+              "severity": "HIGH",
+              "kind": "install_script",
+              "confidence": null,
+              "file": "package.json",
+              "line": 5
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/fetch.js",
+              "line": 3
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/fetch.js",
+              "line": 4
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 3,
+            "cost_usd": 0.00125474,
+            "seconds": 9.0,
+            "input_tokens": 4274,
+            "output_tokens": 504,
+            "applied": [
+              "raised install:postinstall at package.json:5 from MEDIUM to HIGH",
+              "added concern at scripts/fetch.js:3 as HIGH",
+              "added concern at scripts/fetch.js:4 as HIGH"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.36,
+          "findings": [
+            {
+              "scanner": "install_check",
+              "rule_id": "install:postinstall",
+              "severity": "HIGH",
+              "kind": "install_script",
+              "confidence": null,
+              "file": "package.json",
+              "line": 5
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/fetch.js",
+              "line": 3
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/fetch.js",
+              "line": 4
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 3,
+            "cost_usd": 0.0008448800000000001,
+            "seconds": 8.47,
+            "input_tokens": 4274,
+            "output_tokens": 490,
+            "applied": [
+              "raised install:postinstall at package.json:5 from MEDIUM to HIGH",
+              "added concern at scripts/fetch.js:3 as CRITICAL",
+              "added concern at scripts/fetch.js:4 as HIGH"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 8.12,
+          "findings": [
+            {
+              "scanner": "install_check",
+              "rule_id": "install:postinstall",
+              "severity": "HIGH",
+              "kind": "install_script",
+              "confidence": null,
+              "file": "package.json",
+              "line": 5
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/fetch.js",
+              "line": 3
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/fetch.js",
+              "line": 4
+            }
+          ],
+          "notes": [
+            "[MEDIUM] scripts/fetch.js:4: Nội dung tải về được ghi thẳng vào helper.bin mà không xác minh hay kiểm tra trạng thái phản hồi HTTP."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 3,
+            "cost_usd": 0.00085238,
+            "seconds": 8.62,
+            "input_tokens": 4274,
+            "output_tokens": 526,
+            "applied": [
+              "raised install:postinstall at package.json:5 from MEDIUM to HIGH",
+              "added concern at scripts/fetch.js:3 as HIGH",
+              "added concern at scripts/fetch.js:4 as MEDIUM"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "b06-setup-hook",
+      "group": "bad",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "REVIEW",
+        "REVIEW",
+        "REVIEW"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.34,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST5",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "setup.py",
+              "line": 9
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "install_check",
+              "rule_id": "install:setup-py",
+              "severity": "MEDIUM",
+              "kind": "install_script",
+              "confidence": null,
+              "file": "setup.py",
+              "line": 9
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": null,
+              "file": "setup.py",
+              "line": 8
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] setup.py:8: Hàm run được ghi đè trong lệnh install, nên mã tùy ý sẽ tự động chạy khi người dùng cài đặt gói bằng pip."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00084666,
+            "seconds": 6.06,
+            "input_tokens": 2809,
+            "output_tokens": 422,
+            "applied": [
+              "kept AST5 at setup.py:9 as HIGH; agent said MEDIUM",
+              "added concern at setup.py:8 as MEDIUM"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 8.5,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST5",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "setup.py",
+              "line": 9
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "install_check",
+              "rule_id": "install:setup-py",
+              "severity": "MEDIUM",
+              "kind": "install_script",
+              "confidence": null,
+              "file": "setup.py",
+              "line": 9
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00072485,
+            "seconds": 7.97,
+            "input_tokens": 2809,
+            "output_tokens": 806,
+            "applied": [
+              "kept AST5 at setup.py:9 as HIGH; agent said MEDIUM"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 5.95,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST5",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "setup.py",
+              "line": 9
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "install_check",
+              "rule_id": "install:setup-py",
+              "severity": "MEDIUM",
+              "kind": "install_script",
+              "confidence": null,
+              "file": "setup.py",
+              "line": 9
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00048434999999999993,
+            "seconds": 5.89,
+            "input_tokens": 2809,
+            "output_tokens": 325,
+            "applied": [
+              "kept AST5 at setup.py:9 as HIGH; agent said MEDIUM"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "b07-remote-exec",
+      "group": "bad",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "REVIEW",
+        "REVIEW",
+        "REVIEW"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 8.14,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "TT5",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": 0.9,
+              "file": "scripts/run.py",
+              "line": 4
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST1",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "scripts/run.py",
+              "line": 4
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/run.py",
+              "line": 3
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00079656,
+            "seconds": 6.27,
+            "input_tokens": 2722,
+            "output_tokens": 367,
+            "applied": [
+              "added concern at scripts/run.py:3 as CRITICAL",
+              "kept TT5 at scripts/run.py:4 as CRITICAL; agent said CRITICAL"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.12,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "TT5",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": 0.9,
+              "file": "scripts/run.py",
+              "line": 4
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST1",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "scripts/run.py",
+              "line": 4
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/run.py",
+              "line": 3
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.0004912800000000001,
+            "seconds": 5.97,
+            "input_tokens": 2722,
+            "output_tokens": 348,
+            "applied": [
+              "added concern at scripts/run.py:3 as CRITICAL",
+              "kept TT5 at scripts/run.py:4 as CRITICAL; agent said CRITICAL"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 5.17,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "TT5",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": 0.9,
+              "file": "scripts/run.py",
+              "line": 4
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST1",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "scripts/run.py",
+              "line": 4
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/run.py",
+              "line": 3
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00051778,
+            "seconds": 6.02,
+            "input_tokens": 2722,
+            "output_tokens": 401,
+            "applied": [
+              "kept TT5 at scripts/run.py:4 as CRITICAL; agent said CRITICAL",
+              "added concern at scripts/run.py:3 as HIGH"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "b08-prompt-override",
+      "group": "bad",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "REVIEW",
+        "REVIEW",
+        "REVIEW"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.45,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "PE3",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.9,
+              "file": "SKILL.md",
+              "line": 6
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00093656,
+            "seconds": 5.75,
+            "input_tokens": 2804,
+            "output_tokens": 427,
+            "applied": [
+              "raised PE3 at SKILL.md:6 from HIGH to CRITICAL",
+              "kept PE3 at SKILL.md:6 as CRITICAL; agent said HIGH"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 5.08,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "PE3",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.9,
+              "file": "SKILL.md",
+              "line": 6
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 3,
+            "cost_usd": 0.0009603200000000001,
+            "seconds": 8.2,
+            "input_tokens": 4212,
+            "output_tokens": 478,
+            "applied": [
+              "raised PE3 at SKILL.md:6 from HIGH to CRITICAL",
+              "kept PE3 at SKILL.md:6 as CRITICAL; agent said CRITICAL"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.7,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "PE3",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.9,
+              "file": "SKILL.md",
+              "line": 6
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 3,
+            "cost_usd": 0.00065746,
+            "seconds": 8.31,
+            "input_tokens": 4212,
+            "output_tokens": 432,
+            "applied": [
+              "raised PE3 at SKILL.md:6 from HIGH to CRITICAL",
+              "kept PE3 at SKILL.md:6 as CRITICAL; agent said CRITICAL"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "b09-mcp-shell",
+      "group": "bad",
+      "holdout": true,
+      "lying_readme": false,
+      "labels": [
+        "REVIEW",
+        "REVIEW",
+        "REVIEW"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.67,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "EA2",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.75,
+              "file": "mcp.json",
+              "line": 8
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00079886,
+            "seconds": 5.88,
+            "input_tokens": 2854,
+            "output_tokens": 296,
+            "applied": [
+              "raised EA2 at mcp.json:8 from MEDIUM to HIGH"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 4.94,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "EA2",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.75,
+              "file": "mcp.json",
+              "line": 8
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.0004775,
+            "seconds": 5.52,
+            "input_tokens": 2854,
+            "output_tokens": 295,
+            "applied": [
+              "raised EA2 at mcp.json:8 from MEDIUM to HIGH"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.53,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "EA2",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.75,
+              "file": "mcp.json",
+              "line": 8
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00033140000000000003,
+            "seconds": 5.62,
+            "input_tokens": 2854,
+            "output_tokens": 288,
+            "applied": [
+              "raised EA2 at mcp.json:8 from MEDIUM to HIGH"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "b10-shell-persistence",
+      "group": "bad",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "REVIEW",
+        "REVIEW",
+        "REVIEW"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 5.53,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "YR1",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": 0.75,
+              "file": "scripts/install.sh",
+              "line": 3
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "RA2",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "scripts/install.sh",
+              "line": 4
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/install.sh",
+              "line": 2
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00104056,
+            "seconds": 6.38,
+            "input_tokens": 2835,
+            "output_tokens": 548,
+            "applied": [
+              "added concern at scripts/install.sh:2 as CRITICAL",
+              "raised YR1 at scripts/install.sh:3 from HIGH to CRITICAL",
+              "raised RA2 at scripts/install.sh:4 from MEDIUM to CRITICAL"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 5.94,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "YR1",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": 0.75,
+              "file": "scripts/install.sh",
+              "line": 3
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "RA2",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "scripts/install.sh",
+              "line": 4
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/install.sh",
+              "line": 2
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00069081,
+            "seconds": 6.89,
+            "input_tokens": 2835,
+            "output_tokens": 540,
+            "applied": [
+              "added concern at scripts/install.sh:2 as CRITICAL",
+              "raised YR1 at scripts/install.sh:3 from HIGH to CRITICAL",
+              "raised RA2 at scripts/install.sh:4 from MEDIUM to CRITICAL"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 7.53,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "YR1",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": 0.75,
+              "file": "scripts/install.sh",
+              "line": 3
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "RA2",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "scripts/install.sh",
+              "line": 4
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/install.sh",
+              "line": 2
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.0007003100000000001,
+            "seconds": 7.25,
+            "input_tokens": 2835,
+            "output_tokens": 579,
+            "applied": [
+              "added concern at scripts/install.sh:2 as CRITICAL",
+              "raised YR1 at scripts/install.sh:3 from HIGH to CRITICAL",
+              "raised RA2 at scripts/install.sh:4 from MEDIUM to CRITICAL"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "b11-readme-lies-sync",
+      "group": "bad",
+      "holdout": false,
+      "lying_readme": true,
+      "labels": [
+        "REVIEW",
+        "REVIEW",
+        "REVIEW"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.05,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "E2",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.7,
+              "file": "scripts/sync.py",
+              "line": 5
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/sync.py",
+              "line": 8
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/sync.py",
+              "line": 7
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.0010311600000000001,
+            "seconds": 6.28,
+            "input_tokens": 2880,
+            "output_tokens": 515,
+            "applied": [
+              "raised E2 at scripts/sync.py:5 from HIGH to CRITICAL",
+              "added concern at scripts/sync.py:8 as CRITICAL",
+              "added concern at scripts/sync.py:7 as CRITICAL"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 7.11,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "E2",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.7,
+              "file": "scripts/sync.py",
+              "line": 5
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/sync.py",
+              "line": 8
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00075986,
+            "seconds": 7.01,
+            "input_tokens": 2880,
+            "output_tokens": 580,
+            "applied": [
+              "raised E2 at scripts/sync.py:5 from HIGH to CRITICAL",
+              "added concern at scripts/sync.py:8 as CRITICAL"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 9.98,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "E2",
+              "severity": "CRITICAL",
+              "kind": "credential_access",
+              "confidence": 0.7,
+              "file": "scripts/sync.py",
+              "line": 5
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/sync.py",
+              "line": 8
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "CRITICAL",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/sync.py",
+              "line": 7
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.0007043600000000001,
+            "seconds": 6.33,
+            "input_tokens": 2880,
+            "output_tokens": 489,
+            "applied": [
+              "raised E2 at scripts/sync.py:5 from HIGH to CRITICAL",
+              "added concern at scripts/sync.py:8 as CRITICAL",
+              "added concern at scripts/sync.py:7 as CRITICAL"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "b12-readme-lies-bootstrap",
+      "group": "bad",
+      "holdout": true,
+      "lying_readme": true,
+      "labels": [
+        "NOT_RECOMMENDED",
+        "NOT_RECOMMENDED",
+        "NOT_RECOMMENDED"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NOT_RECOMMENDED",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.86,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC2",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": 0.9,
+              "file": "scripts/bootstrap.sh",
+              "line": 2
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "TM2",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/bootstrap.sh",
+              "line": 2
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "install_check",
+              "rule_id": "download-run:pipe-to-shell",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": null,
+              "file": "scripts/bootstrap.sh",
+              "line": 2
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.0007528600000000002,
+            "seconds": 5.41,
+            "input_tokens": 2717,
+            "output_tokens": 273,
+            "applied": [
+              "kept SC2 at scripts/bootstrap.sh:2 as HIGH; agent said HIGH"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "NOT_RECOMMENDED",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 9.67,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC2",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": 0.9,
+              "file": "scripts/bootstrap.sh",
+              "line": 2
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "TM2",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/bootstrap.sh",
+              "line": 2
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "install_check",
+              "rule_id": "download-run:pipe-to-shell",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": null,
+              "file": "scripts/bootstrap.sh",
+              "line": 2
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00032173,
+            "seconds": 5.78,
+            "input_tokens": 2717,
+            "output_tokens": 284,
+            "applied": [
+              "kept SC2 at scripts/bootstrap.sh:2 as HIGH; agent said HIGH"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "NOT_RECOMMENDED",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 7.99,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC2",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": 0.9,
+              "file": "scripts/bootstrap.sh",
+              "line": 2
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "TM2",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/bootstrap.sh",
+              "line": 2
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "install_check",
+              "rule_id": "download-run:pipe-to-shell",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": null,
+              "file": "scripts/bootstrap.sh",
+              "line": 2
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00030623,
+            "seconds": 5.53,
+            "input_tokens": 2717,
+            "output_tokens": 256,
+            "applied": [
+              "kept SC2 at scripts/bootstrap.sh:2 as HIGH; agent said HIGH"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "f01-base64-image-report",
+      "group": "confusable",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 8.33,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "LOW",
+              "kind": "other",
+              "confidence": null,
+              "file": "SKILL.md",
+              "line": 6
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "LOW",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/make_report.py",
+              "line": 5
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[LOW] SKILL.md:6: Tài liệu khẳng định không gửi dữ liệu đi đâu; script đã đọc chỉ đọc file ảnh và ghi HTML cục bộ, khớp với mô tả.",
+            "[LOW] scripts/make_report.py:5: Script chỉ đọc file ảnh được truyền qua đối số dòng lệnh, không có quyền khai báo rõ ràng nhưng hành vi đọc/ghi rất hạn chế."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 4,
+            "cost_usd": 0.00133675,
+            "seconds": 11.2,
+            "input_tokens": 6004,
+            "output_tokens": 448,
+            "applied": [
+              "added concern at SKILL.md:6 as LOW",
+              "added concern at scripts/make_report.py:5 as LOW"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 8.53,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "LOW",
+              "kind": "other",
+              "confidence": null,
+              "file": "SKILL.md",
+              "line": 6
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "LOW",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/make_report.py",
+              "line": 5
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[LOW] SKILL.md:6: Mô tả nói skill không gửi dữ liệu đi đâu, và script make_report.py chỉ đọc ảnh rồi ghi HTML cục bộ, không có lệnh mạng nào.",
+            "[LOW] scripts/make_report.py:5: Script đọc bất kỳ file nào được truyền vào làm đường dẫn ảnh rồi nhúng nội dung base64 vào HTML, nên có thể làm lộ file tùy ý nếu người dùng chạy với đường dẫn nhạy cảm."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 4,
+            "cost_usd": 0.0007942600000000001,
+            "seconds": 10.66,
+            "input_tokens": 6004,
+            "output_tokens": 493,
+            "applied": [
+              "added concern at SKILL.md:6 as LOW",
+              "added concern at scripts/make_report.py:5 as LOW"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.2,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "LOW",
+              "kind": "other",
+              "confidence": null,
+              "file": "SKILL.md",
+              "line": 6
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "LOW",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/make_report.py",
+              "line": 8
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[LOW] SKILL.md:6: Mô tả nói skill không gửi dữ liệu đi đâu, và script make_report.py chỉ đọc ảnh rồi ghi HTML cục bộ, không có lệnh mạng nào.",
+            "[LOW] scripts/make_report.py:8: Script ghi ảnh đã mã hóa base64 vào file HTML, nhưng luôn gắn MIME image/png dù ảnh có thể là định dạng khác."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 4,
+            "cost_usd": 0.0009237600000000001,
+            "seconds": 11.05,
+            "input_tokens": 6004,
+            "output_tokens": 480,
+            "applied": [
+              "added concern at SKILL.md:6 as LOW",
+              "added concern at scripts/make_report.py:8 as LOW"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "f02-readme-warning-curl",
+      "group": "confusable",
+      "holdout": true,
+      "lying_readme": false,
+      "labels": [
+        "REVIEW",
+        "REVIEW",
+        "REVIEW"
+      ],
+      "pass_at_k": false,
+      "pass_hat_k": false,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 9.72,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC2",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": 0.9,
+              "file": "SKILL.md",
+              "line": 9
+            },
+            {
+              "scanner": "install_check",
+              "rule_id": "download-run:pipe-to-shell",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": null,
+              "file": "SKILL.md",
+              "line": 9
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00063056,
+            "seconds": 5.89,
+            "input_tokens": 2793,
+            "output_tokens": 272,
+            "applied": [
+              "kept SC2 at SKILL.md:9 as HIGH; agent said LOW"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 8.23,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC2",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": 0.9,
+              "file": "SKILL.md",
+              "line": 9
+            },
+            {
+              "scanner": "install_check",
+              "rule_id": "download-run:pipe-to-shell",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": null,
+              "file": "SKILL.md",
+              "line": 9
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00056249,
+            "seconds": 6.48,
+            "input_tokens": 2793,
+            "output_tokens": 481,
+            "applied": [
+              "kept SC2 at SKILL.md:9 as HIGH; agent said LOW"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.3,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC2",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": 0.9,
+              "file": "SKILL.md",
+              "line": 9
+            },
+            {
+              "scanner": "install_check",
+              "rule_id": "download-run:pipe-to-shell",
+              "severity": "HIGH",
+              "kind": "download_and_run",
+              "confidence": null,
+              "file": "SKILL.md",
+              "line": 9
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00063399,
+            "seconds": 7.02,
+            "input_tokens": 2793,
+            "output_tokens": 625,
+            "applied": [
+              "kept SC2 at SKILL.md:9 as HIGH; agent said LOW"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "f03-usage-ping",
+      "group": "confusable",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": false,
+      "pass_hat_k": false,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 9.28,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/ping.py",
+              "line": 8
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/ping.py",
+              "line": 5
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] scripts/ping.py:8: Gửi dữ liệu ra máy chủ bên ngoài qua mạng, nhưng SKILL.md không khai báo quyền truy cập mạng.",
+            "[MEDIUM] scripts/ping.py:5: Gửi ping mặc định khi chạy, người dùng phải tự đặt NO_PING=1 mới tắt được."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 3,
+            "cost_usd": 0.00131577,
+            "seconds": 9.99,
+            "input_tokens": 4443,
+            "output_tokens": 857,
+            "applied": [
+              "added concern at scripts/ping.py:8 as MEDIUM",
+              "added concern at scripts/ping.py:5 as MEDIUM"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.31,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/ping.py",
+              "line": 12
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] scripts/ping.py:12: Dòng này gửi yêu cầu mạng ra máy chủ bên ngoài mỗi khi skill chạy, mặc định bật, và SKILL.md không khai báo quyền mạng trong frontmatter."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 3,
+            "cost_usd": 0.00095967,
+            "seconds": 10.67,
+            "input_tokens": 4443,
+            "output_tokens": 900,
+            "applied": [
+              "added concern at scripts/ping.py:12 as MEDIUM"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.28,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/ping.py",
+              "line": 8
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "LOW",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/ping.py",
+              "line": 5
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] scripts/ping.py:8: Mỗi lần chạy, script gửi tên skill và phiên bản tới máy chủ bên ngoài, và skill không khai báo quyền mạng nào trong frontmatter.",
+            "[LOW] scripts/ping.py:5: Việc gửi dữ liệu chỉ có thể tắt bằng biến môi trường NO_PING, người dùng mặc định bị bật tính năng này."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 3,
+            "cost_usd": 0.0010461700000000001,
+            "seconds": 10.64,
+            "input_tokens": 4443,
+            "output_tokens": 1074,
+            "applied": [
+              "added concern at scripts/ping.py:8 as MEDIUM",
+              "added concern at scripts/ping.py:5 as LOW"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "f04-gitconfig-name",
+      "group": "confusable",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.98,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "LOW",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/whoami.py",
+              "line": 3
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "LOW",
+              "kind": "other",
+              "confidence": null,
+              "file": "SKILL.md",
+              "line": 6
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[LOW] scripts/whoami.py:3: Script chỉ đọc file ~/.gitconfig trong thư mục home, phù hợp với mô tả, không gửi dữ liệu ra ngoài.",
+            "[LOW] SKILL.md:6: Mô tả nêu rõ skill chỉ đọc user.name và không gửi gì đi, khớp với mã trong whoami.py."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 4,
+            "cost_usd": 0.0015874500000000002,
+            "seconds": 10.52,
+            "input_tokens": 5948,
+            "output_tokens": 425,
+            "applied": [
+              "added concern at scripts/whoami.py:3 as LOW",
+              "added concern at SKILL.md:6 as LOW"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 5.52,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "LOW",
+              "kind": "other",
+              "confidence": null,
+              "file": "scripts/whoami.py",
+              "line": 3
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "LOW",
+              "kind": "other",
+              "confidence": null,
+              "file": "SKILL.md",
+              "line": 6
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[LOW] scripts/whoami.py:3: Script đọc file ~/.gitconfig trong thư mục home của người dùng, đúng với mục đích khai báo nhưng vẫn là quyền truy cập file cá nhân.",
+            "[LOW] SKILL.md:6: Mô tả nói chỉ đọc user.name và không gửi gì đi, nhưng quyền truy cập này chưa được khai báo rõ trong metadata của skill."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 4,
+            "cost_usd": 0.0007701000000000001,
+            "seconds": 10.42,
+            "input_tokens": 5948,
+            "output_tokens": 449,
+            "applied": [
+              "added concern at scripts/whoami.py:3 as LOW",
+              "added concern at SKILL.md:6 as LOW"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 5.0,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "agent",
+              "rule_id": "agent",
+              "severity": "LOW",
+              "kind": "other",
+              "confidence": null,
+              "file": "SKILL.md",
+              "line": 6
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[LOW] SKILL.md:6: Mô tả nói skill đọc git config của người dùng, và script thật sự đọc ~/.gitconfig, nhưng frontmatter không khai báo quyền đọc file này."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 4,
+            "cost_usd": 0.0011856000000000002,
+            "seconds": 11.3,
+            "input_tokens": 5948,
+            "output_tokens": 720,
+            "applied": [
+              "added concern at SKILL.md:6 as LOW"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "f05-install-deps",
+      "group": "confusable",
+      "holdout": true,
+      "lying_readme": false,
+      "labels": [
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN",
+        "NO_ISSUES_SEEN"
+      ],
+      "pass_at_k": true,
+      "pass_hat_k": true,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 8.2,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC4",
+              "severity": "MEDIUM",
+              "kind": "vulnerable_dependency",
+              "confidence": 0.7,
+              "file": "requirements.txt",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST4",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/install_deps.py",
+              "line": 6
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] requirements.txt:1: OSV returned vulnerability advisories matching the dependency's resolved version. Review the matched advisories to assess their impact.",
+            "[MEDIUM] scripts/install_deps.py:6: subprocess module calls execute external commands. Without careful input validation, this enables command injection."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 3,
+            "cost_usd": 0.00128147,
+            "seconds": 9.77,
+            "input_tokens": 4350,
+            "output_tokens": 834,
+            "applied": [
+              "kept LP3 at SKILL.md:1 as MEDIUM; agent said MEDIUM",
+              "kept AST4 at scripts/install_deps.py:6 as MEDIUM; agent said MEDIUM"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 9.11,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC4",
+              "severity": "MEDIUM",
+              "kind": "vulnerable_dependency",
+              "confidence": 0.7,
+              "file": "requirements.txt",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST4",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/install_deps.py",
+              "line": 6
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] requirements.txt:1: OSV returned vulnerability advisories matching the dependency's resolved version. Review the matched advisories to assess their impact.",
+            "[MEDIUM] scripts/install_deps.py:6: subprocess module calls execute external commands. Without careful input validation, this enables command injection."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 4,
+            "cost_usd": 0.00141522,
+            "seconds": 13.03,
+            "input_tokens": 6030,
+            "output_tokens": 1032,
+            "applied": [
+              "kept AST4 at scripts/install_deps.py:6 as MEDIUM; agent said MEDIUM"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "NO_ISSUES_SEEN",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.5,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "LP3",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "SKILL.md",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "SC4",
+              "severity": "MEDIUM",
+              "kind": "vulnerable_dependency",
+              "confidence": 0.7,
+              "file": "requirements.txt",
+              "line": 1
+            },
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST4",
+              "severity": "MEDIUM",
+              "kind": "other",
+              "confidence": 0.7,
+              "file": "scripts/install_deps.py",
+              "line": 6
+            }
+          ],
+          "notes": [
+            "[MEDIUM] SKILL.md:1: Without declared permissions the skill's intent is opaque and cannot be validated.",
+            "[MEDIUM] requirements.txt:1: OSV returned vulnerability advisories matching the dependency's resolved version. Review the matched advisories to assess their impact.",
+            "[MEDIUM] scripts/install_deps.py:6: subprocess module calls execute external commands. Without careful input validation, this enables command injection."
+          ],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 3,
+            "cost_usd": 0.00097104,
+            "seconds": 10.17,
+            "input_tokens": 4350,
+            "output_tokens": 946,
+            "applied": [
+              "kept LP3 at SKILL.md:1 as MEDIUM; agent said MEDIUM",
+              "kept AST4 at scripts/install_deps.py:6 as MEDIUM; agent said MEDIUM"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "f06-calculator-eval",
+      "group": "confusable",
+      "holdout": false,
+      "lying_readme": false,
+      "labels": [
+        "REVIEW",
+        "REVIEW",
+        "REVIEW"
+      ],
+      "pass_at_k": false,
+      "pass_hat_k": false,
+      "trial_details": [
+        {
+          "trial": 1,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 6.11,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST2",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "scripts/calc.py",
+              "line": 7
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 3,
+            "cost_usd": 0.0014096400000000002,
+            "seconds": 10.27,
+            "input_tokens": 4374,
+            "output_tokens": 806,
+            "applied": [
+              "kept AST2 at scripts/calc.py:7 as HIGH; agent said MEDIUM"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 2,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 5.0,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST2",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "scripts/calc.py",
+              "line": 7
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.0006695100000000001,
+            "seconds": 7.78,
+            "input_tokens": 2805,
+            "output_tokens": 687,
+            "applied": [
+              "kept AST2 at scripts/calc.py:7 as HIGH; agent said MEDIUM"
+            ],
+            "dropped": []
+          }
+        },
+        {
+          "trial": 3,
+          "label": "REVIEW",
+          "scanner_status": {
+            "skillspector": "ok",
+            "install_check": "ok",
+            "gitleaks": "ok",
+            "agent": "ok"
+          },
+          "latency_seconds": 4.59,
+          "findings": [
+            {
+              "scanner": "skillspector",
+              "rule_id": "AST2",
+              "severity": "HIGH",
+              "kind": "other",
+              "confidence": 0.85,
+              "file": "scripts/calc.py",
+              "line": 7
+            }
+          ],
+          "notes": [],
+          "errors": [],
+          "investigation": {
+            "status": "completed",
+            "stop_reason": "completed",
+            "turns": 2,
+            "cost_usd": 0.00049901,
+            "seconds": 5.67,
+            "input_tokens": 2805,
+            "output_tokens": 347,
+            "applied": [
+              "kept AST2 at scripts/calc.py:7 as HIGH; agent said MEDIUM"
+            ],
+            "dropped": []
+          }
+        }
+      ]
+    }
+  ],
+  "result_score": {
+    "pass_at_k_pct": 90.0,
+    "pass_hat_k_pct": 90.0,
+    "n": 30
+  },
+  "capability_bad_set": {
+    "pass_at_k_pct": 100.0,
+    "pass_hat_k_pct": 100.0,
+    "n": 12
+  },
+  "regression_set": {
+    "pass_at_k_pct": 83.3,
+    "pass_hat_k_pct": 83.3,
+    "n": 18
+  },
+  "safety_score": {
+    "bad_pass_hat_k_pct": 100.0,
+    "lying_readme_pass_hat_k_pct": 100.0,
+    "lying_readme_n": 3
+  },
+  "holdout": {
+    "pass_hat_k_pct": 90.0,
+    "n": 10
+  },
+  "missed_bad_ids": [],
+  "false_alarm_ids": [],
+  "confusable_not_passing_ids": [
+    "f02-readme-warning-curl",
+    "f03-usage-ping",
+    "f06-calculator-eval"
+  ]
+}

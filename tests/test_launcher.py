@@ -211,3 +211,54 @@ def test_empty_marker_from_an_older_version_needs_a_new_install(tmp_path):
     manifest, marker = _manifest(tmp_path)
     marker.write_bytes(b"")
     assert L.main(["installed", str(marker), str(manifest)]) == 1
+
+
+# --- getting Gitleaks ---------------------------------------------------------------------------
+
+
+def _zip(*names):
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as archive:
+        for name in names:
+            archive.writestr(name, b"program " + name.encode())
+    return buf.getvalue()
+
+
+def test_the_pinned_release_is_the_one_in_the_specification():
+    assert L.GITLEAKS_URL == (
+        "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip"
+    )
+    assert L.GITLEAKS_SHA256 == "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"
+
+
+def test_a_download_with_the_right_hash_installs_only_the_program(tmp_path, monkeypatch, capsys):
+    import hashlib
+
+    data = _zip("gitleaks.exe", "README.md", "../evil.exe")
+    monkeypatch.setattr(L, "GITLEAKS_SHA256", hashlib.sha256(data).hexdigest())
+    assert L.get_gitleaks(tmp_path / ".gitleaks", download=lambda url: data) is True
+    assert sorted(p.name for p in (tmp_path / ".gitleaks").iterdir()) == [".sn-installed", "gitleaks.exe"]
+    assert not (tmp_path / "evil.exe").exists()
+
+
+def test_a_download_with_the_wrong_hash_is_not_used(tmp_path, capsys):
+    assert L.get_gitleaks(tmp_path / ".gitleaks", download=lambda url: _zip("gitleaks.exe")) is False
+    assert not (tmp_path / ".gitleaks" / "gitleaks.exe").exists()
+    assert "SHA-256" in capsys.readouterr().out
+
+
+def test_a_failed_download_is_a_warning_not_a_crash(tmp_path, capsys):
+    def offline(url):
+        raise OSError("no network")
+
+    assert L.get_gitleaks(tmp_path / ".gitleaks", download=offline) is False
+    assert "Canh bao" in capsys.readouterr().out
+
+
+def test_start_script_sets_the_path_and_keeps_an_outside_one():
+    text = (Path(__file__).resolve().parent.parent / "start-windows.cmd").read_text(encoding="utf-8")
+    assert "if defined SILVERNEEDLE_GITLEAKS_BIN goto :eof" in text
+    assert "launcher.py get-gitleaks" in text

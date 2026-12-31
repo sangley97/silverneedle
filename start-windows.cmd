@@ -1,7 +1,8 @@
 @echo off
 rem SilverNeedle: start the local API and the web page on Windows (cmd, not PowerShell).
-rem Double-click this file. The first run creates .venv, installs packages and SkillSpector;
-rem later runs only start, and install again only when pyproject.toml or package-lock.json changed. Both servers run in this window; closing the window stops both.
+rem Double-click this file. The first run creates .venv, installs packages, SkillSpector and Gitleaks;
+rem later runs only start, and install again only when pyproject.toml or package-lock.json changed.
+rem Both servers run in this window; closing the window stops both.
 rem If SilverNeedle already runs, this only opens its page.
 chcp 65001 >nul
 setlocal EnableExtensions
@@ -51,6 +52,9 @@ python scripts\launcher.py mark "apps\web\node_modules\.sn-installed" apps\web\p
 
 rem --- 4. SkillSpector: use the given one, else install 2.14.0 into .skillspector ------------
 call :skillspector
+
+rem --- 4b. Gitleaks: use the given one, else download the pinned release into .gitleaks ------
+call :gitleaks
 
 rem --- 5. Ports: reuse a running SilverNeedle, skip ports used by other programs ---------------
 echo Dang tim cong trong...
@@ -103,6 +107,14 @@ goto :eof
 :skillspector_failed
 echo Canh bao: cai SkillSpector loi. Tiep tuc chay, nhung ket qua se bao "Chua du thong tin" cho den khi cai duoc.
 echo Thu lai bang cach chay file nay lai, hoac dat SILVERNEEDLE_SKILLSPECTOR_BIN tro toi skillspector.exe.
+goto :eof
+
+:gitleaks
+if defined SILVERNEEDLE_GITLEAKS_BIN goto :eof
+if exist ".gitleaks\gitleaks.exe" if exist ".gitleaks\.sn-installed" goto gitleaks_ready
+"%PY%" scripts\launcher.py get-gitleaks || goto :eof
+:gitleaks_ready
+set "SILVERNEEDLE_GITLEAKS_BIN=%CD%\.gitleaks\gitleaks.exe"
 goto :eof
 
 :missing_tools
