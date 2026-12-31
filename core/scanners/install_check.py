@@ -1,9 +1,9 @@
 """Read-only text checks for install-time behaviour. Nothing in the target is run.
 
-Two generic checks, applied to every target (skills included, since a skill folder can
+Generic checks, applied to every target (skills included, since a skill folder can
 ship a package.json):
 
-  1. Lifecycle scripts in package.json (preinstall, install, postinstall, prepare).
+  1. Lifecycle scripts in package.json (LIFECYCLE_KEYS).
      They run automatically when the package is installed, so each one is an
      install_script finding (MEDIUM).
   2. Download-and-run text: a download (curl or wget) whose output is run in the same
@@ -15,6 +15,11 @@ ship a package.json):
      Each match is a download_and_run finding (HIGH) with its file and line. A backslash at
      the end of a line joins it to the next line. A command in backticks (Markdown) is
      matched like any other.
+
+  3. Files that run by themselves (setup.py, binding.gyp, VS Code tasks, Dev Container commands,
+     .envrc, Claude Code hooks): install_script findings, see core/scanners/autorun.py.
+  4. Files that can make a scanner skip places (SCANNER_IGNORE_FILES): one LOW scanner_ignore
+     finding for the whole scan.
 
 Interpreters count only when they read code from stdin: `| python3 -m json.tool`,
 `| python3 -c ...` and `| python3 script.py` do not match.
@@ -61,9 +66,11 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from core.scanners.autorun import autorun_findings
 from core.scanners.base import (
     KIND_DOWNLOAD_AND_RUN,
     KIND_INSTALL_SCRIPT,
+    KIND_SCANNER_IGNORE,
     STATUS_ERROR,
     STATUS_OK,
     STATUS_TIMEOUT,
@@ -74,10 +81,20 @@ from core.scanners.base import (
     Scanner,
 )
 
-RULES_VERSION = "rules-11"
+RULES_VERSION = "rules-12"
 MAX_BYTES = 2 * 1024 * 1024
 MAX_COMMAND_CHARS = 4096
-LIFECYCLE_KEYS = ("preinstall", "install", "postinstall", "prepare")
+LIFECYCLE_KEYS = (
+    "preinstall",
+    "install",
+    "postinstall",
+    "prepare",
+    "prepublish",
+    "preprepare",
+    "postprepare",
+    "pnpm:devPreinstall",
+)
+SCANNER_IGNORE_FILES = (".gitleaksignore", ".gitleaks.toml", "osv-scanner.toml", ".semgrepignore")
 SKIP_DIRS = {".git"}
 NODE_MODULES = "node_modules"
 
@@ -305,6 +322,7 @@ class InstallCheckScanner(Scanner):
         gaps: list[Gap] = []
         incomplete = [False]
         root = target.resolve()
+        ignore_file: str | None = None
 
         def gap(item: str, reason: str, blocking: bool) -> None:
             gaps.append(Gap(item, reason))
@@ -324,6 +342,9 @@ class InstallCheckScanner(Scanner):
                         coverage=Coverage(scanned=scanned, gaps=gaps + [Gap("scan", "stopped by the user")], complete=False),
                         error="stopped by the user",
                     )
+                if ignore_file is None and path.name.lower() in SCANNER_IGNORE_FILES:
+                    ignore_file = rel
+                    findings.append(_scanner_ignore_finding(rel))
                 text = _read_text(path, rel, gap)
                 if text is None:
                     continue
@@ -332,6 +353,9 @@ class InstallCheckScanner(Scanner):
                     gap(item, reason, blocking)
                 if path.name == "package.json":
                     findings.extend(_lifecycle_findings(rel, text))
+                findings.extend(
+                    autorun_findings(root, rel, text, MAX_BYTES, lambda: _check_time(deadline), gap)
+                )
                 found, long_lines = _download_and_run_findings(rel, text, deadline)
                 findings.extend(found)
                 if long_lines:
@@ -564,10 +588,21 @@ def _logical_lines(text: str):
         yield start, "".join(buf)
 
 
+def _scanner_ignore_finding(rel: str) -> Finding:
+    return Finding(
+        scanner="install_check",
+        rule_id="ignore:scanner-config",
+        severity="LOW",
+        kind=KIND_SCANNER_IGNORE,
+        message="the repository has a file that can make a scanner skip places",
+        file=rel,
+    )
+
+
 def _lifecycle_findings(rel: str, text: str) -> list[Finding]:
     try:
-        data = json.loads(text)
-    except ValueError:
+        data = json.loads(text.removeprefix("\ufeff"))
+    except (ValueError, RecursionError):
         return []
     scripts = data.get("scripts") if isinstance(data, dict) else None
     if not isinstance(scripts, dict):

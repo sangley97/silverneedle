@@ -22,6 +22,7 @@ KIND_CREDENTIAL_ACCESS = "credential_access"  # reads keys or credential files
 KIND_INSTALL_SCRIPT = "install_script"  # runs code automatically on install
 KIND_VULNERABLE_DEPENDENCY = "vulnerable_dependency"  # known vulnerability in a library
 KIND_PROMPT_INJECTION = "prompt_injection"  # text that tries to override the agent's instructions
+KIND_SCANNER_IGNORE = "scanner_ignore"  # a file that can make a scanner skip places
 KIND_OTHER = "other"
 
 SEVERITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL", "UNKNOWN")
