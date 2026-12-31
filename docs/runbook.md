@@ -51,6 +51,7 @@ Kiểm tra nhanh một lượt: `verdict.decided` có mặt, `run.finished` là 
 | API không lên, cửa sổ báo "Cổng ... đang được dùng" | Cửa sổ khởi động | Cổng do chương trình khác giữ. Đóng chương trình đó hoặc đặt `SILVERNEEDLE_PORT`. |
 | Lý do nêu OSV-Scanner hoặc api.osv.dev | `scanner.finished`, `not_scanned` | Thiếu chương trình: chạy lại `start-windows.cmd`, hoặc đặt `SILVERNEEDLE_OSV_BIN`. Mất mạng tới api.osv.dev: kiểm tra mạng rồi chạy lại lượt. |
 | Nhãn "Chưa đủ thông tin" với lý do máy quét lỗi | `scanner.finished`, `not_scanned` | SkillSpector chưa cài. Chạy lại `start-windows.cmd`; nếu vẫn lỗi, đặt `SILVERNEEDLE_SKILLSPECTOR_BIN` trỏ tới `skillspector.exe`. |
+| Nhãn "Chưa đủ thông tin" vì Gitleaks | `scanner.finished`, `not_scanned` | Gitleaks chưa tải được hoặc chạy lỗi. Chạy lại `start-windows.cmd`, hoặc đặt `SILVERNEEDLE_GITLEAKS_BIN` trỏ tới `gitleaks.exe` 8.30.1. |
 | `agent điều tra: không chạy, chưa cài claude CLI` | `handoff.requested` | Không tìm thấy lệnh `claude`. Cài Claude Code CLI và đăng nhập. |
 | `agent.finished` với `stop_reason: model_failed` | `agent.finished`, `model.called` | Lệnh `claude` lỗi, hết ngân sách, chưa đăng nhập, hoặc đang bật kill switch. Xem `SILVERNEEDLE_MODEL_OFF` ở mục 4. |
 | `agent điều tra dừng sớm (time_limit)` | `agent.finished` | Agent hết giờ. Nhãn giữ ít nhất "Chưa đủ thông tin". Chạy lại; không tăng giới hạn mà không đo. |

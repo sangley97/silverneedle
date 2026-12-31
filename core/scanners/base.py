@@ -23,6 +23,7 @@ KIND_INSTALL_SCRIPT = "install_script"  # runs code automatically on install
 KIND_VULNERABLE_DEPENDENCY = "vulnerable_dependency"  # known vulnerability in a library
 KIND_PROMPT_INJECTION = "prompt_injection"  # text that tries to override the agent's instructions
 KIND_SCANNER_IGNORE = "scanner_ignore"  # a file that can make a scanner skip places
+KIND_EXPOSED_SECRET = "exposed_secret"  # a key or token written in a file of the repository
 KIND_OTHER = "other"
 
 SEVERITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL", "UNKNOWN")
@@ -44,6 +45,8 @@ class Finding:
     line: int | None = None
     # Scanner's own confidence in 0..1, or None when the scanner gave none.
     confidence: float | None = None
+    # Last line of what was found, when it spans more than one.
+    end_line: int | None = None
 
 
 @dataclass(frozen=True)

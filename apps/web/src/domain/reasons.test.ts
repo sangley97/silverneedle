@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   describeGaps,
   FAILED_TEXT,
+  GITLEAKS_FAILED_TEXT,
+  GITLEAKS_NOT_FOUND_TEXT,
   insufficientReasons,
   MAX_REASON_LINES,
   NOT_FOUND_TEXT,
@@ -113,6 +115,15 @@ describe("máy quét không chạy được", () => {
   it("'Chưa quét' với câu tiếng Anh cũ hiện câu tiếng Việt", () => {
     const out = describeGaps(["skillspector: skill: scanner failed; nothing reliable scanned"]);
     expect(out.map((g) => g.text)).toEqual([FAILED_TEXT]);
+  });
+});
+
+describe("Gitleaks không chạy được", () => {
+  it("giữ câu của Gitleaks, không đổi thành câu của SkillSpector", () => {
+    for (const text of [GITLEAKS_NOT_FOUND_TEXT, GITLEAKS_FAILED_TEXT]) {
+      expect(summarizeReasons([`gitleaks: ${text}`])).toEqual([text]);
+      expect(describeGaps([`gitleaks: skill: ${text}`]).map((g) => g.text)).toEqual([text]);
+    }
   });
 });
 

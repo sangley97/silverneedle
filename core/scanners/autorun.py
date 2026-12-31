@@ -10,6 +10,7 @@ Text only, nothing is run. Used by install_check for these files:
   .envrc                    any line that is not a comment
   .claude/settings.json     a hook that runs a command
   hooks/hooks.json
+  .claude-plugin/plugin.json  hooks written there, or in the .json files it names
 
 setup.py and binding.gyp are MEDIUM. The others are LOW, and MEDIUM when a command, or a script
 file of the repo that the command calls directly, has a download command or a network function.
@@ -110,6 +111,8 @@ def autorun_findings(
         return _config(ctx, text, _devcontainer)
     if (name == "settings.json" and parent == ".claude") or (name == "hooks.json" and parent == "hooks"):
         return _config(ctx, text, _claude_hooks)
+    if name == "plugin.json" and parent == ".claude-plugin":
+        return _config(ctx, text, _plugin_hooks)
     return []
 
 
@@ -280,9 +283,10 @@ def _devcontainer(ctx: _Context, text: str, data: dict) -> list[Finding]:
     return [_autorun(ctx, "devcontainer", "when the dev container starts", network, line)]
 
 
-def _claude_hooks(ctx: _Context, text: str, data: dict) -> list[Finding]:
+def _hook_commands(ctx: _Context, value: Any) -> list[str]:
+    """Commands of the command hooks anywhere inside value."""
     commands: list[str] = []
-    stack: list[Any] = [data.get("hooks")]
+    stack: list[Any] = [value]
     while stack:
         ctx.check()
         item = stack.pop()
@@ -292,11 +296,55 @@ def _claude_hooks(ctx: _Context, text: str, data: dict) -> list[Finding]:
             command = item.get("command")
             if isinstance(command, str) and command.strip() and item.get("type", "command") == "command":
                 commands.append(" ".join([command, *_strings(item.get("args"))]))
-            stack.extend(value for value in item.values() if isinstance(value, (dict, list)))
+            stack.extend(part for part in item.values() if isinstance(part, (dict, list)))
+    return commands
+
+
+def _hook_finding(ctx: _Context, commands: list[str], line: int | None) -> list[Finding]:
     if not commands:
         return []
     network = _commands_call_network(ctx, commands)
-    return [_autorun(ctx, "claude-hook", "from a Claude Code hook", network, _line_of(text, r'"command"'))]
+    return [_autorun(ctx, "claude-hook", "from a Claude Code hook", network, line)]
+
+
+def _claude_hooks(ctx: _Context, text: str, data: dict) -> list[Finding]:
+    return _hook_finding(ctx, _hook_commands(ctx, data.get("hooks")), _line_of(text, r'"command"'))
+
+
+def _plugin_hooks(ctx: _Context, text: str, data: dict) -> list[Finding]:
+    """The "hooks" field of a plugin manifest: an event map, a path to a hooks file, or a list of both."""
+    declared = data.get("hooks")
+    commands: list[str] = []
+    for item in declared if isinstance(declared, list) else [declared]:
+        ctx.check()
+        if isinstance(item, dict):
+            commands.extend(_hook_commands(ctx, item))
+        elif isinstance(item, str):
+            commands.extend(_hooks_file(ctx, item))
+    return _hook_finding(ctx, commands, _line_of(text, r'"hooks"'))
+
+
+def _hooks_file(ctx: _Context, named: str) -> list[str]:
+    """Commands of a hooks file that a manifest names, relative to the plugin folder.
+
+    The default hooks/hooks.json is left out: the walk reads it and reports it on its own.
+    """
+    path = named.replace("\\", "/")
+    try:
+        # An absolute or UNC path is refused before the file system is asked.
+        if len(path) > MAX_PATH_CHARS or path.startswith(("/", "~")) or ":" in path:
+            raise ValueError("not a path inside the plugin")
+        plugin = (ctx.root / ctx.rel).parent.parent.resolve()
+        resolved = (plugin / path).resolve(strict=True)
+        if not resolved.is_relative_to(plugin) or not resolved.is_file() or resolved.stat().st_size > ctx.max_bytes:
+            raise ValueError("not a readable file of the plugin")
+        if resolved == plugin / "hooks" / "hooks.json":
+            return []
+        data = json.loads(_strip_jsonc(resolved.read_text(encoding="utf-8-sig")), strict=False)
+    except (OSError, ValueError, RecursionError):
+        ctx.gap(ctx.rel, "không đọc được file hook mà plugin.json khai báo", True)
+        return []
+    return _hook_commands(ctx, data.get("hooks")) if isinstance(data, dict) else []
 
 
 def _called_tokens(command: str):

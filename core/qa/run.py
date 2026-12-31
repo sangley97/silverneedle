@@ -48,6 +48,8 @@ from core.harness.loop import Limits, ModelCaller
 from core.harness.tools import ReadOnlyTools
 from core.qa.schema import ANSWER_EXAMPLE, Answer, AnswerPoint, parse_answer_lenient, parse_answer_reply
 from core.retrieval.index import Hit, retrieve
+from core.scanners.base import STATUS_OK
+from core.scanners.gitleaks import FAILED_SENTENCE, NOT_FOUND_SENTENCE, GitleaksScanner, mask_secrets
 from core.workflow.fetch import FetchError, fetch_source, remove_tree
 
 ANSWER_FILE = "answerer.md"
@@ -255,6 +257,13 @@ def _quote_has_steps(quote: str) -> bool:
     return has_how_to_words(quote) or has_link_or_command(quote)
 
 
+SECRET_SCAN_TIMEOUT = 120.0
+
+
+class SecretScanFailed(Exception):
+    """The downloaded source could not be checked for keys, so no agent reads it."""
+
+
 def run_question(
     job: QaJob,
     qa_dir: Path,
@@ -278,6 +287,13 @@ def run_question(
                 result = _job_row(job, "stale", f"repo đã có commit mới; chỉ trả lời trên commit {job.commit} đã kiểm tra")
             else:
                 scope = source / info.subdir if info.subdir else source
+                # The download is new, so the keys in it are hidden again before an agent reads it.
+                secrets_scan = GitleaksScanner().run(scope, SECRET_SCAN_TIMEOUT, cancelled=cancelled)
+                if cancelled():
+                    raise QaStopped()
+                if secrets_scan.status != STATUS_OK and secrets_scan.error != NOT_FOUND_SENTENCE:
+                    raise SecretScanFailed()
+                mask_secrets(scope, secrets_scan.findings)
                 if model is None and shutil.which("claude") is not None:
                     model = ClaudeCli(model=DEFAULT_MODEL)
                 body = answer(
@@ -289,6 +305,8 @@ def run_question(
         result = _job_row(job, "stopped", "bạn đã dừng câu hỏi này")
     except FetchError as exc:
         result = _job_row(job, "failed", f"không tải lại được repo: {exc}")
+    except SecretScanFailed:
+        result = _job_row(job, "failed", FAILED_SENTENCE)
     except Exception as exc:  # a failure is recorded for this question only; the label is not touched
         result = _job_row(job, "failed", f"lỗi nội bộ: {type(exc).__name__}")
     finally:

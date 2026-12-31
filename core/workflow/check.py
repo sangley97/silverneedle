@@ -35,7 +35,16 @@ from core.harness.escalation import escalate
 from core.harness.loop import Investigation, Limits, Mode, Warning, investigate
 from core.harness.run import pick_warning
 from core.harness.tools import ReadOnlyTools
-from core.scanners.base import SEVERITIES, STATUS_ERROR, STATUS_OK, STATUS_TIMEOUT, Finding, ScanResult
+from core.scanners.base import (
+    KIND_EXPOSED_SECRET,
+    SEVERITIES,
+    STATUS_ERROR,
+    STATUS_OK,
+    STATUS_TIMEOUT,
+    Finding,
+    ScanResult,
+)
+from core.scanners.gitleaks import GitleaksScanner, mask_secrets
 from core.scanners.install_check import InstallCheckScanner
 from core.scanners.osv import OsvScanner
 from core.scanners.skillspector import SkillSpectorScanner
@@ -86,7 +95,7 @@ class RunRef:
 
 
 def default_scanners() -> list:
-    return [InstallCheckScanner(), SkillSpectorScanner(), OsvScanner()]
+    return [InstallCheckScanner(), SkillSpectorScanner(), GitleaksScanner(), OsvScanner()]
 
 
 def real_investigator(warning: Warning, source: Path, trace_path: Path, observer: "Observer") -> Investigation | None:
@@ -231,6 +240,12 @@ def _check(
     for result in results:
         em.scanner_finished(result)
     all_findings = [f for r in results for f in r.findings]
+    # Before any agent reads the checkout: hide the lines with keys, and any scanner text that may quote one.
+    exposed = [f for f in all_findings if f.kind == KIND_EXPOSED_SECRET]
+    if exposed:
+        mask_secrets(scan_root, exposed)
+        all_findings = _without_quotes(all_findings, exposed)
+        results = _with_findings(results, all_findings)
     for finding in all_findings[:FINDINGS_LOGGED_MAX]:
         em.finding_added(finding, all_findings)
     if len(all_findings) > FINDINGS_LOGGED_MAX:
@@ -343,6 +358,17 @@ def _run_guide(em: "_Emitter", guide: GuideRunner, inp: GuideInput, guide_dir: P
                  actor=f"agent:{row['agent']}")
     status = {"done": "done", "skipped": "skipped"}.get(result.status, "failed")
     em.step_finished("guide", status, started)
+
+
+def _without_quotes(findings: list[Finding], exposed: list[Finding]) -> list[Finding]:
+    """A scanner's message can quote the line it found. In a file that holds a key it is dropped."""
+    files = {f.file for f in exposed}
+    return [
+        replace(f, message=f"{f.rule_id} (message hidden: the file holds a possible secret)")
+        if f.kind != KIND_EXPOSED_SECRET and f.file is not None and f.file.replace("\\", "/") in files
+        else f
+        for f in findings
+    ]
 
 
 def _with_findings(results: list[ScanResult], findings: list[Finding]) -> list[ScanResult]:

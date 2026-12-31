@@ -1,6 +1,6 @@
 @echo off
 rem SilverNeedle: start the local API and the web page on Windows (cmd, not PowerShell).
-rem Double-click this file. The first run creates .venv, installs packages, SkillSpector and OSV-Scanner;
+rem Double-click this file. The first run creates .venv, installs packages, SkillSpector, Gitleaks and OSV-Scanner;
 rem later runs only start. Both servers run in this window; closing the window stops both.
 rem If SilverNeedle already runs, this only opens its page.
 chcp 65001 >nul
@@ -44,6 +44,9 @@ if not exist "apps\web\node_modules\.sn-installed" (
 
 rem --- 4. SkillSpector: use the given one, else install 2.14.0 into .skillspector ------------
 call :skillspector
+
+rem --- 4b. Gitleaks: use the given one, else download the pinned release into .gitleaks ------
+call :gitleaks
 
 rem --- 4b. OSV-Scanner: use the given one, else download 2.8.1 into .osv-scanner (checked by SHA-256)
 call :osvscanner
@@ -101,10 +104,18 @@ echo Canh bao: cai SkillSpector loi. Tiep tuc chay, nhung ket qua se bao "Chua d
 echo Thu lai bang cach chay file nay lai, hoac dat SILVERNEEDLE_SKILLSPECTOR_BIN tro toi skillspector.exe.
 goto :eof
 
+:gitleaks
+if defined SILVERNEEDLE_GITLEAKS_BIN goto :eof
+if exist ".gitleaks\gitleaks.exe" if exist ".gitleaks\.sn-installed" goto gitleaks_ready
+"%PY%" scripts\launcher.py get-gitleaks || goto :eof
+:gitleaks_ready
+set "SILVERNEEDLE_GITLEAKS_BIN=%CD%\.gitleaks\gitleaks.exe"
+goto :eof
+
 :osvscanner
 if defined SILVERNEEDLE_OSV_BIN goto :eof
 set "PYTHONIOENCODING=utf-8"
-python scripts\launcher.py osv .osv-scanner\osv-scanner.exe
+"%PY%" scripts\launcher.py osv .osv-scanner\osv-scanner.exe
 if not errorlevel 1 set "SILVERNEEDLE_OSV_BIN=%CD%\.osv-scanner\osv-scanner.exe"
 set "PYTHONIOENCODING="
 goto :eof

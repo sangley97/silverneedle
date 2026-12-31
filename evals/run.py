@@ -1,7 +1,7 @@
 """Run the baseline on the skill fixtures and grade it with code.
 
 Two modes:
-  scanner (default)  SkillSpector --no-llm, install_check and OSV-Scanner, combined by core/verdict.
+  scanner (default)  SkillSpector --no-llm, install_check, Gitleaks and OSV-Scanner, combined by core/verdict.
   agent              the scanner mode, then the one-agent investigation on the strongest
                      warning (core/harness), with escalation and a second decision.
   orchestrated       the scanner mode, then core/orchestrator: one location gets one worker;
@@ -50,6 +50,7 @@ from core.harness.run import pick_warning  # noqa: E402
 from core.orchestrator.dispatch import MAX_WORKERS, check as orchestrate  # noqa: E402
 from core.harness.tools import ReadOnlyTools  # noqa: E402
 from core.scanners.base import STATUS_OK, Coverage, ScanResult  # noqa: E402
+from core.scanners.gitleaks import GitleaksScanner  # noqa: E402
 from core.scanners.install_check import InstallCheckScanner  # noqa: E402
 from core.scanners.osv import OsvScanner  # noqa: E402
 from core.scanners.skillspector import SkillSpectorScanner  # noqa: E402
@@ -171,8 +172,12 @@ def git_value(*args: str) -> str:
 
 def scan_once(target: Path, skillspector: SkillSpectorScanner, timeout: float) -> list[ScanResult]:
     """Run the static scanners on a target. Nothing in the target is executed."""
-    return [skillspector.run(target, timeout), InstallCheckScanner().run(target, timeout),
-            OsvScanner().run(target, timeout)]
+    return [
+        skillspector.run(target, timeout),
+        InstallCheckScanner().run(target, timeout),
+        GitleaksScanner().run(target, timeout),
+        OsvScanner().run(target, timeout),
+    ]
 
 
 def _with_findings(result: ScanResult, findings) -> ScanResult:
@@ -354,6 +359,7 @@ def main(argv: list[str] | None = None) -> int:
             "mode": opts.mode,
             "scanners": {"skillspector": {"version": version, "flags": "--no-llm"},
                          "install_check": {"version": InstallCheckScanner().version()},
+                         "gitleaks": {"version": GitleaksScanner().version()},
                          "osv-scanner": {"version": OsvScanner().version()}},
             "model": opts.model if opts.mode != "scanner" else None,
             "max_workers": MAX_WORKERS if opts.mode == "orchestrated" else None,
