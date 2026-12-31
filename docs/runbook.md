@@ -34,11 +34,12 @@ Trạng thái: `running`, `done`, `failed`, `stopped`. Snapshot có `commit` đ�
 | Sự kiện | Ý nghĩa khi xem log |
 |---|---|
 | `run.created` | Lượt bắt đầu, có `source_url`, `commit`, `kind` |
-| `step.finished` | Mỗi bước (`fetch`, `scan`, `investigate`, `verdict`, `guide`) có `status` (`done`, `failed`, `skipped`) và `duration_ms` |
+| `step.finished` | Mỗi bước (`fetch`, `scan`, `investigate`, `verdict`, `trust`, `guide`) có `status` (`done`, `failed`, `skipped`) và `duration_ms` |
 | `scanner.finished` | Máy quét xong; `status` là `ok`, `error` hoặc `timeout` (hết giờ) |
 | `agent.finished` | Agent xong, `stop_reason`: `completed`, `model_failed`, `time_limit`, ... |
 | `model.called` | Một lượt gọi model, có `model` (phải là `claude-haiku-5-5`) và số token |
 | `handoff.requested` | Bước dừng sớm, chuyển cho người xem; có lý do |
+| `source.trust` | Thông tin tham khảo về nguồn. Phần `unavailable` kèm "máy chủ báo hết lượt gọi" nghĩa là đã hết 60 lượt GitHub trong giờ; chờ rồi chạy lại. Nhãn không bị ảnh hưởng |
 | `verdict.decided` | Nhãn cuối và danh sách "chưa quét" |
 | `run.finished` | Kết thúc; `status` là `done`, `failed` hoặc `stopped` |
 

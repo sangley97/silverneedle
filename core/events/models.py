@@ -183,6 +183,107 @@ class VerdictDecided(_Data):
     errors: SummaryLines
 
 
+# source.trust: facts about where the repository comes from (core/trust). For reading only; never an input
+# to the label or to an agent. A section that could not be read is "unavailable" with a reason.
+Short = Annotated[str, Field(max_length=SUMMARY_MAX)]
+Sentence = Annotated[str, Field(max_length=300)]
+
+
+class _Section(_Data):
+    reason: Short | None = None
+
+
+class TrustRepo(_Section):
+    status: Literal["ok", "unavailable"]
+    full_name: Short | None = None
+    moved_to: Short | None = None
+    stars: int | None = Field(default=None, ge=0)
+    forks: int | None = Field(default=None, ge=0)
+    created_at: Short | None = None
+    pushed_at: Short | None = None
+    license: Short | None = None
+    archived: bool | None = None
+    parent: Short | None = None
+
+
+class TrustOwner(_Section):
+    status: Literal["ok", "unavailable"]
+    login: Short | None = None
+    type: Literal["organization", "user"] | None = None
+    created_at: Short | None = None
+    # Domain verified by GitHub. None for a user account, which cannot be verified.
+    verified: bool | None = None
+
+
+class TrustWeek(_Data):
+    start: str = Field(max_length=10)
+    count: int = Field(ge=0)
+
+
+class TrustStars(_Section):
+    status: Literal["ok", "too_few", "unavailable"]
+    weeks: list[TrustWeek] = Field(default_factory=list, max_length=120)  # oldest first
+    truncated: bool = False  # older weeks exist and are not shown
+    peak_7d: int | None = Field(default=None, ge=0)
+
+
+class TrustAdvisory(_Data):
+    id: Short
+    severity: Short | None = None
+    published_at: Short | None = None
+    url: Short | None = None
+
+
+class TrustAdvisories(_Section):
+    status: Literal["ok", "none", "unavailable"]
+    items: list[TrustAdvisory] = Field(default_factory=list, max_length=5)
+    more: bool = False
+
+
+class TrustScorecard(_Section):
+    status: Literal["ok", "none", "unavailable"]  # none: not graded
+    score: float | None = None
+    date: Short | None = None
+    url: Sentence | None = None
+
+
+class TrustCertificate(_Data):
+    name: Short
+    result: Literal["matches", "mismatch", "unverified", "parent"]
+    detail: Short
+    url: Short | None = None
+
+
+class TrustCertificates(_Section):
+    status: Literal["ok", "none", "unavailable"]
+    items: list[TrustCertificate] = Field(default_factory=list, max_length=8)
+
+
+class TrustSameName(_Section):
+    status: Literal["flagged", "copy", "common", "none", "unavailable"]
+    other: Short | None = None
+    url: Sentence | None = None
+
+
+class TrustFlag(_Data):
+    code: Literal["stars_burst", "few_forks", "owner_lookalike", "same_name", "certificate_mismatch"]
+    section: Literal["stars", "certificates", "same_name"]
+    text: Sentence
+
+
+class SourceTrust(_Data):
+    repo: TrustRepo
+    owner: TrustOwner
+    stars: TrustStars
+    advisories: TrustAdvisories
+    scorecard: TrustScorecard
+    certificates: TrustCertificates
+    same_name: TrustSameName
+    flags: list[TrustFlag] = Field(default_factory=list, max_length=8)
+    fetched_at: Short  # the oldest answer used
+    cached: bool = False
+
+
 # Registry: event type -> data model. The store refuses any type not listed here.
 EVENT_MODELS: dict[str, type[_Data]] = {
     "run.created": RunCreated,
@@ -192,6 +293,7 @@ EVENT_MODELS: dict[str, type[_Data]] = {
     "step.finished": StepFinished,
     "handoff.requested": HandoffRequested,
     "source.fetched": SourceFetched,
+    "source.trust": SourceTrust,
     "scanner.finished": ScannerFinished,
     "finding.added": FindingAdded,
     "finding.raised": FindingRaised,

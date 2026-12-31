@@ -8,6 +8,7 @@ SilverNeedle giải thích một skill, plugin hoặc repo và kiểm tra rủi 
 - `core/harness/`: vòng lặp agent chỉ đọc, điều khiển bằng code (`loop.py`), mỗi lượt là một lệnh `claude -p` (`claude_cli.py`).
 - `core/harness/agent.py`: đọc `.claude/agents/investigator.md`. Đây là nguồn duy nhất của system prompt và danh sách công cụ của agent. Thiếu file hoặc frontmatter sai thì báo lỗi rõ và không gọi model.
 - `core/verdict/`: quyết định nhãn từ kết quả quét và agent.
+- `core/trust/`: số liệu công khai về nguồn (sao, cảnh báo, chứng chỉ, trùng tên). Chạy sau khi có nhãn; không đổi nhãn, không đưa vào agent.
 - `core/events/`: nhật ký sự kiện cho giao diện và trace.
 - `core/workflow/`: luồng kiểm tra một lượt (tải repo, quét, điều tra, ra nhãn), ghi sự kiện qua `core/events`.
 - `apps/api/`: API cục bộ.

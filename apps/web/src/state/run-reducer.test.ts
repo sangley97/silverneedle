@@ -220,3 +220,29 @@ describe("màu dòng 'Kết luận'", () => {
     expect(s.log).toEqual([{ seq: 1, text: `Kết luận: ${label}`, tone }]);
   });
 });
+
+describe("bước và sự kiện giao diện chưa biết", () => {
+  it("không đổi nhãn, phát hiện hay trạng thái, và sự kiện sau vẫn được nhận", () => {
+    const before = [
+      ev(1, "step.started", { step: "verdict" }),
+      ev(2, "verdict.decided", { label: LABELS.REVIEW, scanned: [], not_scanned: [], errors: [] }),
+      ev(3, "step.finished", { step: "verdict", status: "done", duration_ms: 1 }),
+    ];
+    const known = apply(before);
+    const unknown = apply(
+      [
+        ev(4, "step.started", { step: "trust" }),
+        ev(5, "source.trust", { repo: { status: "ok" }, flags: [] }),
+        ev(6, "step.finished", { step: "trust", status: "skipped", duration_ms: 1 }),
+      ],
+      known,
+    );
+    expect(unknown.verdict).toEqual(known.verdict);
+    expect(unknown.findings).toEqual(known.findings);
+    expect(unknown.status).toBe("running");
+    expect(unknown.lastSeq).toBe(6);
+    const end = apply([ev(7, "run.finished", { status: "done", reason: "" })], unknown);
+    expect(end.status).toBe("done");
+    expect(end.steps.verdict).toBe("done");
+  });
+});

@@ -110,3 +110,13 @@ describe("trang Đang kiểm tra: các trạng thái khác", () => {
     expect(render({}, "missing")).toContain("Không tìm thấy lượt r1");
   });
 });
+
+describe("trang Đang kiểm tra: bước chưa biết", () => {
+  it("vẫn hiện nhãn, nút Dừng và nút Xem kết quả", () => {
+    const html = render({ verdict: verdict(LABELS.REVIEW), steps: { verdict: "done", trust: "started" } });
+    expect(h1(html)).toBe("Đang kiểm tra");
+    expect(html).toContain(">Dừng</button>");
+    expect(html).toContain("Xem kết quả");
+    expect(html).toContain(LABELS.REVIEW);
+  });
+});

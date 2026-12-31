@@ -213,3 +213,10 @@ describe("trang kết quả: skill và hỏi đáp", () => {
     }
   });
 });
+
+describe("trang kết quả: bước chưa biết", () => {
+  it("trang giống hệt khi lượt có thêm một bước giao diện chưa biết", () => {
+    const steps = { verdict: "done", guide: "done" } as const;
+    expect(render({ steps: { ...steps, trust: "done" } })).toBe(render({ steps }));
+  });
+});

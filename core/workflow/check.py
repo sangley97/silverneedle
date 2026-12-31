@@ -4,7 +4,9 @@ Every step writes to the run log through EventStore and nothing else. When the u
 the run first, run.finished(stopped) is already in the log; the next write here raises
 ConflictError and this worker returns without writing anything more.
 
-Steps: fetch -> scan -> gate -> investigate (only when there is a warning) -> verdict -> guide.
+Steps: fetch -> scan -> gate -> investigate (only when there is a warning) -> verdict -> trust -> guide.
+The trust step comes after the label and only records facts about the source (source.trust). Its failure
+marks the step skipped; neither the label nor any agent reads it.
 The gate after the scan stops the run (step.finished failed, run.finished failed) when the scan output
 is malformed; no later step reads it. An investigation that does not finish writes handoff.requested
 for a person, and the label stays at least INSUFFICIENT.
@@ -49,6 +51,7 @@ from core.scanners.install_check import InstallCheckScanner
 from core.scanners.osv import OsvScanner
 from core.scanners.skillspector import SkillSpectorScanner
 from core.verdict import decide
+from core.trust import check_trust
 from core.verdict.verdict import explain_note, explain_reason, tier_of
 from core.workflow.fetch import FetchError, SourceInfo, fetch_source, remove_tree
 
@@ -72,6 +75,9 @@ NOT_SCANNED_ALWAYS = (
 Fetcher = Callable[[str, Path], SourceInfo]
 Investigator = Callable[[Warning, Path, Path, "Observer"], Investigation | None]
 GuideRunner = Callable[[GuideInput, Path, "Observer"], GuideResult]
+# (source_url, checkout, cache_dir, cancelled) -> the data of source.trust
+TrustRunner = Callable[[str, Path, Path, Callable[[], bool]], dict]
+TRUST_CACHE_DIR = "_trust-cache"  # under runs_dir, outside every checkout
 LFS_NOTE_LIMIT = 20
 MAX_CONCURRENT_RUNS = 2  # more runs than this wait in a queue; a queued run writes nothing until it starts
 QUEUE_POLL_SECONDS = 0.5
@@ -121,6 +127,10 @@ def run_investigation(warning: Warning, source: Path, trace_path: Path, observer
     )
 
 
+def real_trust(source_url: str, checkout: Path, cache_dir: Path, cancelled: Callable[[], bool]) -> dict:
+    return check_trust(source_url, checkout, cache_dir=cache_dir, cancelled=cancelled)
+
+
 def run_check(
     store: EventStore,
     ref: RunRef,
@@ -130,6 +140,7 @@ def run_check(
     scanners: list | None = None,
     investigator: Investigator = real_investigator,
     guide: GuideRunner = real_guide,
+    trust: TrustRunner = real_trust,
     scan_timeout: float = SCAN_TIMEOUT,
     slots: threading.BoundedSemaphore | None = None,
 ) -> None:
@@ -146,7 +157,7 @@ def run_check(
         acquired = _acquire_slot(gate, emitter)
         if not acquired:
             return  # stopped while queued; run.finished(stopped) is already the outcome
-        _check(emitter, ref, run_dir, fetch, scanners or default_scanners(), investigator, guide, scan_timeout)
+        _check(emitter, ref, run_dir, fetch, scanners or default_scanners(), investigator, guide, trust, scan_timeout)
     except (_Stopped, ConflictError):
         return  # the run was stopped or finished elsewhere; that write is the outcome
     except Exception as exc:  # internal error: record the type only, no traceback or paths
@@ -194,6 +205,7 @@ def _check(
     scanners: list,
     investigator: Investigator,
     guide: GuideRunner,
+    trust: TrustRunner,
     scan_timeout: float,
 ) -> None:
     source = run_dir / "source"
@@ -304,7 +316,10 @@ def _check(
     )
     em.step_finished("verdict", "done", started)
 
-    # 5. guide, after the label is decided. Its result is shown next to the label and never feeds it.
+    # 5. trust, after the label is decided: facts about the source, for the reader only.
+    _run_trust(em, trust, ref.source_url, source, run_dir.parent / TRUST_CACHE_DIR)
+
+    # 6. guide, after the label is decided. Its result is shown next to the label and never feeds it.
     _run_guide(em, guide, GuideInput(source=scan_root, kind=ref.kind, commit=info.commit,
                                      scope=info.subdir or ".", trace_id=ref.trace_id), run_dir / "guide")
     em.finish("done", "hoàn tất")
@@ -338,6 +353,22 @@ def _hand_off(em: "_Emitter", incomplete: list[str], reason: str) -> None:
     """The agent did not finish: the reason goes to the label's incomplete list and to a handoff event for a person."""
     incomplete.append(reason)
     em.handoff(reason)
+
+
+def _run_trust(em: "_Emitter", trust: TrustRunner, source_url: str, checkout: Path, cache_dir: Path) -> None:
+    em.check_stop()
+    started = time.monotonic()
+    em.step_started("trust")
+    try:
+        report = trust(source_url, checkout, cache_dir, em.is_stopped)
+        em.check_stop()
+        em.event("source.trust", report)
+    except ConflictError:
+        raise
+    except Exception:  # extra information: without it the run goes on
+        em.step_finished("trust", "skipped", started)
+        return
+    em.step_finished("trust", "done", started)
 
 
 def _run_guide(em: "_Emitter", guide: GuideRunner, inp: GuideInput, guide_dir: Path) -> None:

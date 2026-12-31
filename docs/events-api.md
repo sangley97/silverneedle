@@ -31,6 +31,7 @@ Quy tắc trạng thái, kiểm tra và ghi nằm trong cùng một giao dịch 
 | run.resumed | from_step, from_turn. Chỉ hợp lệ khi lượt đang `failed` hoặc `stopped`; mở lại lượt về `running` |
 | run.finished | status (done, failed, stopped), reason |
 | source.fetched | commit (40 ký tự hex, commit thật đã tải và quét), files, total_bytes, skills (tối đa 100 thư mục có SKILL.md), skills_total (tổng số). Ghi sau bước tải; snapshot lấy `commit` từ đây |
+| source.trust | Thông tin tham khảo về nguồn, ghi sau `verdict.decided`; không đổi nhãn và không agent nào đọc. Gồm `repo`, `owner`, `stars`, `advisories`, `scorecard`, `certificates`, `same_name`, `flags`, `fetched_at`, `cached`. Mỗi phần có `status`; `unavailable` (không lấy được, có `reason`) khác `none` (nơi cấp trả lời là không có). Xem mục "Độ tin cậy của nguồn" |
 | step.started | step |
 | step.finished | step, status (done, failed, skipped), duration_ms |
 | scanner.finished | scanner, version, status (ok, error, timeout), duration_ms, scanned_count, gaps (mỗi dòng tối đa 200 ký tự) |
@@ -90,7 +91,7 @@ Các phiên bản được ghim trong `pyproject.toml`. Chạy: `python -m apps.
 
 ## Workflow kiểm tra (core/workflow)
 
-`POST /api/runs` ghi `run.created`, rồi chạy `core.workflow.check.run_check` trên một luồng nền. Các bước: `fetch` (tải repo công khai bằng `git clone --depth 1` vào `runs/<run_id>/source`, bỏ `.git`, giới hạn 5000 file, 100 MB, 120 giây), `scan` (install_check và SkillSpector), `investigate` (chỉ khi có cảnh báo; chạy `claude` CLI nếu đã cài, không thì ghi `skipped` và nêu trong "chưa quét"), rồi `verdict.decided` và `run.finished`.
+`POST /api/runs` ghi `run.created`, rồi chạy `core.workflow.check.run_check` trên một luồng nền. Các bước: `fetch` (tải repo công khai bằng `git clone --depth 1` vào `runs/<run_id>/source`, bỏ `.git`, giới hạn 5000 file, 100 MB, 120 giây), `scan` (install_check và SkillSpector), `investigate` (chỉ khi có cảnh báo; chạy `claude` CLI nếu đã cài, không thì ghi `skipped` và nêu trong "chưa quét"), rồi `verdict.decided`, `trust` (mục dưới), `guide` và `run.finished`.
 
 - git chạy với môi trường riêng: không đọc cấu hình global và hệ thống, không dùng credential helper hay askpass, không tải file Git LFS (`GIT_LFS_SKIP_SMUDGE=1`; file còn là con trỏ được ghi vào "chưa quét"), chỉ cho giao thức https.
 - Repo không tải được hoặc vượt trần: `run.finished` với `status=failed` và lý do tiếng Việt.
@@ -104,6 +105,18 @@ Các phiên bản được ghim trong `pyproject.toml`. Chạy: `python -m apps.
 - API giữ cổng trước (`bind_port`), rồi mới chạy startup. Bản thứ hai không giữ được cổng thì dừng ngay và không đụng tới lượt nào. Khi giữ được cổng, mọi lượt còn `running` được ghi `run.finished failed` với lý do "API khởi động lại khi lượt đang chạy" (actor `system`), và xóa `source` còn sót của lượt đó.
 - Test dùng `create_app(store, start=None)` để không chạy workflow nền.
 - Chưa có: chạy tiếp sau lỗi (A02), hỏi đáp, hướng dẫn, duyệt từ UI (agent chưa xin duyệt ghi).
+
+## Độ tin cậy của nguồn (core/trust)
+
+Bước `trust` chạy sau khi nhãn đã ghi. Nó chỉ nêu số liệu và dấu hiệu, không kết luận sao thật hay ảo và không kết luận về repo. Bước lỗi thì `step.finished` là `skipped` và lượt đi tiếp.
+
+- Chỉ gọi `api.github.com`, `api.securityscorecards.dev` và `www.bestpractices.dev`, không đăng nhập, không token, User-Agent `silverneedle`. Chỉ đi theo chuyển hướng cùng máy chủ. Mỗi câu trả lời tối đa 2 MB.
+- Mỗi lần gọi tối đa 5 giây, cả bước tối đa 15 giây, các lần gọi chạy song song và dừng được.
+- GitHub cho 60 lượt một giờ khi không đăng nhập; một repo tốn tối đa khoảng 8 lượt. Câu trả lời thành công được giữ 24 giờ trong `runs/_trust-cache`; lỗi không được giữ. `fetched_at` là giờ của câu trả lời cũ nhất được dùng.
+- `stars.status`: `too_few` dưới 50 sao. `weeks` cũ trước, tối đa 120 tuần; `truncated` nghĩa là còn tuần cũ hơn.
+- `flags[].code`: `stars_burst` (repo trên 30 ngày tuổi, 7 ngày liên tiếp nhiều nhất từ 50% tổng sao), `few_forks` (từ 1.000 sao, fork dưới 1%), `owner_lookalike` (tên chủ từ 5 ký tự, lệch 1–2 ký tự so với chủ một repo cùng tên từ 1.000 sao và nhiều sao hơn), `same_name` (đúng một repo cùng tên từ 1.000 sao, repo này dưới 1% số sao đó), `certificate_mismatch`.
+- `certificates.items[].result`: `matches`, `mismatch`, `parent` (huy hiệu của repo gốc), `unverified`. `mismatch` chỉ khi huy hiệu là ảnh ở phần đầu README, ngoài danh sách, bảng và khối code.
+- Repo đã chuyển chủ (`repo.moved_to`): phần `owner` là `unavailable`, vì chỉ tra tên lấy từ link.
 
 ## Ranh giới với phần khác
 

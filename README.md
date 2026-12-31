@@ -14,6 +14,8 @@ Hướng dẫn cho người mới (dùng làm gì, đọc nhãn thế nào, còn
 4. Đóng cửa sổ `start-windows.cmd` để tắt API và giao diện do nó bật. Nếu SilverNeedle đã chạy sẵn, file chỉ mở trang đó.
 5. Cài SkillSpector hoặc tải Gitleaks lỗi thì file vẫn chạy, nhưng kết quả báo "Chưa đủ thông tin" cho đến khi cài được. OSV-Scanner tải lỗi cũng vậy, nhưng chỉ với repo có file khoá hoặc phiên bản ghim.
 
+Sau khi có nhãn, mỗi lượt còn tra số liệu công khai về nguồn từ `api.github.com`, `api.securityscorecards.dev` và `www.bestpractices.dev`. Chỉ tên chủ, tên repo và số huy hiệu ghi trong README được gửi đi, không kèm token hay thông tin người dùng. Phần này không đổi nhãn.
+
 ## Vận hành và góp ý
 
 - Runbook (theo dõi, lỗi thường gặp, kill switch `SILVERNEEDLE_MODEL_OFF`, rollback, ghim model): [docs/runbook.md](docs/runbook.md).
