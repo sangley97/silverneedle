@@ -208,3 +208,15 @@ describe("skills list and scan start", () => {
     expect(state.findings[0].note).toBe("đọc khoá SSH");
   });
 });
+
+describe("màu dòng 'Kết luận'", () => {
+  it.each([
+    [LABELS.NOT_RECOMMENDED, "bad"],
+    [LABELS.REVIEW, "warn"],
+    [LABELS.NO_ISSUES_SEEN, "ok"],
+    [LABELS.INSUFFICIENT, "normal"],
+  ])("%s → %s", (label, tone) => {
+    const s = apply([ev(1, "verdict.decided", { label, scanned: [], not_scanned: [], errors: [] })]);
+    expect(s.log).toEqual([{ seq: 1, text: `Kết luận: ${label}`, tone }]);
+  });
+});

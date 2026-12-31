@@ -1,5 +1,5 @@
 import type { SilverNeedleEvent, StopReason } from "@/domain/types";
-import { STEP_TEXT, STOP_REASON_TEXT } from "@/domain/labels";
+import { labelKeyFromText, STEP_TEXT, STOP_REASON_TEXT, type LabelKey } from "@/domain/labels";
 import { formatLocation, formatOptional } from "@/lib/location";
 
 export type Tone = "normal" | "ok" | "warn" | "bad";
@@ -76,6 +76,14 @@ export interface RunState {
 }
 
 export const LOG_LIMIT = 300;
+
+// Màu của dòng "Kết luận" trong nhật ký đi theo nhãn.
+const VERDICT_TONE: Record<LabelKey, Tone> = {
+  NOT_RECOMMENDED: "bad",
+  REVIEW: "warn",
+  NO_ISSUES_SEEN: "ok",
+  INSUFFICIENT: "normal",
+};
 
 // Lượt đang chạy mà chưa có bước nào bắt đầu: nó đang chờ tới lượt (tối đa 2 lượt chạy cùng lúc).
 export function isQueued(state: RunState): boolean {
@@ -293,7 +301,7 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
       return line(`Đã lưu điểm chạy tiếp (bước ${e.data.step}, lượt ${formatOptional(e.data.turn)})`);
     case "verdict.decided":
       return {
-        ...line(`Kết luận: ${e.data.label}`, "ok"),
+        ...line(`Kết luận: ${e.data.label}`, VERDICT_TONE[labelKeyFromText(e.data.label)]),
         verdict: {
           label: e.data.label,
           scanned: e.data.scanned,

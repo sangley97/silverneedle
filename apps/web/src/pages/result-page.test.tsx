@@ -124,6 +124,20 @@ describe("trang kết quả: nhãn", () => {
     expect(html).not.toContain("8 file");
   });
 
+  it("phát hiện cùng câu hiện một lần kèm số lần, cả ở lý do và lưu ý; số ở dải nhãn giữ nguyên", () => {
+    const finding = (seq: number, tier: FindingInfo["tier"], note: string) => ({
+      seq, tier, note, scanner: "a", ruleId: "AS3", severity: "HIGH", kind: "k", file: "README.md", line: seq,
+    });
+    const notes = Array.from({ length: 20 }, (_, i) => finding(i + 1, "note", "Câu lưu ý AS3"));
+    const html = render({ findings: [...notes, finding(21, "review", "Câu lý do"), finding(22, "review", "Câu lý do")] });
+    expect(count(html, "Câu lưu ý AS3")).toBe(1);
+    expect(count(html, "Câu lý do")).toBe(1);
+    expect(html).toContain("(20 lần)");
+    expect(html).toContain("(2 lần)");
+    expect(html).toContain("Xem thêm 17 vị trí");
+    expect(html).toMatch(/>20<\/strong> lưu ý/);
+  });
+
   it("đang tải: không gán nhãn nào", () => {
     const html = render({ verdict: null }, null, "open");
     expect(html).toContain("Đang tải kết quả…");
