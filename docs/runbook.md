@@ -39,7 +39,7 @@ Trạng thái: `running`, `done`, `failed`, `stopped`. Snapshot có `commit` đ�
 | `agent.finished` | Agent xong, `stop_reason`: `completed`, `model_failed`, `time_limit`, ... |
 | `model.called` | Một lượt gọi model, có `model` (phải là `claude-haiku-5-5`) và số token |
 | `handoff.requested` | Bước dừng sớm, chuyển cho người xem; có lý do |
-| `source.trust` | Thông tin tham khảo về nguồn. Phần `unavailable` kèm "máy chủ báo hết lượt gọi" nghĩa là đã hết 60 lượt GitHub trong giờ; chờ rồi chạy lại. Nhãn không bị ảnh hưởng |
+| `source.trust` | Thông tin tham khảo về nguồn. Phần `unavailable` kèm "máy chủ báo hết lượt gọi" nghĩa là đã hết lượt GitHub: 60 lượt mỗi giờ, riêng tìm repo trùng tên 10 lượt mỗi phút; chờ rồi chạy lại. Nhãn không bị ảnh hưởng |
 | `verdict.decided` | Nhãn cuối và danh sách "chưa quét" |
 | `run.finished` | Kết thúc; `status` là `done`, `failed` hoặc `stopped` |
 

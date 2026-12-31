@@ -56,7 +56,7 @@ export interface SourceTrust {
 }
 
 // Máy chủ ghi "hết lượt" chung cho mọi nơi; phần chính chỉ lấy từ GitHub.
-const GITHUB_OUT_OF_CALLS = "GitHub đã hết lượt gọi trong giờ này";
+const GITHUB_OUT_OF_CALLS = "GitHub tạm hết lượt gọi, hãy thử lại sau";
 const RATE_LIMIT = "máy chủ báo hết lượt gọi";
 
 const MAIN = [
@@ -111,6 +111,6 @@ export function age(since: string | null | undefined, at: string): string {
   const days = Math.floor((Date.parse(at) - Date.parse(since ?? "")) / DAY);
   if (!Number.isFinite(days) || days < 0) return "không rõ";
   if (days < 31) return `${days} ngày`;
-  if (days < 365) return `${Math.floor(days / 30.44)} tháng`;
+  if (days < 366) return `${Math.floor(days / 30.44)} tháng`;
   return `${Math.floor(days / 365.25)} năm`;
 }

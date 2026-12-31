@@ -26,7 +26,7 @@ describe("dòng thu gọn", () => {
       }),
     );
     expect(line).toBe(
-      "Chưa tra được thông tin repo, sao, cảnh báo, trùng tên, chủ repo: GitHub đã hết lượt gọi trong giờ này.",
+      "Chưa tra được thông tin repo, sao, cảnh báo, trùng tên, chủ repo: GitHub tạm hết lượt gọi, hãy thử lại sau.",
     );
   });
 
@@ -80,6 +80,8 @@ describe("giấy phép, link, tuổi", () => {
   it("tuổi tính tới lúc lấy dữ liệu", () => {
     const at = "2027-01-01T00:00:00+00:00";
     expect(age("2026-12-22T00:00:00Z", at)).toBe("10 ngày");
+    expect(age("2025-01-01T00:00:00Z", "2026-01-01T00:00:00Z")).toBe("11 tháng");
+    expect(age("2025-01-01T00:00:00Z", "2026-01-02T00:00:00Z")).toBe("1 năm");
     expect(age("2026-08-01T00:00:00Z", at)).toBe("5 tháng");
     expect(age("2020-12-19T00:00:00Z", at)).toBe("6 năm");
     expect(age(null, at)).toBe("không rõ");

@@ -112,7 +112,7 @@ Bước `trust` chạy sau khi nhãn đã ghi. Nó chỉ nêu số liệu và d�
 
 - Chỉ gọi `api.github.com`, `api.securityscorecards.dev` và `www.bestpractices.dev`, không đăng nhập, không token, User-Agent `silverneedle`. Chỉ đi theo chuyển hướng cùng máy chủ. Mỗi câu trả lời tối đa 2 MB.
 - Mỗi lần gọi tối đa 5 giây, cả bước tối đa 15 giây, các lần gọi chạy song song và dừng được.
-- GitHub cho 60 lượt một giờ khi không đăng nhập; một repo tốn tối đa khoảng 8 lượt. Câu trả lời thành công được giữ 24 giờ trong `runs/_trust-cache`; lỗi không được giữ. `fetched_at` là giờ của câu trả lời cũ nhất được dùng.
+- GitHub cho 60 lượt một giờ khi không đăng nhập, riêng tìm kiếm (phần trùng tên) 10 lượt một phút; một repo tốn tối đa khoảng 8 lượt. Câu trả lời thành công được giữ 24 giờ trong `runs/_trust-cache`; lỗi không được giữ. `fetched_at` là giờ của câu trả lời cũ nhất được dùng.
 - `stars.status`: `too_few` dưới 50 sao. `weeks` cũ trước, tối đa 120 tuần; `truncated` nghĩa là còn tuần cũ hơn.
 - `flags[].code`: `stars_burst` (repo trên 30 ngày tuổi, 7 ngày liên tiếp nhiều nhất từ 50% tổng sao), `few_forks` (từ 1.000 sao, fork dưới 1%), `owner_lookalike` (tên chủ từ 5 ký tự, lệch 1–2 ký tự so với chủ một repo cùng tên từ 1.000 sao và nhiều sao hơn), `same_name` (đúng một repo cùng tên từ 1.000 sao, repo này dưới 1% số sao đó), `certificate_mismatch`.
 - `certificates.items[].result`: `matches`, `mismatch`, `parent` (huy hiệu của repo gốc), `unverified`. `mismatch` chỉ khi huy hiệu là ảnh ở phần đầu README, ngoài danh sách, bảng và khối code.
