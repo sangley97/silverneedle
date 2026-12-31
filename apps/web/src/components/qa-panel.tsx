@@ -1,8 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Citations } from "@/components/citations";
 import { useQa } from "@/state/use-qa";
 import { isActive, memoryNote, QA_MAX_CHARS, QA_STATUS_TEXT, questionLength, questionProblem, type QaRow } from "@/domain/qa";
+
+// Câu gợi ý khi chưa có câu hỏi nào; bấm là gửi. Không gợi ý câu về cài đặt hay an toàn.
+const SUGGESTIONS = ["Skill này dùng khi nào?", "Skill này đọc hoặc sửa file nào?", "Skill này có giới hạn gì?"];
 
 // Hỏi thêm về skill. Câu trả lời chỉ gồm ý có trích dẫn file và dòng; nhãn không đổi vì câu trả lời.
 export function QaPanel({ runId, enabled }: { runId: string; enabled: boolean }) {
@@ -10,24 +14,53 @@ export function QaPanel({ runId, enabled }: { runId: string; enabled: boolean })
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
 
+  const input = useRef<HTMLTextAreaElement>(null);
+
+  const send = async (question: string) => {
+    const bad = questionProblem(question);
+    setProblem(bad);
+    if (bad) return false;
+    const failure = await qa.ask(question.trim());
+    setProblem(failure);
+    return !failure;
+  };
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const bad = questionProblem(text);
-    setProblem(bad);
-    if (bad) return;
-    const failure = await qa.ask(text.trim());
-    setProblem(failure);
-    if (!failure) setText("");
+    if (await send(text)) setText("");
+  };
+
+  // Nút gợi ý biến mất khi đã có câu hỏi, nên đưa con trỏ về ô nhập trước khi gửi.
+  const suggest = (question: string) => {
+    input.current?.focus();
+    void send(question);
   };
 
   return (
     <section aria-labelledby="qa-title" className="space-y-3">
-      <h2 id="qa-title" className="font-bold">Hỏi thêm về skill này</h2>
+      <h2 id="qa-title" className="text-[17px] font-bold">Hỏi thêm về skill này</h2>
       {!enabled && <p className="text-sm text-[var(--muted)]">Hỏi đáp mở khi lượt đã có kết luận.</p>}
+      {enabled && qa.rows.length === 0 && (
+        <ul className="space-y-1.5">
+          {SUGGESTIONS.map((q) => (
+            <li key={q}>
+              <button
+                type="button"
+                disabled={qa.busy}
+                onClick={() => suggest(q)}
+                className="w-full cursor-pointer rounded-control border border-[var(--line)] px-3 py-2 text-left text-sm hover:border-[var(--gun)] disabled:opacity-50"
+              >
+                {q}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <form onSubmit={onSubmit} className="space-y-2">
         <label htmlFor="qa-input" className="sr-only">Câu hỏi</label>
         <textarea
           id="qa-input"
+          ref={input}
           rows={2}
           maxLength={QA_MAX_CHARS}
           value={text}
@@ -56,7 +89,7 @@ export function QaPanel({ runId, enabled }: { runId: string; enabled: boolean })
 
 function QaItem({ row, onStop }: { row: QaRow; onStop: () => void }) {
   return (
-    <li className="space-y-2 border-t border-[var(--line)] pt-3 text-sm">
+    <li className="space-y-2 border-t border-[var(--line)] pt-3 text-sm [overflow-wrap:anywhere]">
       <div className="flex items-start justify-between gap-3">
         <p className="font-bold">{row.question}</p>
         {isActive(row.status) && (
@@ -76,13 +109,7 @@ function QaItem({ row, onStop }: { row: QaRow; onStop: () => void }) {
           {row.points.map((p, i) => (
             <li key={i}>
               <p>{p.text}</p>
-              <ul className="mono mt-1 space-y-0.5 text-xs text-[var(--muted)]">
-                {p.citations.map((c, j) => (
-                  <li key={j}>
-                    {c.file}:{c.line} · “{c.quote}”
-                  </li>
-                ))}
-              </ul>
+              <Citations citations={p.citations} />
             </li>
           ))}
         </ul>

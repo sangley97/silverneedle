@@ -1,17 +1,19 @@
+import type { ReactNode } from "react";
 import type { FindingInfo, ScannerInfo } from "@/state/run-reducer";
 import { formatLocation } from "@/lib/location";
 import { describeGaps, insufficientReasons, summarizeReasons } from "@/domain/reasons";
 import type { LabelKey } from "@/domain/labels";
 
+// Một phát hiện hoặc một lưu ý: câu tiếng Việt (nếu có) và vị trí file:dòng.
 function FindingList({ items }: { items: FindingInfo[] }) {
   return (
-    <ul className="mt-1 space-y-1">
+    <ul className="space-y-2">
       {items.map((f) => {
         const where = formatLocation(f.file, f.line);
         return (
-          <li key={f.seq}>
+          <li key={f.seq} className="[overflow-wrap:anywhere]">
             <p>{f.note ?? `${f.ruleId} · ${f.severity}`}</p>
-            {where && <p className="mono text-xs text-[var(--muted)]">{where}</p>}
+            {where && <p className="mono text-[var(--soft)]">{where}</p>}
           </li>
         );
       })}
@@ -19,32 +21,23 @@ function FindingList({ items }: { items: FindingInfo[] }) {
   );
 }
 
-// Mỗi lưu ý có một câu tiếng Việt: phát hiện là gì và vì sao không đổi nhãn.
-function NoteList({ items }: { items: FindingInfo[] }) {
+function Box({ children }: { children: ReactNode }) {
   return (
-    <ul className="mt-1 space-y-2">
-      {items.map((f) => {
-        const where = formatLocation(f.file, f.line);
-        return (
-          <li key={f.seq}>
-            <p>{f.note ?? `${f.ruleId} · ${f.severity}`}</p>
-            {where && <p className="mono text-xs text-[var(--muted)]">{where}</p>}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="min-w-0 space-y-5 rounded-frame border border-[var(--line)] bg-[var(--surface)] p-[18px] text-sm">
+      {children}
+    </div>
   );
 }
 
-// Danh sách phủ luôn mở, không giấu sau nút bấm. Ba phần: vì sao ra nhãn (block, review), chưa quét, lưu ý (note).
-export function Coverage({
-  scanners,
+const TITLE = "mb-2 text-[17px] font-bold";
+
+// Khung trái: vì sao ra nhãn (block, review), lỗi khi quét, rồi lưu ý (note).
+export function ReasonsBox({
   notScanned,
   findings,
   label,
   errors,
 }: {
-  scanners: ScannerInfo[];
   notScanned: string[];
   findings: FindingInfo[];
   label: LabelKey | null;
@@ -52,34 +45,51 @@ export function Coverage({
 }) {
   const reasons = findings.filter((f) => f.tier === "block" || f.tier === "review");
   const notes = findings.filter((f) => f.tier === "note");
-  // The verdict's list already holds every scanner gap (prefixed with the scanner name). Use it alone
-  // when it exists; the per-scanner gaps are only a fallback for a run that stopped before its verdict.
-  // Each line is shown in Vietnamese; the scanner's own words stay in an expandable part under it.
-  const gaps = describeGaps(notScanned.length > 0 ? notScanned : scanners.flatMap((s) => s.gaps));
   return (
-    <div className="space-y-5 text-sm">
+    <Box>
       <section aria-labelledby="cov-reasons">
-        <h3 id="cov-reasons" className="font-bold">Vì sao ra nhãn này</h3>
+        <h2 id="cov-reasons" className={TITLE}>Vì sao ra nhãn này</h2>
         {label === "INSUFFICIENT" ? (
           <>
             <p>Chưa đủ để kết luận vì:</p>
-            <ul className="mt-1 list-disc pl-5">
+            <ul className="mt-1 list-disc pl-5 [overflow-wrap:anywhere]">
               {summarizeReasons(insufficientReasons(errors, notScanned)).map((r) => (
                 <li key={r}>{r}</li>
               ))}
             </ul>
           </>
         ) : reasons.length === 0 ? (
-          <p className="text-[var(--muted)]">Không có phát hiện nào làm đổi nhãn.</p>
+          <p className="text-[var(--soft)]">Không có phát hiện nào làm đổi nhãn.</p>
         ) : (
           <FindingList items={reasons} />
         )}
+        {errors.length > 0 && (
+          <p className="mt-3 rounded-tag bg-[var(--bad-bg)] px-3 py-2 text-[var(--bad)] [overflow-wrap:anywhere]">
+            Lỗi khi quét: {errors.join("; ")}
+          </p>
+        )}
       </section>
 
+      <section aria-labelledby="cov-notes">
+        <h2 id="cov-notes" className={TITLE}>Lưu ý, không đổi nhãn</h2>
+        {notes.length === 0 ? <p className="text-[var(--soft)]">Không có lưu ý.</p> : <FindingList items={notes} />}
+      </section>
+    </Box>
+  );
+}
+
+// Khung phải: đã quét, rồi chưa quét. Luôn mở, không giấu sau tab hay nút bấm.
+export function ScopeBox({ scanners, notScanned }: { scanners: ScannerInfo[]; notScanned: string[] }) {
+  // The verdict's list already holds every scanner gap (prefixed with the scanner name). Use it alone
+  // when it exists; the per-scanner gaps are only a fallback for a run that stopped before its verdict.
+  // Each line is shown in Vietnamese; the scanner's own words stay in an expandable part under it.
+  const gaps = describeGaps(notScanned.length > 0 ? notScanned : scanners.flatMap((s) => s.gaps));
+  return (
+    <Box>
       <section aria-labelledby="cov-scanned">
-        <h3 id="cov-scanned" className="font-bold">Đã quét</h3>
+        <h2 id="cov-scanned" className={TITLE}>Đã quét</h2>
         {scanners.length === 0 ? (
-          <p className="text-[var(--muted)]">Chưa có máy quét nào hoàn tất.</p>
+          <p className="text-[var(--soft)]">Chưa có máy quét nào hoàn tất.</p>
         ) : (
           <ul className="mt-1 list-disc pl-5">
             {scanners.map((s) => (
@@ -92,17 +102,17 @@ export function Coverage({
       </section>
 
       <section aria-labelledby="cov-not">
-        <h3 id="cov-not" className="font-bold">Chưa quét</h3>
+        <h2 id="cov-not" className={TITLE}>Chưa quét</h2>
         {gaps.length === 0 ? (
-          <p className="text-[var(--muted)]">Không có mục nào được ghi là chưa quét.</p>
+          <p className="text-[var(--soft)]">Không có mục nào được ghi là chưa quét.</p>
         ) : (
           <ul className="mt-1 list-disc pl-5">
             {gaps.map((g) => (
-              <li key={g.text}>
+              <li key={g.text} className="[overflow-wrap:anywhere]">
                 {g.text}
-                {g.count > 1 && <span className="ml-1 text-[var(--muted)]">× {g.count}</span>}
+                {g.count > 1 && <span className="ml-1 text-[var(--soft)]">× {g.count}</span>}
                 {g.originals.some((o) => o !== g.text) && (
-                  <details className="mt-0.5 text-xs text-[var(--muted)]">
+                  <details className="mt-0.5 text-xs text-[var(--soft)]">
                     <summary className="cursor-pointer">Câu gốc của máy quét</summary>
                     <ul className="mono mt-1 list-disc pl-4">
                       {g.originals.map((o) => (
@@ -116,12 +126,6 @@ export function Coverage({
           </ul>
         )}
       </section>
-
-      <section aria-labelledby="cov-notes">
-        <h3 id="cov-notes" className="font-bold">Lưu ý</h3>
-        <p className="text-xs text-[var(--muted)]">Các mục này không đổi nhãn.</p>
-        {notes.length === 0 ? <p className="text-[var(--muted)]">Không có lưu ý.</p> : <NoteList items={notes} />}
-      </section>
-    </div>
+    </Box>
   );
 }
