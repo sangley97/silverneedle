@@ -186,6 +186,8 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
         ...line(`Chạy tiếp từ bước ${e.data.from_step}, lượt ${formatOptional(e.data.from_turn)}`, "warn"),
         status: "running",
         finishReason: null,
+        agentStop: null,
+        agentTurns: 0,
       };
     case "run.finished": {
       const status: RunStatus = e.data.status;
@@ -282,8 +284,9 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
       if (e.data.agent !== "investigator") return line(`Viết hướng dẫn, ${e.data.agent}: ${stopText}`, tone);
       return {
         ...line(`Agent dừng: ${stopText}`, tone),
-        agentStop: e.data.stop_reason,
-        agentTurns: e.data.turns,
+        // Several investigators can finish. One that stopped early stays visible after a later one completes.
+        agentStop: base.agentStop && base.agentStop !== "completed" ? base.agentStop : e.data.stop_reason,
+        agentTurns: base.agentTurns + e.data.turns,
       };
     }
     case "handoff.requested":

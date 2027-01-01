@@ -34,6 +34,7 @@ export const STOP_REASON_TEXT: Record<string, string> = {
   tool_errors: "Công cụ lỗi quá nhiều lần",
   paused_too_long: "Mô hình tạm dừng quá nhiều lần",
   refused: "Mô hình từ chối",
+  budget_exhausted: "Hết ngân sách chung của lượt",
 };
 
 // Các lý do dừng cho thấy kết luận chỉ dựa trên phần đã kiểm tra.

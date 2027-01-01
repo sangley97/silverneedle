@@ -12,7 +12,7 @@ Nguồn chung cho UI, trace và chạy tiếp. Một bảng SQLite `events`, ch�
 | span_id, parent_span_id | TEXT, 16 ký tự hex | Bước cha con; parent có thể trống |
 | ts | TEXT, UTC ISO 8601 | |
 | type | TEXT | Xem bảng dưới |
-| actor | TEXT | `workflow`, `user`, `scanner:<tên>`, `agent:<tên>` |
+| actor | TEXT | `workflow`, `user`, `scanner:<tên>`, `agent:<tên>`, `agent:<tên>:<số>` |
 | schema_version | INTEGER | Hiện là 1 |
 | data | TEXT, JSON | Theo `type`, kiểm tra bằng Pydantic khi ghi |
 
@@ -38,7 +38,11 @@ Quy tắc trạng thái, kiểm tra và ghi nằm trong cùng một giao dịch 
 | finding.added | scanner, rule_id, severity, kind, tier (block, review, note), file, line; khi là note thêm note (một câu tiếng Việt: phát hiện là gì và vì sao không đổi nhãn) |
 | finding.raised | scanner, rule_id, file, line, from_severity, to_severity, from_tier, to_tier, reason (tóm tắt ngắn). Agent nâng một phát hiện đã có; UI đổi dòng cũ theo đây |
 | model.called | model, input_tokens (không tính cache), cache_read_tokens, cache_write_tokens, output_tokens, duration_ms, attempt. Ghi sau mỗi lần gọi thành công; attempt là số lần thử trước đó cộng một |
-| agent.finished | agent, stop_reason (12 giá trị của `StopReason` trong `core/harness/loop.py`), turns |
+| route.decided | route (none, single, split, fallback), locations (số vị trí cảnh báo), workers (0 đến 3), cap, not_investigated (số vị trí vượt trần), reason (chỉ có với fallback). Ghi ở đầu bước điều tra, cả khi không có worker |
+| worker.started | worker (1 đến 3), file, line, severity |
+| worker.finished | worker, status (completed, partial, error, not_run, skipped), stop_reason (trống khi không có kết quả), turns, duration_ms. `not_run`: không có claude CLI hoặc file agent sai; `skipped`: ngân sách chung đã hết trước khi chạy |
+| summary.published | claims (tối đa 20: file, line, severity, text tối đa 300 ký tự), rounds (số bản nháp đã chấm, 0 đến 4), from_model, deterministic (số câu do code dựng), omitted (số phát hiện ngoài 20). Chỉ có khi route là split; chỉ để đọc, không đổi nhãn |
+| agent.finished | agent, stop_reason (13 giá trị của `StopReason` trong `core/harness/loop.py`), turns |
 | handoff.requested | to (luôn là `human`), reason; ghi khi bước điều tra không hoàn thành |
 | tool.finished | tool, args_summary, status (ok, error), duration_ms. Ghi sau mỗi lần agent đọc, liệt kê hoặc tìm |
 | tool.blocked | tool, args_summary, rule |
@@ -91,7 +95,7 @@ Các phiên bản được ghim trong `pyproject.toml`. Chạy: `python -m apps.
 
 ## Workflow kiểm tra (core/workflow)
 
-`POST /api/runs` ghi `run.created`, rồi chạy `core.workflow.check.run_check` trên một luồng nền. Các bước: `fetch` (tải repo công khai bằng `git clone --depth 1` vào `runs/<run_id>/source`, bỏ `.git`, giới hạn 5000 file, 100 MB, 120 giây), `scan` (install_check và SkillSpector), `investigate` (chỉ khi có cảnh báo; chạy `claude` CLI nếu đã cài, không thì ghi `skipped` và nêu trong "chưa quét"), rồi `verdict.decided`, `trust` (mục dưới), `guide` và `run.finished`.
+`POST /api/runs` ghi `run.created`, rồi chạy `core.workflow.check.run_check` trên một luồng nền. Các bước: `fetch` (tải repo công khai bằng `git clone --depth 1` vào `runs/<run_id>/source`, bỏ `.git`, giới hạn 5000 file, 100 MB, 120 giây), `scan` (install_check và SkillSpector), `investigate` (chỉ khi có cảnh báo; chạy `claude` CLI nếu đã cài, không thì ghi `skipped` và nêu trong "chưa quét"), rồi `verdict.decided`, `summary.published` (chỉ khi route là split), `trust` (mục dưới), `guide` và `run.finished`.
 
 - git chạy với môi trường riêng: không đọc cấu hình global và hệ thống, không dùng credential helper hay askpass, không tải file Git LFS (`GIT_LFS_SKIP_SMUDGE=1`; file còn là con trỏ được ghi vào "chưa quét"), chỉ cho giao thức https.
 - Repo không tải được hoặc vượt trần: `run.finished` với `status=failed` và lý do tiếng Việt.
@@ -101,10 +105,18 @@ Các phiên bản được ghim trong `pyproject.toml`. Chạy: `python -m apps.
 - Link thư mục `/tree/<commit hoặc nhánh>/<thư mục>`: chỉ quét thư mục đó; "chưa quét" ghi rõ phần còn lại của repo chưa xem. Commit trong link được tải riêng (`git fetch --depth 1 <commit>`), không qua `clone --branch`.
 - Dừng: kiểm tra trạng thái trước mỗi lần gọi model, mỗi lần gọi công cụ, trước mỗi máy quét; máy quét đang chạy được dừng ngay (cây tiến trình bị kết thúc). Một lần gọi `claude` đang chạy chỉ dừng khi nó hết thời gian.
 - Tối đa 2 lượt chạy cùng lúc; lượt thứ ba trở đi chờ trong hàng đợi. Khi chờ, giao diện hiện "Đang chờ tới lượt" (suy ra từ việc chưa có bước nào, không thêm loại sự kiện). Dừng khi đang chờ thì không ghi gì thêm.
-- Xong (kể cả lỗi): xóa `runs/<run_id>/source`. Giữ nhật ký sự kiện và `runs/<run_id>/agent/trace.jsonl`.
+- Xong (kể cả lỗi): xóa `runs/<run_id>/source`. Giữ nhật ký sự kiện và `runs/<run_id>/agent/worker-<số>-trace.jsonl`.
 - API giữ cổng trước (`bind_port`), rồi mới chạy startup. Bản thứ hai không giữ được cổng thì dừng ngay và không đụng tới lượt nào. Khi giữ được cổng, mọi lượt còn `running` được ghi `run.finished failed` với lý do "API khởi động lại khi lượt đang chạy" (actor `system`), và xóa `source` còn sót của lượt đó.
 - Test dùng `create_app(store, start=None)` để không chạy workflow nền.
 - Chưa có: chạy tiếp sau lỗi (A02), hỏi đáp, hướng dẫn, duyệt từ UI (agent chưa xin duyệt ghi).
+
+## Bước điều tra nhiều agent (core/orchestrator)
+
+- Code chọn đường từ phát hiện của máy quét: mỗi vị trí (file và dòng) một worker, tối đa 3, vị trí nặng nhất trước. Một vị trí thì một worker. Máy quét chưa xong thì chỉ một worker (`fallback`). Vị trí vượt trần được ghi vào "chưa quét", không làm nhãn thành "Chưa đủ thông tin".
+- Chỉ worker `completed` được gộp, và chỉ được nâng mức. Mỗi worker lỗi hoặc dừng sớm có một câu trong "chưa quét" và một `handoff.requested`.
+- `model.called`, `tool.finished`, `agent.finished` của worker có actor `agent:investigator:<số>`; bản tóm tắt có actor `agent:aggregator`.
+- Cả tiến trình tối đa 3 lệnh gọi `claude` của worker và bản tóm tắt cùng lúc (hướng dẫn và hỏi đáp không tính). Lệnh đang chờ vẫn dừng được.
+- Mỗi lượt có một ngân sách chung: 36 câu trả lời của model và 300.000 token, không giới hạn tiền. Hết ngân sách thì kết luận được coi là chưa đầy đủ.
 
 ## Độ tin cậy của nguồn (core/trust)
 

@@ -4,7 +4,10 @@ Every step writes to the run log through EventStore and nothing else. When the u
 the run first, run.finished(stopped) is already in the log; the next write here raises
 ConflictError and this worker returns without writing anything more.
 
-Steps: fetch -> scan -> gate -> investigate (only when there is a warning) -> verdict -> trust -> guide.
+Steps: fetch -> scan -> gate -> investigate (only when there is a warning) -> verdict -> summary -> trust -> guide.
+The investigation is routed by code (core/orchestrator): one worker per warning location, at most MAX_WORKERS,
+all sharing one Budget. Only completed workers are merged, and they can only raise a warning. The summary of a
+split check (summary.published) comes after the label and never changes it.
 The trust step comes after the label and only records facts about the source (source.trust). Its failure
 marks the step skipped; neither the label nor any agent reads it.
 The gate after the scan stops the run (step.finished failed, run.finished failed) when the scan output
@@ -32,11 +35,13 @@ from core.events.store import ConflictError
 from core.guide.brief import GuideInput, GuideResult
 from core.guide.run import RULES_VERSION, real_guide, record_guide
 from core.harness.agent import AgentPromptError, load_agent_prompt
+from core.harness.budget import Budget
 from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli, ModelError, ModelReply
-from core.harness.escalation import escalate
 from core.harness.loop import Investigation, Limits, Mode, Warning, investigate
-from core.harness.run import pick_warning
 from core.harness.tools import ReadOnlyTools
+from core.orchestrator.aggregate import Aggregate, Item, aggregate, items_from
+from core.orchestrator.dispatch import MAX_WORKERS, Dispatch, Merged, Outcome, WorkerRun, dispatch, merge
+from core.orchestrator.route import ROUTE_FALLBACK, ROUTE_SPLIT, Route, route
 from core.scanners.base import (
     KIND_EXPOSED_SECRET,
     SEVERITIES,
@@ -62,7 +67,13 @@ KNOWN_SCAN_STATUSES = (STATUS_OK, STATUS_ERROR, STATUS_TIMEOUT)
 DRIVE_PREFIX = re.compile(r"^[A-Za-z]:")
 FINDINGS_LOGGED_MAX = 200
 SCAN_TIMEOUT = 300.0
-INVESTIGATION_LIMITS = Limits(max_turns=20, max_seconds=600.0)
+INVESTIGATION_LIMITS = Limits(max_turns=20, max_seconds=600.0)  # per worker
+BUDGET_MAX_TURNS = 36  # model replies of all workers and the summary of one check
+BUDGET_MAX_TOKENS = 300_000
+MAX_WORKER_CALLS = 3  # claude calls of workers and summaries at one time, across every run of this process
+SUMMARY_FINDINGS_MAX = 20
+_SEVERITY_ORDER = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "UNKNOWN": 2, "LOW": 1}
+_CALL_SLOTS = threading.BoundedSemaphore(MAX_WORKER_CALLS)
 
 # What this workflow never looks at. Always shown on the result page, next to the label.
 NOT_SCANNED_ALWAYS = (
@@ -75,6 +86,8 @@ NOT_SCANNED_ALWAYS = (
 Fetcher = Callable[[str, Path], SourceInfo]
 Investigator = Callable[[Warning, Path, Path, "Observer"], Investigation | None]
 GuideRunner = Callable[[GuideInput, Path, "Observer"], GuideResult]
+# (outcome, items, observer) -> the summary of a split check, or None when no model is available
+Summarizer = Callable[[Outcome, list[Item], "Observer"], Aggregate | None]
 # (source_url, checkout, cache_dir, cancelled) -> the data of source.trust
 TrustRunner = Callable[[str, Path, Path, Callable[[], bool]], dict]
 TRUST_CACHE_DIR = "_trust-cache"  # under runs_dir, outside every checkout
@@ -124,7 +137,16 @@ def run_investigation(warning: Warning, source: Path, trace_path: Path, observer
         trace_path=trace_path,
         provenance={**model.provenance(), "trace_id": observer.trace_id},
         agent=agent,
+        budget=observer.budget,
     )
+
+
+def real_summarizer(outcome: Outcome, items: list[Item], observer: "Observer") -> Aggregate | None:
+    """Summarise with the local claude CLI. Returns None when the CLI is not installed."""
+    if shutil.which("claude") is None:
+        return None
+    model = observer.wrap_model(ClaudeCli(model=DEFAULT_MODEL))
+    return aggregate(outcome, model, items=items, budget=observer.budget)
 
 
 def real_trust(source_url: str, checkout: Path, cache_dir: Path, cancelled: Callable[[], bool]) -> dict:
@@ -143,6 +165,7 @@ def run_check(
     trust: TrustRunner = real_trust,
     scan_timeout: float = SCAN_TIMEOUT,
     slots: threading.BoundedSemaphore | None = None,
+    summarizer: Summarizer | None = None,
 ) -> None:
     """Run the whole check. Never raises; the outcome is in the run log.
 
@@ -157,7 +180,8 @@ def run_check(
         acquired = _acquire_slot(gate, emitter)
         if not acquired:
             return  # stopped while queued; run.finished(stopped) is already the outcome
-        _check(emitter, ref, run_dir, fetch, scanners or default_scanners(), investigator, guide, trust, scan_timeout)
+        _check(emitter, ref, run_dir, fetch, scanners or default_scanners(), investigator, guide, trust, scan_timeout,
+               summarizer or real_summarizer)
     except (_Stopped, ConflictError):
         return  # the run was stopped or finished elsewhere; that write is the outcome
     except Exception as exc:  # internal error: record the type only, no traceback or paths
@@ -207,6 +231,7 @@ def _check(
     guide: GuideRunner,
     trust: TrustRunner,
     scan_timeout: float,
+    summarizer: Summarizer,
 ) -> None:
     source = run_dir / "source"
     notes: list[str] = []  # shown next to the label under "chưa quét"
@@ -267,37 +292,33 @@ def _check(
     # 3. investigate, only when a scanner raised a warning
     started = time.monotonic()
     em.step_started("investigate")
-    warning = pick_warning(all_findings)
-    if warning is None:
-        em.step_finished("investigate", "skipped", started)
-    else:
-        inv: Investigation | None = None
-        observer = Observer(em)
-        try:
-            inv = investigator(warning, scan_root, run_dir / "agent" / "trace.jsonl", observer)
-        except AgentPromptError as exc:
-            _hand_off(em, incomplete, f"agent điều tra: không chạy, {_short(str(exc))}")
-        except Exception as exc:  # a model or tool failure must not hide the scan result
-            _hand_off(em, incomplete, f"agent điều tra: lỗi {type(exc).__name__}, kết luận chỉ dựa trên máy quét")
-        else:
-            if inv is None:
-                _hand_off(em, incomplete, "agent điều tra: không chạy, chưa cài claude CLI")
-        if inv is None:
-            em.step_finished("investigate", "skipped", started)
-        else:
-            em.event("agent.finished", {"agent": "investigator", "stop_reason": inv.stop_reason.value, "turns": inv.turns})
-            if inv.status == "completed":
-                tools = ReadOnlyTools(scan_root)
-                before = all_findings
-                merged = escalate(before, inv.agent_findings, lambda rel: _is_file(tools, rel))
-                _record_raised(em, before, merged.findings, inv.agent_findings)
-                for finding in merged.findings[len(before):]:
-                    em.finding_added(finding, merged.findings)
-                all_findings = merged.findings
-                results = _with_findings(results, all_findings)
-            else:
-                _hand_off(em, incomplete, f"agent điều tra dừng sớm ({inv.stop_reason.value}), kết luận có thể chưa đủ")
-            em.step_finished("investigate", "done", started)
+    chosen = route(all_findings, scan_complete=all(r.status == STATUS_OK for r in results))
+    budget = Budget(max_turns=BUDGET_MAX_TURNS, max_tokens=BUDGET_MAX_TOKENS)
+    dispatched, not_run = _investigate(em, investigator, chosen, scan_root, run_dir / "agent", budget)
+    em.check_stop()
+    for reason in dict.fromkeys(not_run.values()):  # a missing CLI or agent file is one problem, not one per worker
+        _hand_off(em, incomplete, f"agent điều tra: {reason}")
+    for run in dispatched.sent:
+        reason = None if run.index in not_run else _worker_problem(run, len(dispatched.sent))
+        if reason:
+            _hand_off(em, incomplete, reason)
+    tools = ReadOnlyTools(scan_root)
+    before = all_findings
+    merged = merge(before, dispatched, lambda rel: _is_file(tools, rel))
+    reported = sorted((f for run in dispatched.sent if run.investigation is not None
+                       and run.investigation.status == "completed" for f in run.investigation.agent_findings),
+                      key=lambda f: -_SEVERITY_ORDER.get(f.severity, 2))
+    _record_raised(em, before, merged.findings, reported)
+    for finding in merged.findings[len(before):]:
+        em.finding_added(finding, merged.findings)
+    all_findings = merged.findings
+    results = _with_findings(results, all_findings)
+    if dispatched.not_investigated:
+        count = len(dispatched.not_investigated)
+        why = chosen.reason if chosen.kind == ROUTE_FALLBACK else f"vượt trần {dispatched.cap} agent mỗi lượt"
+        notes.append(f"{count} chỗ cảnh báo chưa được agent điều tra: {why}")
+    investigated = any(run.investigation is not None for run in dispatched.sent)
+    em.step_finished("investigate", "done" if investigated else "skipped", started)
 
     # 4. decide and record
     started = time.monotonic()
@@ -315,6 +336,10 @@ def _check(
         },
     )
     em.step_finished("verdict", "done", started)
+
+    # A split check gets a summary of what the workers found. It is written after the label and never feeds it.
+    if chosen.kind == ROUTE_SPLIT and investigated:
+        _run_summary(em, summarizer, Outcome(chosen, dispatched, merged, results), budget)
 
     # 5. trust, after the label is decided: facts about the source, for the reader only.
     _run_trust(em, trust, ref.source_url, source, run_dir.parent / TRUST_CACHE_DIR)
@@ -353,6 +378,111 @@ def _hand_off(em: "_Emitter", incomplete: list[str], reason: str) -> None:
     """The agent did not finish: the reason goes to the label's incomplete list and to a handoff event for a person."""
     incomplete.append(reason)
     em.handoff(reason)
+
+
+def _investigate(
+    em: "_Emitter", investigator: Investigator, chosen: Route, source: Path, agent_dir: Path, budget: Budget,
+) -> tuple[Dispatch, dict[int, str]]:
+    """Run the workers of the route in parallel and log each one. The second value holds, per worker that
+    could not run at all (no claude CLI, no usable agent file), why."""
+    cap = 1 if chosen.kind == ROUTE_FALLBACK else MAX_WORKERS
+    planned = chosen.warnings[:cap]
+    em.event("route.decided", {
+        "route": chosen.kind, "locations": chosen.locations_total, "workers": len(planned), "cap": cap,
+        "not_investigated": len(chosen.warnings) - len(planned), "reason": _short(chosen.reason),
+    })
+    not_run: dict[int, str] = {}
+    durations: dict[int, int] = {}
+
+    def run_worker(warning: Warning, index: int) -> Investigation:
+        started = time.monotonic()
+        observer = Observer(em, f"agent:investigator:{index}", gate=_CALL_SLOTS, budget=budget)
+        try:
+            inv = investigator(warning, source, agent_dir / f"worker-{index}-trace.jsonl", observer)
+            if inv is None:
+                not_run[index] = "không chạy, chưa cài claude CLI"
+                raise RuntimeError("no claude CLI")
+            return inv
+        except AgentPromptError as exc:
+            not_run[index] = f"không chạy, {_short(str(exc))}"
+            raise
+        finally:
+            durations[index] = _ms(started)
+
+    def log(event: dict[str, Any]) -> None:
+        kind, index = event["event"], event.get("worker")
+        if kind == "worker.started":
+            warning = planned[index - 1]
+            em.event("worker.started", {
+                "worker": index,
+                "file": _short(warning.file) if warning.file else None,
+                "line": warning.line if warning.line and warning.line >= 1 else None,
+                "severity": warning.severity if warning.severity in SEVERITIES else "UNKNOWN",
+            })
+        elif kind in ("worker.finished", "worker.skipped"):
+            status = "skipped" if kind == "worker.skipped" else "not_run" if index in not_run else event["status"]
+            stop_reason = event.get("stop_reason")
+            turns = event.get("turns", 0)
+            em.event("worker.finished", {"worker": index, "status": status, "stop_reason": stop_reason,
+                                         "turns": turns, "duration_ms": durations.get(index, 0)})
+            if stop_reason:
+                em.event("agent.finished", {"agent": "investigator", "stop_reason": stop_reason, "turns": turns},
+                         actor=f"agent:investigator:{index}")
+
+    # ConflictError means the run was stopped or finished while a worker was writing: it is not a worker error.
+    dispatched = dispatch(chosen, run_worker, log=log, budget=budget, passthrough=(ConflictError,))
+    return dispatched, not_run
+
+
+def _worker_problem(run: WorkerRun, workers: int) -> str | None:
+    """The sentence for a worker that did not finish, or None for a completed one."""
+    name = "agent điều tra" if workers == 1 else f"agent điều tra {run.index}"
+    if run.skipped is not None:
+        return f"{name}: không chạy, hết ngân sách chung của lượt"
+    inv = run.investigation
+    if inv is None:
+        return f"{name}: lỗi {run.error}, kết luận chỉ dựa trên máy quét"
+    if inv.status == "completed":
+        return None
+    if inv.stop_reason.value == "budget_exhausted":
+        return f"{name} dừng sớm (budget_exhausted): hết ngân sách chung của lượt, kết luận có thể chưa đủ"
+    return f"{name} dừng sớm ({inv.stop_reason.value}), kết luận có thể chưa đủ"
+
+
+def _summary_items(outcome: Outcome) -> tuple[list[Item], int]:
+    """The findings the summary is about: those that change the label and have a file and a line, heaviest
+    first, at most SUMMARY_FINDINGS_MAX. The second value is how many are left out."""
+    findings = [f for r in outcome.results for f in r.findings]
+    by_key = {(f.file, f.line, f.severity): f for f in reversed(findings) if tier_of(f, findings) != "note"}
+    items = [replace(item, rule_text=explain_reason(by_key[(item.file, item.line, item.severity)]))
+             for item in items_from(outcome) if (item.file, item.line, item.severity) in by_key and item.line >= 1]
+    items.sort(key=lambda item: -_SEVERITY_ORDER.get(item.severity, 2))
+    return items[:SUMMARY_FINDINGS_MAX], max(len(items) - SUMMARY_FINDINGS_MAX, 0)
+
+
+def _run_summary(em: "_Emitter", summarizer: Summarizer, outcome: Outcome, budget: Budget) -> None:
+    em.check_stop()
+    try:
+        items, omitted = _summary_items(outcome)
+        if not items:
+            return
+        result = summarizer(outcome, items, Observer(em, "agent:aggregator", gate=_CALL_SLOTS, budget=budget))
+        if result is None:
+            return
+        em.check_stop()
+        em.event("summary.published", {
+            "claims": [{"file": _short(c.file), "line": c.line,
+                        "severity": c.severity if c.severity in SEVERITIES else "UNKNOWN", "text": c.text[:300]}
+                       for c in result.published[:SUMMARY_FINDINGS_MAX]],
+            "rounds": sum(1 for r in result.rounds if r.get("grade") is not None),
+            "from_model": result.published_from["model"],
+            "deterministic": result.published_from["deterministic"],
+            "omitted": omitted,
+        })
+    except ConflictError:
+        raise
+    except Exception:  # the summary is extra: without it the run goes on
+        return
 
 
 def _run_trust(em: "_Emitter", trust: TrustRunner, source_url: str, checkout: Path, cache_dir: Path) -> None:
@@ -447,32 +577,49 @@ def _lfs_notes(pointers: tuple[str, ...]) -> list[str]:
 class Observer:
     """Writes model.called and tool.finished for an agent, one event per call. The stop check runs before each call."""
 
-    def __init__(self, em: "_Emitter") -> None:
+    def __init__(self, em: "_Emitter", actor: str = "agent:investigator", *,
+                 gate: threading.BoundedSemaphore | None = None, budget: Budget | None = None) -> None:
         self.em = em
+        self.actor = actor
+        self.gate = gate  # limits model calls in flight; None for the guide
+        self.budget = budget  # the check's shared budget; the investigation charges it
 
     @property
     def trace_id(self) -> str:
         """The run's trace_id. The agent traces carry it in their provenance."""
         return self.em.ref.trace_id
 
-    def wrap_model(self, model: Any, actor: str = "agent:investigator") -> "_RecordedModel":
-        return _RecordedModel(model, self.em, actor)
+    def wrap_model(self, model: Any, actor: str | None = None) -> "_RecordedModel":
+        return _RecordedModel(model, self.em, actor or self.actor, self.gate)
 
-    def wrap_tools(self, tools: Any, actor: str = "agent:investigator") -> "_RecordedTools":
-        return _RecordedTools(tools, self.em, actor)
+    def wrap_tools(self, tools: Any, actor: str | None = None) -> "_RecordedTools":
+        return _RecordedTools(tools, self.em, actor or self.actor)
 
 
 class _RecordedModel:
-    def __init__(self, inner: Any, em: "_Emitter", actor: str = "agent:investigator") -> None:
+    def __init__(self, inner: Any, em: "_Emitter", actor: str,
+                 gate: threading.BoundedSemaphore | None = None) -> None:
         self._inner = inner
         self._em = em
         self._actor = actor
+        self._gate = gate
         self._failed = 0  # failed attempts since the last reply; the next reply is attempt failed+1
+
+    def _call(self, prompt: str, system: str, timeout: float) -> ModelReply:
+        if self._gate is None:
+            return self._inner.ask(prompt, system, timeout)
+        while not self._gate.acquire(timeout=QUEUE_POLL_SECONDS):
+            self._em.check_stop()
+        try:
+            self._em.check_stop()  # the run may have been stopped while this call waited
+            return self._inner.ask(prompt, system, timeout)
+        finally:
+            self._gate.release()
 
     def ask(self, prompt: str, system: str, timeout: float) -> ModelReply:
         self._em.check_stop()  # a stopped run makes no further model call
         try:
-            reply = self._inner.ask(prompt, system, timeout)
+            reply = self._call(prompt, system, timeout)
         except ModelError:
             self._failed += 1
             raise
@@ -499,7 +646,7 @@ class _RecordedModel:
 
 
 class _RecordedTools:
-    def __init__(self, inner: Any, em: "_Emitter", actor: str = "agent:investigator") -> None:
+    def __init__(self, inner: Any, em: "_Emitter", actor: str) -> None:
         self._inner = inner
         self._em = em
         self._actor = actor

@@ -71,7 +71,9 @@ class Outcome:
 
 
 def dispatch(route_: Route, run_worker: WorkerRunner, *, log: LogSink | None = None,
-             budget: Budget | None = None) -> Dispatch:
+             budget: Budget | None = None, passthrough: tuple[type[Exception], ...] = ()) -> Dispatch:
+    """Run the workers of a route. An exception of a worker becomes that worker's error, except the
+    types in passthrough, which end the whole dispatch (the caller's "this run was stopped")."""
     cap = FALLBACK_WORKERS if route_.kind == ROUTE_FALLBACK else MAX_WORKERS
     planned = route_.warnings[:cap]
     result = Dispatch(route=route_, not_investigated=list(route_.warnings[cap:]), cap=cap)
@@ -101,6 +103,8 @@ def dispatch(route_: Route, run_worker: WorkerRunner, *, log: LogSink | None = N
             run = futures[future]
             try:
                 run.investigation = future.result()
+            except passthrough:
+                raise
             except Exception as exc:  # one worker failing must not hide the others
                 run.error = type(exc).__name__
             _emit(log, _finished_event(run))

@@ -133,8 +133,9 @@ def test_db_is_wal_and_append_only_by_design(store, tmp_path):
 
 def test_every_registered_type_has_a_model():
     # The 15 of the events design, source.fetched (the commit actually scanned),
-    # finding.raised (the agent changed an existing finding) and source.trust (facts about the source).
-    assert len(EVENT_MODELS) == 19
+    # finding.raised (the agent changed an existing finding), source.trust (facts about the source), and the
+    # four of the multi-agent investigation: route.decided, worker.started, worker.finished, summary.published.
+    assert len(EVENT_MODELS) == 23
     assert all(issubclass(m, BaseModel) for m in EVENT_MODELS.values())
 
 

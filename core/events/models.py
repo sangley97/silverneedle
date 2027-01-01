@@ -119,25 +119,72 @@ class ModelCalled(_Data):
     cost_usd: float | None = Field(default=None, ge=0)
 
 
+# Must match core/harness/loop.py StopReason. tests/test_events.py compares them.
+Stop = Literal[
+    "completed",
+    "max_turns",
+    "repeated_action",
+    "time_limit",
+    "token_limit",
+    "no_progress",
+    "model_failed",
+    "format_failed",
+    "output_truncated",
+    "tool_errors",
+    "paused_too_long",
+    "budget_exhausted",
+    "refused",
+]
+
+
 class AgentFinished(_Data):
     agent: str = Field(max_length=64)
-    # Must match core/harness/loop.py StopReason. tests/test_events.py compares them.
-    stop_reason: Literal[
-        "completed",
-        "max_turns",
-        "repeated_action",
-        "time_limit",
-        "token_limit",
-        "no_progress",
-        "model_failed",
-        "format_failed",
-        "output_truncated",
-        "tool_errors",
-        "paused_too_long",
-        "budget_exhausted",
-        "refused",
-    ]
+    stop_reason: Stop
     turns: int = Field(ge=0)
+
+
+class RouteDecided(_Data):
+    """How many investigators the check gets, decided by code from the scanner findings."""
+
+    route: Literal["none", "single", "split", "fallback"]
+    locations: int = Field(ge=0)  # warning locations found
+    workers: int = Field(ge=0, le=3)
+    cap: int = Field(ge=1, le=3)
+    not_investigated: int = Field(ge=0)  # locations over the cap
+    reason: str = Summary  # set for the fallback route only
+
+
+class WorkerStarted(_Data):
+    worker: int = Field(ge=1, le=3)
+    file: str | None = Field(default=None, max_length=SUMMARY_MAX)
+    line: int | None = Field(default=None, ge=1)
+    severity: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL", "UNKNOWN"]
+
+
+class WorkerFinished(_Data):
+    worker: int = Field(ge=1, le=3)
+    # not_run: no claude CLI or no usable agent file. skipped: the budget was spent before it started.
+    status: Literal["completed", "partial", "error", "not_run", "skipped"]
+    stop_reason: Stop | None = None  # None when no investigation came back
+    turns: int = Field(ge=0)
+    duration_ms: int = Field(ge=0)
+
+
+class SummaryClaim(_Data):
+    file: str = Field(max_length=SUMMARY_MAX)
+    line: int = Field(ge=1)
+    severity: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL", "UNKNOWN"]
+    text: str = Field(max_length=300)
+
+
+class SummaryPublished(_Data):
+    """The summary of a split check, graded by code. For reading only; it never decides the label."""
+
+    claims: list[SummaryClaim] = Field(max_length=20)
+    rounds: int = Field(ge=0, le=4)  # model drafts that were graded
+    from_model: int = Field(ge=0)
+    deterministic: int = Field(ge=0)  # sentences built by code where a model sentence could not be kept
+    omitted: int = Field(ge=0)  # findings over the 20 that are not in the summary
 
 
 class ToolFinished(_Data):
@@ -299,6 +346,10 @@ EVENT_MODELS: dict[str, type[_Data]] = {
     "finding.raised": FindingRaised,
     "model.called": ModelCalled,
     "agent.finished": AgentFinished,
+    "route.decided": RouteDecided,
+    "worker.started": WorkerStarted,
+    "worker.finished": WorkerFinished,
+    "summary.published": SummaryPublished,
     "tool.finished": ToolFinished,
     "tool.blocked": ToolBlocked,
     "approval.requested": ApprovalRequested,

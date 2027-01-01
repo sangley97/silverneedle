@@ -24,7 +24,7 @@ export type EventType =
   | "checkpoint.saved"
   | "verdict.decided";
 
-// 12 giá trị của StopReason trong core/harness/loop.py.
+// 13 giá trị của StopReason trong core/harness/loop.py.
 export type StopReason =
   | "completed"
   | "max_turns"
@@ -37,6 +37,7 @@ export type StopReason =
   | "output_truncated"
   | "tool_errors"
   | "paused_too_long"
+  | "budget_exhausted"
   | "refused";
 
 export interface EventData {

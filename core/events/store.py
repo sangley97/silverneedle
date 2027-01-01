@@ -23,7 +23,7 @@ from core.events.models import EVENT_MODELS, SCHEMA_VERSION
 
 _TRACE_RE = re.compile(r"^[0-9a-f]{32}$")
 _SPAN_RE = re.compile(r"^[0-9a-f]{16}$")
-_ACTOR_RE = re.compile(r"^(workflow|user|scanner:[a-z0-9_-]+|agent:[a-z0-9_-]+)$")
+_ACTOR_RE = re.compile(r"^(workflow|user|scanner:[a-z0-9_-]+|agent:[a-z0-9_-]+(:[0-9]+)?)$")
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (

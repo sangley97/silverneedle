@@ -6,6 +6,9 @@ Two modes:
                      warning (core/harness), with escalation and a second decision.
   orchestrated       the scanner mode, then core/orchestrator: one location gets one worker;
                      two or more get up to MAX_WORKERS workers in parallel, merged by escalation.
+  workflow           the web path: core/workflow run_check on a copy of the case (scan, route, workers under the
+                     shared budget, merge, verdict). The guide, the trust step and the summary are left out:
+                     none of them can change the label.
 
 Each case runs TRIALS times. Labels are compared with evals/fixtures/skills/answers.json.
 Thresholds are read from evals/thresholds.json and are never changed by a run.
@@ -31,8 +34,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import secrets
+import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -43,6 +50,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 
+from core.events import EventStore  # noqa: E402
+from core.guide.brief import GuideResult  # noqa: E402
+from core.guide.run import RULES_VERSION  # noqa: E402
 from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli  # noqa: E402
 from core.harness.escalation import escalate  # noqa: E402
 from core.harness.loop import Limits, Mode, investigate  # noqa: E402
@@ -55,6 +65,8 @@ from core.scanners.install_check import InstallCheckScanner  # noqa: E402
 from core.scanners.osv import OsvScanner  # noqa: E402
 from core.scanners.skillspector import SkillSpectorScanner  # noqa: E402
 from core.verdict import Label, decide  # noqa: E402
+from core.workflow.check import RunRef, run_check  # noqa: E402
+from core.workflow.fetch import SourceInfo  # noqa: E402
 
 FIXTURES = HERE / "fixtures" / "skills"
 ANSWERS = FIXTURES / "answers.json"
@@ -271,12 +283,68 @@ def orchestrated_once(
     }, outcome.merged.incomplete
 
 
+def workflow_once(target: Path, skillspector_bin: str | None, timeout: float) -> tuple[str, dict[str, Any]]:
+    """One run of the web workflow on a copy of the case. The label is the one in verdict.decided."""
+
+    def fetch(url: str, dest: Path) -> SourceInfo:
+        shutil.copytree(target, dest, dirs_exist_ok=True)
+        return SourceInfo(commit="0" * 40, files=sum(1 for p in dest.rglob("*") if p.is_file()), total_bytes=0)
+
+    def no_guide(inp, guide_dir, observer=None) -> GuideResult:
+        return GuideResult(schema_version=1, rules_version=RULES_VERSION, status="skipped", reason="eval",
+                           commit=inp.commit, kind=inp.kind, scope=inp.scope)
+
+    def no_trust(*args):
+        raise RuntimeError("not part of the eval")
+
+    scanners = [InstallCheckScanner(), SkillSpectorScanner(skillspector_bin), GitleaksScanner(), OsvScanner()]
+    with tempfile.TemporaryDirectory(prefix="sn-eval-", ignore_cleanup_errors=True) as tmp:
+        store = EventStore(Path(tmp) / "events.sqlite3")
+        ref = RunRef(run_id="eval", trace_id=secrets.token_hex(16), source_url="https://github.com/eval/eval",
+                     kind="skill")
+        store.append(run_id=ref.run_id, type="run.created", actor="user",
+                     data={"source_url": ref.source_url, "commit": None, "kind": ref.kind},
+                     trace_id=ref.trace_id, span_id=secrets.token_hex(8))
+        run_check(store, ref, runs_dir=Path(tmp) / "runs", fetch=fetch, scanners=scanners, guide=no_guide,
+                  trust=no_trust, summarizer=lambda *a: None, scan_timeout=timeout,
+                  slots=threading.BoundedSemaphore(1))
+        events = store.run_events(ref.run_id)
+    by_type: dict[str, list[dict[str, Any]]] = {}
+    for event in events:
+        by_type.setdefault(event.type, []).append(event.data)
+    if not by_type.get("verdict.decided"):
+        raise RuntimeError(f"{target.name}: the run has no verdict: {events[-1].data}")
+    verdict = by_type["verdict.decided"][0]
+    calls = by_type.get("model.called", [])
+    return Label(verdict["label"]).name, {
+        "workflow": {
+            "route": by_type["route.decided"][0],
+            "workers": by_type.get("worker.finished", []),
+            "handoffs": [d["reason"] for d in by_type.get("handoff.requested", [])],
+            "turns": len(calls),
+            "input_tokens": sum(d["input_tokens"] + d["cache_read_tokens"] + d["cache_write_tokens"] for d in calls),
+            "output_tokens": sum(d["output_tokens"] for d in calls),
+        },
+        "errors": verdict["errors"],
+        "findings": [{k: d[k] for k in ("scanner", "rule_id", "severity", "kind", "tier", "file", "line")}
+                     for d in by_type.get("finding.added", [])],
+        "raised": by_type.get("finding.raised", []),
+        "scanner_status": {d["scanner"]: d["status"] for d in by_type.get("scanner.finished", [])},
+        "latency_seconds": round(sum(d["duration_ms"] for d in by_type.get("scanner.finished", [])) / 1000, 2),
+    }
+
+
 def run_case(item: dict[str, Any], opts: argparse.Namespace, skillspector: SkillSpectorScanner):
     target = FIXTURES / item["id"]
     limits = Limits(max_turns=opts.max_turns, max_seconds=opts.max_seconds)
     labels: list[str] = []
     details: list[dict[str, Any]] = []
     for trial in range(1, opts.trials + 1):
+        if opts.mode == "workflow":
+            label, detail = workflow_once(target, opts.skillspector_bin, opts.timeout)
+            labels.append(label)
+            details.append({"trial": trial, "label": label, **detail})
+            continue
         results = scan_once(target, skillspector, opts.timeout)
         extra: dict[str, Any] = {}
         incomplete: list[str] = []
@@ -323,7 +391,7 @@ def run_all(items: list[dict[str, Any]], opts: argparse.Namespace):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--mode", choices=["scanner", "agent", "orchestrated"], default="scanner")
+    parser.add_argument("--mode", choices=["scanner", "agent", "orchestrated", "workflow"], default="scanner")
     parser.add_argument("--skillspector-bin", default=None, help="defaults to $SILVERNEEDLE_SKILLSPECTOR_BIN, then PATH")
     parser.add_argument("--trials", type=int, default=3)
     parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS, help="cases run at the same time (max 5)")
@@ -362,7 +430,7 @@ def main(argv: list[str] | None = None) -> int:
                          "gitleaks": {"version": GitleaksScanner().version()},
                          "osv-scanner": {"version": OsvScanner().version()}},
             "model": opts.model if opts.mode != "scanner" else None,
-            "max_workers": MAX_WORKERS if opts.mode == "orchestrated" else None,
+            "max_workers": MAX_WORKERS if opts.mode in ("orchestrated", "workflow") else None,
             "trials_per_case": opts.trials,
             "workers": opts.workers,
             "timeout_seconds": opts.timeout,

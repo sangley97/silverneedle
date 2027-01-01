@@ -59,6 +59,7 @@ class Item:
     severity: str
     message: str
     source: str  # "scanner" or "worker N" (or "worker N, M" when several workers reported it)
+    rule_text: str = ""  # the Vietnamese rule sentence of the finding, when the caller has one
 
     @property
     def key(self) -> tuple[str, int, str]:
@@ -176,7 +177,10 @@ def parse_claims(text: str) -> list[Claim] | None:
 
 def deterministic_text(item: Item) -> str:
     """The sentence used when the model's claim cannot be kept. It only restates the finding."""
-    text = f"{item.severity} tại {item.file}:{item.line} ({item.source}): {item.message}"
+    if item.rule_text:
+        text = f"{item.severity} tại {item.file}:{item.line}: {item.rule_text}"
+    else:
+        text = f"{item.severity} tại {item.file}:{item.line} ({item.source}): {item.message}"
     return text[:TEXT_MAX]
 
 
@@ -190,10 +194,11 @@ def aggregate(
     sleep: Callable[[float], None] = time.sleep,
     rng: random.Random | None = None,
     log: Callable[[dict[str, Any]], None] | None = None,
+    items: list[Item] | None = None,  # None: every finding with a file and a line
 ) -> Aggregate:
     limits = limits or Limits()
     rng = rng or random.Random()
-    items = items_from(outcome)
+    items = items_from(outcome) if items is None else items
     workers = _worker_block(outcome.dispatch.sent)
     source_text = json.dumps(workers, ensure_ascii=False)
     rounds: list[dict[str, Any]] = []

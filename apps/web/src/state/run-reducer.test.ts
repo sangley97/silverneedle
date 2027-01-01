@@ -191,6 +191,26 @@ describe("skills list and scan start", () => {
     expect(state.agentStop).toBe("max_turns");
   });
 
+  it("nhiều agent điều tra: agent xong sau không xoá trạng thái dừng sớm, số lượt được cộng", () => {
+    const state = apply([
+      ev(1, "agent.finished", { agent: "investigator", stop_reason: "budget_exhausted", turns: 4 }, "agent:investigator:1"),
+      ev(2, "agent.finished", { agent: "investigator", stop_reason: "completed", turns: 2 }, "agent:investigator:2"),
+    ]);
+    expect(state.agentStop).toBe("budget_exhausted");
+    expect(state.agentTurns).toBe(6);
+  });
+
+  it("sự kiện chia việc mới không làm hỏng trạng thái hiện tại", () => {
+    const state = apply([
+      ev(1, "route.decided", { route: "split", locations: 2, workers: 2, cap: 3, not_investigated: 0, reason: "" }),
+      ev(2, "worker.started", { worker: 1, file: "SKILL.md", line: 1, severity: "HIGH" }),
+      ev(3, "worker.finished", { worker: 1, status: "completed", stop_reason: "completed", turns: 1, duration_ms: 5 }),
+      ev(4, "summary.published", { claims: [], rounds: 1, from_model: 0, deterministic: 0, omitted: 0 }),
+    ]);
+    expect(state.lastSeq).toBe(4);
+    expect(state.agentStop).toBeNull();
+  });
+
   it("agent dừng sớm thì nhật ký nhắc người dùng xem tiếp", () => {
     const state = apply([
       ev(1, "handoff.requested", { to: "human", reason: "agent điều tra dừng sớm (time_limit)" }, "workflow"),

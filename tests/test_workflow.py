@@ -381,7 +381,7 @@ def test_model_and_tool_calls_are_logged_one_by_one(store, tmp_path):
     assert [(e.data["tool"], e.data["status"]) for e in tools] == [
         ("list_files", "ok"), ("read_file", "ok"), ("read_file", "error"),
     ]
-    assert all(e.actor == "agent:investigator" for e in tools)
+    assert all(e.actor == "agent:investigator:1" for e in tools)
     assert all(e.data["args_summary"] for e in tools)
 
 
@@ -827,10 +827,10 @@ def test_one_run_has_one_trace_id_in_events_investigator_and_guide_traces(store,
     events = store.run_events("run_w")
     assert _data(events, "verdict.decided")  # the run finished its verdict
     assert {e.trace_id for e in events} == {TRACE}
-    assert any(e.actor == "agent:investigator" for e in events)
+    assert any(e.actor == "agent:investigator:1" for e in events)
 
     run_dir = tmp_path / "runs" / "run_w"
-    agent_rows = [json.loads(line) for line in (run_dir / "agent" / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
+    agent_rows = [json.loads(line) for line in (run_dir / "agent" / "worker-1-trace.jsonl").read_text(encoding="utf-8").splitlines()]
     guide_rows = [json.loads(line) for line in (run_dir / "guide" / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [r["agent"]["name"] for r in guide_rows] == ["guide-writer", "reviewer"]
     assert {r["provenance"]["trace_id"] for r in agent_rows} == {TRACE}
