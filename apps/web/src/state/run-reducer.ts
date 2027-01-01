@@ -47,6 +47,31 @@ export interface VerdictInfo {
   errors: string[];
 }
 
+export interface RouteInfo {
+  kind: "none" | "single" | "split" | "fallback";
+  locations: number;
+  workers: number;
+  cap: number;
+  notInvestigated: number;
+}
+
+export interface WorkerInfo {
+  worker: number;
+  file: string | null;
+  line: number | null;
+  status: "running" | "completed" | "partial" | "error" | "not_run" | "skipped";
+  stopReason: StopReason | null;
+  // Khi đang chạy: số lần gọi model đã thấy. Khi xong: số lượt agent báo.
+  turns: number;
+  lastAction: string | null;
+}
+
+export interface SummaryInfo {
+  claims: { file: string; line: number; severity: string; text: string }[];
+  deterministic: number;
+  omitted: number;
+}
+
 export interface RunState {
   runId: string | null;
   sourceUrl: string;
@@ -72,6 +97,11 @@ export interface RunState {
   toolsBlocked: number;
   agentStop: StopReason | null;
   agentTurns: number;
+  // Bước điều tra nhiều agent. Lượt cũ không có các sự kiện này: route là null.
+  route: RouteInfo | null;
+  workers: WorkerInfo[];
+  raised: number;
+  summary: SummaryInfo | null;
   approvals: ApprovalInfo[];
   verdict: VerdictInfo | null;
   // Số liệu về nguồn (source.trust). Null khi lượt không có sự kiện này.
@@ -116,6 +146,10 @@ export const initialRunState: RunState = {
   toolsBlocked: 0,
   agentStop: null,
   agentTurns: 0,
+  route: null,
+  workers: [],
+  raised: 0,
+  summary: null,
   approvals: [],
   verdict: null,
   trust: null,
@@ -160,6 +194,20 @@ function findLastIndex<T>(items: T[], pred: (item: T) => boolean): number {
   return -1;
 }
 
+// Số của agent điều tra trong actor "agent:investigator:<n>", hoặc null.
+function workerOf(actor: string): number | null {
+  const found = /^agent:investigator:(\d+)$/.exec(actor);
+  return found ? Number(found[1]) : null;
+}
+
+function updateWorker(workers: WorkerInfo[], worker: number | null, change: (w: WorkerInfo) => WorkerInfo): WorkerInfo[] {
+  return worker === null ? workers : workers.map((w) => (w.worker === worker ? change(w) : w));
+}
+
+const newWorker = (worker: number, file: string | null = null, line: number | null = null): WorkerInfo => ({
+  worker, file, line, status: "running", stopReason: null, turns: 0, lastAction: null,
+});
+
 function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
   if (e.seq <= state.lastSeq) return state;
   const base: RunState = { ...state, lastSeq: e.seq };
@@ -188,6 +236,10 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
         finishReason: null,
         agentStop: null,
         agentTurns: 0,
+        route: null,
+        workers: [],
+        raised: 0,
+        summary: null,
       };
     case "run.finished": {
       const status: RunStatus = e.data.status;
@@ -231,9 +283,41 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
         scanners: [...base.scanners, info],
       };
     }
+    case "route.decided": {
+      const d = e.data;
+      return {
+        ...line(d.workers > 0 ? `Giao việc cho ${d.workers} agent điều tra` : "Không cần agent điều tra"),
+        route: { kind: d.route, locations: d.locations, workers: d.workers, cap: d.cap, notInvestigated: d.not_investigated },
+        workers: [],
+      };
+    }
+    case "worker.started": {
+      const d = e.data;
+      const where = formatLocation(d.file, d.line);
+      return {
+        ...line(`Agent ${d.worker} bắt đầu${where ? ` ở ${where}` : ""}`),
+        workers: [...base.workers, newWorker(d.worker, d.file, d.line)].sort((a, b) => a.worker - b.worker),
+      };
+    }
+    case "worker.finished": {
+      const d = e.data;
+      const known = base.workers.some((w) => w.worker === d.worker);
+      const workers = known ? base.workers : [...base.workers, newWorker(d.worker)];
+      const ok = d.status === "completed";
+      return {
+        ...line(`Agent ${d.worker} ${ok ? "xong" : "không hoàn tất"} sau ${d.turns} lượt`, ok ? "ok" : "warn"),
+        workers: updateWorker(workers, d.worker, (w) => ({ ...w, status: d.status, stopReason: d.stop_reason, turns: d.turns })),
+      };
+    }
+    case "summary.published":
+      return {
+        ...line("Đã có bản tóm tắt điều tra"),
+        summary: { claims: e.data.claims, deterministic: e.data.deterministic, omitted: e.data.omitted },
+      };
     case "finding.raised": {
       // The agent changed an existing finding. Update the matching entry, the newest one first.
       const d = e.data;
+      base.raised = state.raised + 1;
       const idx = findLastIndex(base.findings, (f) => f.scanner === d.scanner && f.ruleId === d.rule_id && f.file === d.file && f.line === d.line);
       const tone: Tone = d.to_tier === "block" ? "bad" : d.to_tier === "review" ? "warn" : "normal";
       const where = formatLocation(d.file, d.line);
@@ -272,9 +356,13 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
         inputTokens: base.inputTokens + e.data.input_tokens,
         cacheTokens: base.cacheTokens + e.data.cache_read_tokens + e.data.cache_write_tokens,
         outputTokens: base.outputTokens + e.data.output_tokens,
+        workers: updateWorker(base.workers, workerOf(e.actor), (w) => ({ ...w, turns: w.turns + 1 })),
       };
     case "tool.finished":
-      return line(`Công cụ ${e.data.tool}: ${e.data.args_summary}`, e.data.status === "error" ? "warn" : "normal");
+      return {
+        ...line(`Công cụ ${e.data.tool}: ${e.data.args_summary}`, e.data.status === "error" ? "warn" : "normal"),
+        workers: updateWorker(base.workers, workerOf(e.actor), (w) => ({ ...w, lastAction: e.data.args_summary })),
+      };
     case "tool.blocked":
       return { ...line(`Chặn ${e.data.tool}: ${e.data.rule}`, "warn"), toolsBlocked: base.toolsBlocked + 1 };
     case "agent.finished": {

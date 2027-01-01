@@ -16,6 +16,10 @@ export type EventType =
   | "finding.raised"
   | "model.called"
   | "agent.finished"
+  | "route.decided"
+  | "worker.started"
+  | "worker.finished"
+  | "summary.published"
   | "handoff.requested"
   | "tool.finished"
   | "tool.blocked"
@@ -89,6 +93,29 @@ export interface EventData {
     attempt: number;
   };
   "agent.finished": { agent: string; stop_reason: StopReason; turns: number };
+  "route.decided": {
+    route: "none" | "single" | "split" | "fallback";
+    locations: number;
+    workers: number;
+    cap: number;
+    not_investigated: number;
+    reason: string;
+  };
+  "worker.started": { worker: number; file: string | null; line: number | null; severity: string };
+  "worker.finished": {
+    worker: number;
+    status: "completed" | "partial" | "error" | "not_run" | "skipped";
+    stop_reason: StopReason | null;
+    turns: number;
+    duration_ms: number;
+  };
+  "summary.published": {
+    claims: { file: string; line: number; severity: string; text: string }[];
+    rounds: number;
+    from_model: number;
+    deterministic: number;
+    omitted: number;
+  };
   "handoff.requested": { to: "human"; reason: string };
   "tool.finished": { tool: string; args_summary: string; status: "ok" | "error"; duration_ms: number };
   "tool.blocked": { tool: string; args_summary: string; rule: string };

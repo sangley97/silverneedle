@@ -355,3 +355,13 @@ def test_stop_during_the_summary_makes_no_further_call(store, tmp_path):
     events = run(store, tmp_path, Scanner(2, severity="HIGH"), done, summarizer=summarizer_with(model))
     assert gauge.calls == 1
     assert events[-1].type == "run.finished" and events[-1].data["status"] == "stopped"
+
+
+def test_a_write_refused_because_the_run_ended_is_not_a_worker_error(store, tmp_path):
+    from core.events.store import ConflictError
+
+    def investigator(*a):
+        raise ConflictError("run already finished")
+
+    events = run(store, tmp_path, Scanner(3), investigator)
+    assert _data(events, "handoff.requested") == [] and _data(events, "verdict.decided") == []

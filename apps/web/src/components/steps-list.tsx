@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { STEP_ORDER, STEP_TEXT } from "@/domain/labels";
 import type { RunState } from "@/state/run-reducer";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,16 @@ function Segment({ step, last }: { step: Step; last: boolean }) {
   );
 }
 
-export function StepsList({ steps, running }: { steps: RunState["steps"]; running: boolean }) {
+export function StepsList({
+  steps,
+  running,
+  details = {},
+}: {
+  steps: RunState["steps"];
+  running: boolean;
+  // Nội dung thêm nằm ngay dưới một bước, theo tên bước.
+  details?: Partial<Record<string, ReactNode>>;
+}) {
   // Lượt lưu từ trước khi có bước kiểm tra nguồn thì không hiện dòng đó.
   const order = STEP_ORDER.filter((id) => id !== "trust" || running || steps[id] !== undefined);
   return (
@@ -62,6 +72,7 @@ export function StepsList({ steps, running }: { steps: RunState["steps"]; runnin
             <span className={cn("text-xs", st === "failed" ? "font-semibold text-[var(--bad)]" : "text-[var(--soft)]")}>
               {st ? STATUS_TEXT[st] : "Chờ"}
             </span>
+            {details[id] && <div className="col-start-2 col-end-4 min-w-0">{details[id]}</div>}
           </li>
         );
       })}

@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StepsList } from "@/components/steps-list";
+import { InvestigationDetail } from "@/components/investigation";
 import { EventLog } from "@/components/event-log";
 import { ScanHint } from "@/components/scan-hint";
 import { ApprovalCard } from "@/components/approval-card";
@@ -127,8 +128,18 @@ export function RunPage() {
         </div>
       ))}
 
-      <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <StepsList steps={state.steps} running={running} />
+      {/* Có từ 2 agent thì cột các bước rộng hơn để mỗi agent có một cột đọc được. */}
+      <div
+        className={cn(
+          "grid items-start gap-5",
+          state.workers.length > 1 ? "md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" : "md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]",
+        )}
+      >
+        <StepsList
+          steps={state.steps}
+          running={running}
+          details={{ investigate: state.route && <InvestigationDetail state={state} /> }}
+        />
 
         <section aria-labelledby="log-title" className="min-w-0 rounded-frame bg-[var(--gun)] p-[18px] text-[var(--on-gun)]">
           <h2 id="log-title" className="text-[17px] font-bold">Agent đang làm gì</h2>

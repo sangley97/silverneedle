@@ -333,3 +333,16 @@ def test_check_keeps_the_split_when_every_scanner_finished():
     out = D.check([scan(findings)], lambda warning, index: done(warning), exists_all)
     assert out.route.kind == ROUTE_SPLIT
     assert len(out.dispatch.sent) == 2
+
+
+def test_a_passthrough_exception_ends_the_dispatch_instead_of_becoming_a_worker_error():
+    from core.events.store import ConflictError
+
+    chosen = route([Finding("s", "R", "HIGH", KIND_CREDENTIAL_ACCESS, "m", "a.py", n) for n in (1, 2)])
+
+    def stopped(warning, index):
+        raise ConflictError("run already finished")
+
+    with pytest.raises(ConflictError):
+        D.dispatch(chosen, stopped, passthrough=(ConflictError,))
+    assert [run.error for run in D.dispatch(chosen, stopped).sent] == ["ConflictError", "ConflictError"]

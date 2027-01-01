@@ -8,6 +8,7 @@ import { useGuide } from "@/state/use-guide";
 import { GuideView } from "@/components/guide-view";
 import { QaPanel } from "@/components/qa-panel";
 import { TrustBox } from "@/components/trust-box";
+import { InvestigationBox } from "@/components/investigation";
 import { labelKeyFromText, PARTIAL_STOP_REASONS, STOP_REASON_TEXT } from "@/domain/labels";
 
 export function ResultPage() {
@@ -79,6 +80,7 @@ export function ResultPage() {
           <ReasonsBox notScanned={v?.notScanned ?? []} findings={state.findings} label={label} errors={v?.errors ?? []} />
           <ScopeBox scanners={state.scanners} notScanned={v?.notScanned ?? []} />
         </div>
+        <InvestigationBox state={state} link={link} />
         {v && (
           <TrustBox trust={state.trust} step={state.steps.trust} guideStep={state.steps.guide} status={state.status} link={link} />
         )}
