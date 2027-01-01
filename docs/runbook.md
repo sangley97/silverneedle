@@ -20,7 +20,7 @@ Kết quả đúng: `{"app":"silverneedle","version":"0.1.0"}`. Nếu nhận `{"
 
 - Log chạy: cửa sổ `start-windows.cmd` (đầu ra của API). Khi API khởi động lại, các lượt đang chạy bị đánh dấu `failed` với lý do "API khởi động lại khi lượt đang chạy".
 - Log sự kiện: bảng `events` trong file SQLite. Mặc định là `runs/events.sqlite3`, tính từ thư mục làm việc khi API khởi động (thư mục gốc repo khi chạy bằng `start-windows.cmd`). Đổi bằng `SILVERNEEDLE_DB`.
-- Trace của agent: `runs/<run_id>/agent/trace.jsonl`. Mỗi dòng là một lượt gọi model hoặc tool, có `trace_id` của lượt.
+- Trace của agent: `runs/<run_id>/agent/worker-<số>-trace.jsonl`, mỗi agent điều tra một file. Mỗi dòng là một lượt gọi model hoặc tool, có `trace_id` của lượt.
 
 ### Trạng thái một lượt
 
@@ -36,6 +36,8 @@ Trạng thái: `running`, `done`, `failed`, `stopped`. Snapshot có `commit` đ�
 | `run.created` | Lượt bắt đầu, có `source_url`, `commit`, `kind` |
 | `step.finished` | Mỗi bước (`fetch`, `scan`, `investigate`, `verdict`, `trust`, `guide`) có `status` (`done`, `failed`, `skipped`) và `duration_ms` |
 | `scanner.finished` | Máy quét xong; `status` là `ok`, `error` hoặc `timeout` (hết giờ) |
+| `route.decided`, `worker.started`, `worker.finished` | Số agent điều tra của lượt (tối đa 3), mỗi agent xem file và dòng nào, kết thúc thế nào |
+| `summary.published` | Bản tóm tắt khi có từ hai agent; chỉ để đọc, không đổi nhãn |
 | `agent.finished` | Agent xong, `stop_reason`: `completed`, `model_failed`, `time_limit`, ... |
 | `model.called` | Một lượt gọi model, có `model` (phải là `claude-haiku-5-5`) và số token |
 | `handoff.requested` | Bước dừng sớm, chuyển cho người xem; có lý do |
@@ -55,7 +57,8 @@ Kiểm tra nhanh một lượt: `verdict.decided` có mặt, `run.finished` là 
 | Nhãn "Chưa đủ thông tin" vì Gitleaks | `scanner.finished`, `not_scanned` | Gitleaks chưa tải được hoặc chạy lỗi. Chạy lại `start-windows.cmd`, hoặc đặt `SILVERNEEDLE_GITLEAKS_BIN` trỏ tới `gitleaks.exe` 8.30.1. |
 | `agent điều tra: không chạy, chưa cài claude CLI` | `handoff.requested` | Không tìm thấy lệnh `claude`. Cài Claude Code CLI và đăng nhập. |
 | `agent.finished` với `stop_reason: model_failed` | `agent.finished`, `model.called` | Lệnh `claude` lỗi, hết ngân sách, chưa đăng nhập, hoặc đang bật kill switch. Xem `SILVERNEEDLE_MODEL_OFF` ở mục 4. |
-| `agent điều tra dừng sớm (time_limit)` | `agent.finished` | Agent hết giờ. Nhãn giữ ít nhất "Chưa đủ thông tin". Chạy lại; không tăng giới hạn mà không đo. |
+| `... dừng sớm (budget_exhausted)` hoặc `hết ngân sách chung của lượt` | `handoff.requested` | Các agent của lượt đã dùng hết 36 câu trả lời hoặc 300.000 token. Nhãn giữ ít nhất "Chưa đủ thông tin". Không tăng số mà không đo. |
+| `agent điều tra dừng sớm (time_limit)` (có nhiều agent thì kèm số, ví dụ `agent điều tra 2`) | `agent.finished` | Agent hết giờ. Nhãn giữ ít nhất "Chưa đủ thông tin". Chạy lại; không tăng giới hạn mà không đo. |
 | Lượt `failed`: "tải repo quá N giây" | `step.finished` (fetch) | Mạng chậm hoặc repo lớn. Thử lại sau. |
 | Lượt `failed`: "không tìm thấy git trên máy" | `step.finished` (fetch) | Git chưa có trên PATH. Cài git. |
 | Lượt `failed`: "thư mục trong link không có trong repo" | `step.finished` (fetch) | Link trỏ tới thư mục không có. Kiểm tra link. |
