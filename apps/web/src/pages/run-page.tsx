@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StepsList } from "@/components/steps-list";
-import { InvestigationDetail } from "@/components/investigation";
+import { InvestigationDetail, ReplanLines } from "@/components/investigation";
 import { EventLog } from "@/components/event-log";
 import { ScanHint } from "@/components/scan-hint";
 import { ApprovalCard } from "@/components/approval-card";
@@ -138,7 +138,10 @@ export function RunPage() {
         <StepsList
           steps={state.steps}
           running={running}
-          details={{ investigate: state.route && <InvestigationDetail state={state} /> }}
+          details={{
+            scan: state.replans.some((r) => r.step === "scan") && <ReplanLines state={state} step="scan" />,
+            investigate: state.route && <InvestigationDetail state={state} />,
+          }}
         />
 
         <section aria-labelledby="log-title" className="min-w-0 rounded-frame bg-[var(--gun)] p-[18px] text-[var(--on-gun)]">

@@ -37,6 +37,7 @@ Trạng thái: `running`, `done`, `failed`, `stopped`. Snapshot có `commit` đ�
 | `step.finished` | Mỗi bước (`fetch`, `scan`, `investigate`, `verdict`, `trust`, `guide`) có `status` (`done`, `failed`, `skipped`) và `duration_ms` |
 | `scanner.finished` | Máy quét xong; `status` là `ok`, `error` hoặc `timeout` (hết giờ) |
 | `route.decided`, `worker.started`, `worker.finished` | Số agent điều tra của lượt (tối đa 3), mỗi agent xem file và dòng nào, kết thúc thế nào |
+| `plan.replanned` | Một bước được chạy lại một lần với hạn gấp đôi: máy quét hết giờ, hoặc agent hết lượt hoặc hết giờ. Máy quét hết giờ rồi chạy lại có thể kéo lượt quét lên khoảng 15 phút; bấm Dừng vẫn dừng được |
 | `summary.published` | Bản tóm tắt khi có từ hai agent; chỉ để đọc, không đổi nhãn |
 | `agent.finished` | Agent xong, `stop_reason`: `completed`, `model_failed`, `time_limit`, ... |
 | `model.called` | Một lượt gọi model, có `model` (phải là `claude-haiku-5-5`) và số token |

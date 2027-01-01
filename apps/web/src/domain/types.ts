@@ -19,6 +19,7 @@ export type EventType =
   | "route.decided"
   | "worker.started"
   | "worker.finished"
+  | "plan.replanned"
   | "summary.published"
   | "handoff.requested"
   | "tool.finished"
@@ -108,6 +109,15 @@ export interface EventData {
     stop_reason: StopReason | null;
     turns: number;
     duration_ms: number;
+  };
+  "plan.replanned": {
+    step: "scan" | "investigate";
+    scanner: string | null;
+    worker: number | null;
+    reason: "timeout" | "max_turns" | "time_limit";
+    limit: "scan_timeout" | "max_turns" | "max_seconds";
+    old_limit: number;
+    new_limit: number;
   };
   "summary.published": {
     claims: { file: string; line: number; severity: string; text: string }[];

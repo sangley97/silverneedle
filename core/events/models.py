@@ -170,6 +170,19 @@ class WorkerFinished(_Data):
     duration_ms: int = Field(ge=0)
 
 
+class PlanReplanned(_Data):
+    """A step that ran out of time or turns is run again once with a doubled limit. Written before the rerun.
+    A scan replan names the scanner; an investigation replan names the worker. Limits are seconds or turns."""
+
+    step: Literal["scan", "investigate"]
+    scanner: str | None = Field(default=None, max_length=64)
+    worker: int | None = Field(default=None, ge=1, le=3)
+    reason: Literal["timeout", "max_turns", "time_limit"]
+    limit: Literal["scan_timeout", "max_turns", "max_seconds"]
+    old_limit: float = Field(ge=0)
+    new_limit: float = Field(ge=0)
+
+
 class SummaryClaim(_Data):
     file: str = Field(max_length=SUMMARY_MAX)
     line: int = Field(ge=1)
@@ -349,6 +362,7 @@ EVENT_MODELS: dict[str, type[_Data]] = {
     "route.decided": RouteDecided,
     "worker.started": WorkerStarted,
     "worker.finished": WorkerFinished,
+    "plan.replanned": PlanReplanned,
     "summary.published": SummaryPublished,
     "tool.finished": ToolFinished,
     "tool.blocked": ToolBlocked,

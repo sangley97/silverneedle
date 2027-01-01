@@ -41,6 +41,7 @@ Quy tắc trạng thái, kiểm tra và ghi nằm trong cùng một giao dịch 
 | route.decided | route (none, single, split, fallback), locations (số vị trí cảnh báo), workers (0 đến 3), cap, not_investigated (số vị trí vượt trần), reason (chỉ có với fallback). Ghi ở đầu bước điều tra, cả khi không có worker |
 | worker.started | worker (1 đến 3), file, line, severity |
 | worker.finished | worker, status (completed, partial, error, not_run, skipped), stop_reason (trống khi không có kết quả), turns, duration_ms. `not_run`: không có claude CLI hoặc file agent sai; `skipped`: ngân sách chung đã hết trước khi chạy |
+| plan.replanned | step (scan, investigate), scanner (chỉ khi step là scan), worker (1 đến 3, chỉ khi step là investigate), reason (timeout, max_turns, time_limit), limit (scan_timeout, max_turns, max_seconds), old_limit, new_limit (giây hoặc lượt). Ghi trước khi chạy lại |
 | summary.published | claims (tối đa 20: file, line, severity, text tối đa 300 ký tự), rounds (số bản nháp đã chấm, 0 đến 4), from_model, deterministic (số câu do code dựng), omitted (số phát hiện ngoài 20). Chỉ có khi route là split; chỉ để đọc, không đổi nhãn |
 | agent.finished | agent, stop_reason (13 giá trị của `StopReason` trong `core/harness/loop.py`), turns |
 | handoff.requested | to (luôn là `human`), reason; ghi khi bước điều tra không hoàn thành |
@@ -95,7 +96,7 @@ Các phiên bản được ghim trong `pyproject.toml`. Chạy: `python -m apps.
 
 ## Workflow kiểm tra (core/workflow)
 
-`POST /api/runs` ghi `run.created`, rồi chạy `core.workflow.check.run_check` trên một luồng nền. Các bước: `fetch` (tải repo công khai bằng `git clone --depth 1` vào `runs/<run_id>/source`, bỏ `.git`, giới hạn 5000 file, 100 MB, 120 giây), `scan` (install_check và SkillSpector), `investigate` (chỉ khi có cảnh báo; chạy `claude` CLI nếu đã cài, không thì ghi `skipped` và nêu trong "chưa quét"), rồi `verdict.decided`, `summary.published` (chỉ khi route là split), `trust` (mục dưới), `guide` và `run.finished`.
+`POST /api/runs` ghi `run.created`, rồi chạy `core.workflow.check.run_check` trên một luồng nền. Máy quét hết giờ, và agent điều tra dừng vì hết lượt hoặc hết giờ, được chạy lại đúng một lần với giới hạn đó gấp đôi (luật ở `core/harness/runstore.py`). `plan.replanned` ghi trước khi chạy lại; chỉ lần chạy cuối tính vào kết quả; agent chạy lại dùng phần ngân sách chung còn lại, hết ngân sách thì không chạy lại; lỗi khác không chạy lại; đã bấm Dừng thì không chạy lại. Các bước: `fetch` (tải repo công khai bằng `git clone --depth 1` vào `runs/<run_id>/source`, bỏ `.git`, giới hạn 5000 file, 100 MB, 120 giây), `scan` (install_check và SkillSpector), `investigate` (chỉ khi có cảnh báo; chạy `claude` CLI nếu đã cài, không thì ghi `skipped` và nêu trong "chưa quét"), rồi `verdict.decided`, `summary.published` (chỉ khi route là split), `trust` (mục dưới), `guide` và `run.finished`.
 
 - git chạy với môi trường riêng: không đọc cấu hình global và hệ thống, không dùng credential helper hay askpass, không tải file Git LFS (`GIT_LFS_SKIP_SMUDGE=1`; file còn là con trỏ được ghi vào "chưa quét"), chỉ cho giao thức https.
 - Repo không tải được hoặc vượt trần: `run.finished` với `status=failed` và lý do tiếng Việt.

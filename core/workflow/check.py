@@ -4,6 +4,10 @@ Every step writes to the run log through EventStore and nothing else. When the u
 the run first, run.finished(stopped) is already in the log; the next write here raises
 ConflictError and this worker returns without writing anything more.
 
+A scanner that timed out, and a worker that ran out of turns or time, is run again once with that limit
+doubled (the rule is core.harness.runstore.replan_change). plan.replanned is written before the rerun, and
+only the last run counts. Nothing else is replanned, and nothing is replanned after the user stopped.
+
 Steps: fetch -> scan -> gate -> investigate (only when there is a warning) -> verdict -> summary -> trust -> guide.
 The investigation is routed by code (core/orchestrator): one worker per warning location, at most MAX_WORKERS,
 all sharing one Budget. Only completed workers are merged, and they can only raise a warning. The summary of a
@@ -38,6 +42,7 @@ from core.harness.agent import AgentPromptError, load_agent_prompt
 from core.harness.budget import Budget
 from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli, ModelError, ModelReply
 from core.harness.loop import Investigation, Limits, Mode, Warning, investigate
+from core.harness.runstore import fresh_plan_fields, replan_change
 from core.harness.tools import ReadOnlyTools
 from core.orchestrator.aggregate import Aggregate, Item, aggregate, items_from
 from core.orchestrator.dispatch import MAX_WORKERS, Dispatch, Outcome, WorkerRun, dispatch, merge
@@ -132,7 +137,7 @@ def run_investigation(warning: Warning, source: Path, trace_path: Path, observer
         warning,
         observer.wrap_tools(ReadOnlyTools(source)),
         observer.wrap_model(model),
-        INVESTIGATION_LIMITS,
+        observer.limits,
         mode=Mode.EXECUTE,
         trace_path=trace_path,
         provenance={**model.provenance(), "trace_id": observer.trace_id},
@@ -267,6 +272,8 @@ def _check(
         result = scanner.run(scan_root, timeout=scan_timeout, cancelled=em.is_stopped)
         em.check_stop()
         results.append(result)
+    # Reruns come after every scanner has run once, so the latest plan.replanned is the rerun in progress.
+    _rerun_timed_out(em, scanners, results, scan_root, scan_timeout)
     # Gate: a scan output that is malformed stops the run here, before anything is logged from it.
     # Nothing after this point reads it.
     problems = scan_problems(results)
@@ -350,6 +357,19 @@ def _check(
     em.finish("done", "hoàn tất")
 
 
+def _rerun_timed_out(em: "_Emitter", scanners: list, results: list[ScanResult], scan_root: Path,
+                     timeout: float) -> None:
+    """Run each scanner that timed out once more, with twice the time. Its new result replaces the old one."""
+    for index, scanner in enumerate(scanners):
+        change = replan_change("scan", {"status": results[index].status}, fresh_plan_fields())
+        if change is None:
+            continue
+        em.check_stop()
+        em.replanned("scan", change, timeout, timeout * 2, scanner=results[index].scanner)
+        results[index] = scanner.run(scan_root, timeout=timeout * 2, cancelled=em.is_stopped)
+        em.check_stop()
+
+
 def scan_problems(results: list[ScanResult]) -> list[str]:
     """The gate after the scan step. Returns one short line per problem; an empty list means the output can be used.
 
@@ -394,15 +414,29 @@ def _investigate(
     not_run: dict[int, str] = {}
     durations: dict[int, int] = {}
 
+    def attempt(warning: Warning, index: int, limits: Limits, trace: str) -> Investigation:
+        observer = Observer(em, f"agent:investigator:{index}", gate=_CALL_SLOTS, budget=budget, limits=limits)
+        inv = investigator(warning, source, agent_dir / trace, observer)
+        if inv is None:
+            not_run[index] = "không chạy, chưa cài claude CLI"
+            raise RuntimeError("no claude CLI")
+        return inv
+
     def run_worker(warning: Warning, index: int) -> Investigation:
         started = time.monotonic()
-        observer = Observer(em, f"agent:investigator:{index}", gate=_CALL_SLOTS, budget=budget)
         try:
-            inv = investigator(warning, source, agent_dir / f"worker-{index}-trace.jsonl", observer)
-            if inv is None:
-                not_run[index] = "không chạy, chưa cài claude CLI"
-                raise RuntimeError("no claude CLI")
-            return inv
+            inv = attempt(warning, index, INVESTIGATION_LIMITS, f"worker-{index}-trace.jsonl")
+            change = replan_change("investigate", {"status": inv.status, "stop_reason": inv.stop_reason.value},
+                                   fresh_plan_fields())
+            if change is None or budget.exhausted():  # no room in the shared budget: nothing to rerun with
+                return inv
+            em.check_stop()
+            key = change["adjust"]
+            old = getattr(INVESTIGATION_LIMITS, key)
+            em.replanned("investigate", change, old, old * 2, worker=index)
+            # From the first turn, not from a snapshot: the snapshot already holds the spent counters.
+            return attempt(warning, index, replace(INVESTIGATION_LIMITS, **{key: old * 2}),
+                           f"worker-{index}-retry-trace.jsonl")
         except AgentPromptError as exc:
             not_run[index] = f"không chạy, {_short(str(exc))}"
             raise
@@ -578,8 +612,10 @@ class Observer:
     """Writes model.called and tool.finished for an agent, one event per call. The stop check runs before each call."""
 
     def __init__(self, em: "_Emitter", actor: str = "agent:investigator", *,
-                 gate: threading.BoundedSemaphore | None = None, budget: Budget | None = None) -> None:
+                 gate: threading.BoundedSemaphore | None = None, budget: Budget | None = None,
+                 limits: Limits = INVESTIGATION_LIMITS) -> None:
         self.em = em
+        self.limits = limits  # the limits of this investigation; doubled for a rerun
         self.actor = actor
         self.gate = gate  # limits model calls in flight; None for the guide
         self.budget = budget  # the check's shared budget; the investigation charges it
@@ -735,6 +771,12 @@ class _Emitter:
             trace_id=self.ref.trace_id,
             span_id=secrets.token_hex(8),
         )
+
+    def replanned(self, step: str, change: dict[str, Any], old: float, new: float, *,
+                  scanner: str | None = None, worker: int | None = None) -> None:
+        reason = {"scan_timeout": "timeout", "max_turns": "max_turns", "max_seconds": "time_limit"}[change["adjust"]]
+        self.event("plan.replanned", {"step": step, "scanner": scanner, "worker": worker, "reason": reason,
+                                      "limit": change["adjust"], "old_limit": old, "new_limit": new})
 
     def handoff(self, reason: str) -> None:
         self.event("handoff.requested", {"to": "human", "reason": _short(reason)})

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { STOP_REASON_TEXT } from "@/domain/labels";
 import { formatLocation } from "@/lib/location";
-import type { RunState, SummaryInfo, WorkerInfo } from "@/state/run-reducer";
+import { isRetrying, replanText, type RunState, type SummaryInfo, type WorkerInfo } from "@/state/run-reducer";
 import type { Link } from "@/state/use-run";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +34,8 @@ const STATUS_TEXT: Record<WorkerInfo["status"], string> = {
 function WorkerColumn({ worker, running }: { worker: WorkerInfo; running: boolean }) {
   // Lượt đã kết thúc thì agent chưa báo xong không còn chạy nữa.
   const stopped = worker.status === "running" && !running;
-  const status = stopped ? "Đã dừng" : STATUS_TEXT[worker.status];
+  const retrying = worker.retried && worker.status === "running" && !stopped;
+  const status = stopped ? "Đã dừng" : retrying ? "Đang thử lại" : STATUS_TEXT[worker.status];
   const bad = worker.status === "partial" || worker.status === "error";
   return (
     <li className="min-w-0 space-y-1 rounded-tag border border-[var(--line)] p-2.5">
@@ -59,6 +60,21 @@ function WorkerColumn({ worker, running }: { worker: WorkerInfo; running: boolea
   );
 }
 
+// Mỗi lần chạy lại của một bước là một dòng.
+export function ReplanLines({ state, step }: { state: RunState; step: "scan" | "investigate" }) {
+  const replans = state.replans.filter((r) => r.step === step);
+  if (replans.length === 0) return null;
+  return (
+    <ul className="space-y-1 pb-2" role="status">
+      {replans.map((r, i) => (
+        <li key={i} className={cn("text-sm", isRetrying(state, r) && "font-semibold text-[var(--warn)]")}>
+          {replanText(r, isRetrying(state, r))}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // Số mục sau khi gộp: phát hiện của máy quét giữ nguyên, mục agent thêm, mục agent nâng mức.
 function mergeCounts(state: RunState) {
   const added = state.findings.filter((f) => f.scanner === "agent").length;
@@ -74,6 +90,7 @@ export function InvestigationDetail({ state }: { state: RunState }) {
   return (
     <div className="space-y-2 pb-3">
       <p className="text-sm">{routeText(route)}</p>
+      <ReplanLines state={state} step="investigate" />
       {workers.length > 0 && (
         <ul
           className="grid gap-2"

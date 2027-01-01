@@ -64,6 +64,18 @@ export interface WorkerInfo {
   // Khi đang chạy: số lần gọi model đã thấy. Khi xong: số lượt agent báo.
   turns: number;
   lastAction: string | null;
+  // Đang hoặc đã chạy lại từ đầu; số lượt và thao tác là của lần chạy lại.
+  retried: boolean;
+}
+
+// Một lần chạy lại với hạn gấp đôi (plan.replanned).
+export interface ReplanInfo {
+  step: "scan" | "investigate";
+  scanner: string | null;
+  worker: number | null;
+  reason: "timeout" | "max_turns" | "time_limit";
+  oldLimit: number;
+  newLimit: number;
 }
 
 export interface SummaryInfo {
@@ -101,6 +113,7 @@ export interface RunState {
   route: RouteInfo | null;
   workers: WorkerInfo[];
   raised: number;
+  replans: ReplanInfo[];
   summary: SummaryInfo | null;
   approvals: ApprovalInfo[];
   verdict: VerdictInfo | null;
@@ -117,6 +130,31 @@ const VERDICT_TONE: Record<LabelKey, Tone> = {
   NO_ISSUES_SEEN: "ok",
   INSUFFICIENT: "normal",
 };
+
+// Lần chạy lại này còn đang diễn ra không. Máy quét chạy lại lần lượt sau khi cả bốn đã chạy một lần,
+// nên chỉ lần chạy lại mới nhất của bước quét là đang chạy.
+export function isRetrying(state: RunState, replan: ReplanInfo): boolean {
+  if (state.status !== "running") return false;
+  if (replan.step === "investigate") return state.workers.some((w) => w.worker === replan.worker && w.status === "running");
+  const scans = state.replans.filter((r) => r.step === "scan");
+  return state.steps.scan === "started" && scans[scans.length - 1] === replan;
+}
+
+const SCANNER_NAMES: Record<string, string> = {
+  skillspector: "SkillSpector",
+  gitleaks: "Gitleaks",
+  "osv-scanner": "OSV-Scanner",
+  install_check: "bộ kiểm tra lệnh cài đặt",
+};
+
+// "Đang thử lại với hạn dài hơn vì ..." khi lần chạy lại chưa xong.
+export function replanText(replan: ReplanInfo, active: boolean): string {
+  const who =
+    replan.step === "scan" ? `${SCANNER_NAMES[replan.scanner ?? ""] ?? replan.scanner} hết giờ` :
+    `agent ${replan.worker} ${replan.reason === "max_turns" ? "hết số lượt" : "hết giờ"}`;
+  const unit = replan.reason === "max_turns" ? "lượt" : "giây";
+  return `${active ? "Đang thử lại" : "Thử lại"} với hạn dài hơn vì ${who} (${replan.oldLimit} → ${replan.newLimit} ${unit}).`;
+}
 
 // Lượt đang chạy mà chưa có bước nào bắt đầu: nó đang chờ tới lượt (tối đa 2 lượt chạy cùng lúc).
 export function isQueued(state: RunState): boolean {
@@ -149,6 +187,7 @@ export const initialRunState: RunState = {
   route: null,
   workers: [],
   raised: 0,
+  replans: [],
   summary: null,
   approvals: [],
   verdict: null,
@@ -205,7 +244,7 @@ function updateWorker(workers: WorkerInfo[], worker: number | null, change: (w: 
 }
 
 const newWorker = (worker: number, file: string | null = null, line: number | null = null): WorkerInfo => ({
-  worker, file, line, status: "running", stopReason: null, turns: 0, lastAction: null,
+  worker, file, line, status: "running", stopReason: null, turns: 0, lastAction: null, retried: false,
 });
 
 function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
@@ -239,6 +278,7 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
         route: null,
         workers: [],
         raised: 0,
+        replans: [],
         summary: null,
       };
     case "run.finished": {
@@ -307,6 +347,17 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
       return {
         ...line(`Agent ${d.worker} ${ok ? "xong" : "không hoàn tất"} sau ${d.turns} lượt`, ok ? "ok" : "warn"),
         workers: updateWorker(workers, d.worker, (w) => ({ ...w, status: d.status, stopReason: d.stop_reason, turns: d.turns })),
+      };
+    }
+    case "plan.replanned": {
+      const d = e.data;
+      const replan: ReplanInfo = {
+        step: d.step, scanner: d.scanner, worker: d.worker, reason: d.reason, oldLimit: d.old_limit, newLimit: d.new_limit,
+      };
+      return {
+        ...line(replanText(replan, false), "warn"),
+        replans: [...base.replans, replan],
+        workers: updateWorker(base.workers, d.worker, (w) => ({ ...w, retried: true, turns: 0, lastAction: null })),
       };
     }
     case "summary.published":

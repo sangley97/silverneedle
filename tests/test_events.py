@@ -135,7 +135,7 @@ def test_every_registered_type_has_a_model():
     # The 15 of the events design, source.fetched (the commit actually scanned),
     # finding.raised (the agent changed an existing finding), source.trust (facts about the source), and the
     # four of the multi-agent investigation: route.decided, worker.started, worker.finished, summary.published.
-    assert len(EVENT_MODELS) == 23
+    assert len(EVENT_MODELS) == 24
     assert all(issubclass(m, BaseModel) for m in EVENT_MODELS.values())
 
 
