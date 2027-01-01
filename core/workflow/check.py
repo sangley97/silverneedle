@@ -40,7 +40,7 @@ from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli, ModelError, ModelR
 from core.harness.loop import Investigation, Limits, Mode, Warning, investigate
 from core.harness.tools import ReadOnlyTools
 from core.orchestrator.aggregate import Aggregate, Item, aggregate, items_from
-from core.orchestrator.dispatch import MAX_WORKERS, Dispatch, Merged, Outcome, WorkerRun, dispatch, merge
+from core.orchestrator.dispatch import MAX_WORKERS, Dispatch, Outcome, WorkerRun, dispatch, merge
 from core.orchestrator.route import ROUTE_FALLBACK, ROUTE_SPLIT, Route, route
 from core.scanners.base import (
     KIND_EXPOSED_SECRET,
