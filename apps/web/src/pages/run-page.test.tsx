@@ -4,20 +4,21 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { LABELS } from "@/domain/labels";
 import { initialRunState, type RunState } from "@/state/run-reducer";
 import type { Link } from "@/state/use-run";
+import type { ResumeOffer } from "@/state/resume";
 import { RunPage } from "@/pages/run-page";
 
 // Chỉ đọc cấu trúc HTML: hook trả về trạng thái cố định, không gọi API.
 const mock = vi.hoisted(() => ({ run: null as unknown }));
 vi.mock("@/state/use-run", () => ({ useRun: () => mock.run }));
 
-function render(overrides: Partial<RunState> = {}, link: Link = "open"): string {
+function render(overrides: Partial<RunState> = {}, link: Link = "open", offer: ResumeOffer = null): string {
   const state: RunState = {
     ...initialRunState,
     runId: "r1",
     sourceUrl: "https://github.com/owner/example-skill",
     ...overrides,
   };
-  mock.run = { state, link, actionError: null, stop: () => {}, answer: () => {} };
+  mock.run = { state, link, actionError: null, stop: () => {}, answer: () => {}, offer, resume: () => {} };
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={["/runs/r1"]}>
       <Routes>
@@ -127,5 +128,40 @@ describe("trang Đang kiểm tra: dòng Kiểm tra nguồn", () => {
     expect(render({ steps: { fetch: "started" } })).toContain("Kiểm tra nguồn");
     expect(render({ status: "done", steps: { trust: "done" } })).toContain("Kiểm tra nguồn");
     expect(render({ status: "done", steps: { verdict: "done", guide: "done" } })).not.toContain("Kiểm tra nguồn");
+  });
+});
+
+describe("trang Đang kiểm tra: lượt bị ngắt", () => {
+  const cut: Partial<RunState> = {
+    status: "failed",
+    interrupted: true,
+    finishReason: "API khởi động lại khi lượt đang chạy",
+    steps: { fetch: "done", investigate: "interrupted" },
+  };
+
+  it("không hiện như lỗi: tiêu đề, bước đang dở, câu lý do, không màu đỏ", () => {
+    const html = render(cut, "ended", { kind: "resume" });
+    expect(h1(html)).toBe("Lượt bị ngắt");
+    expect(html).toContain("Bị ngắt</span>");
+    expect(html).toContain("App bị tắt khi lượt đang chạy. Bấm Chạy tiếp để làm nốt phần còn lại.");
+    expect(html).not.toContain("API khởi động lại");
+    expect(html).not.toContain("Lỗi</span>");
+    expect(html).not.toContain("var(--bad");
+    expect(html).toContain(">Chạy tiếp</button>");
+  });
+
+  it("không chạy tiếp được thì giữ câu như cũ", () => {
+    const html = render(cut, "ended", { kind: "rescan", reason: "agent đã đổi" });
+    expect(h1(html)).toBe("Lượt bị ngắt");
+    expect(html).toContain("API khởi động lại khi lượt đang chạy");
+    expect(html).toContain("Không chạy tiếp được: ");
+    expect(html).not.toContain("Bấm Chạy tiếp");
+  });
+
+  it("lỗi thật vẫn là lỗi", () => {
+    const html = render({ status: "failed", finishReason: "hỏng", steps: { scan: "failed" } }, "ended");
+    expect(h1(html)).toBe("Lượt thất bại");
+    expect(html).toContain("Lỗi</span>");
+    expect(html).toContain("var(--bad");
   });
 });

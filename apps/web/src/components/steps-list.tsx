@@ -11,6 +11,7 @@ const STATUS_TEXT = {
   skipped: "Bỏ qua",
   failed: "Lỗi",
   stopped: "Đã dừng",
+  interrupted: "Bị ngắt",
 } as const;
 
 // Đoạn kim của một bước, cao theo đúng dòng đó. Đã qua thì bạc đậm, chưa tới thì nhạt.
@@ -28,7 +29,7 @@ function Segment({ step, last }: { step: Step; last: boolean }) {
       {step === "started" && (
         <span className="absolute left-[5px] top-1/2 size-3.5 -translate-y-1/2 animate-pulse rounded-full bg-[var(--blue)] ring-4 ring-[#3b82c433]" />
       )}
-      {(step === "failed" || step === "stopped") && (
+      {(step === "failed" || step === "stopped" || step === "interrupted") && (
         <span
           className={cn(
             "absolute left-0.5 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-[11px] text-white",

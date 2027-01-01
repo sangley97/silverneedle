@@ -207,6 +207,7 @@ function Facts({ trust }: { trust: SourceTrust }) {
 
 function absentText(step: RunState["steps"][string] | undefined, guideStep: typeof step, status: RunStatus, link: Link) {
   if (step === "skipped" || step === "failed") return "Lượt này không tra được nguồn.";
+  if (step === "interrupted") return "Lượt bị ngắt trước khi kiểm tra xong nguồn.";
   if (step === "stopped") return "Lượt dừng trước khi kiểm tra xong nguồn.";
   // Lượt cũ đi thẳng từ nhãn sang hướng dẫn, không có bước kiểm tra nguồn.
   if (step === undefined && guideStep !== undefined) return "Lượt này chạy trước khi có phần kiểm nguồn.";

@@ -31,6 +31,7 @@ export function VerdictBand({
   label,
   loading,
   failure,
+  interrupted = false,
   sourceUrl,
   commit,
   facts,
@@ -39,6 +40,7 @@ export function VerdictBand({
   label: LabelKey | null;
   loading: boolean;
   failure: string | null;
+  interrupted?: boolean;
   sourceUrl: string;
   commit: string | null;
   facts: VerdictFacts;
@@ -87,7 +89,11 @@ export function VerdictBand({
             <>
               <p className="my-3 text-2xl font-bold text-[var(--unk)]">Chưa có kết luận</p>
               <p>Lượt này không hoàn tất nên chưa có nhãn.</p>
-              {failure && <p className="mt-2 font-semibold text-[var(--bad)]">Lượt thất bại: {failure}</p>}
+              {interrupted ? (
+                <p className="mt-2 font-semibold">Lượt bị ngắt: app bị tắt khi lượt đang chạy.</p>
+              ) : (
+                failure && <p className="mt-2 font-semibold text-[var(--bad)]">Lượt thất bại: {failure}</p>
+              )}
             </>
           )}
         </div>

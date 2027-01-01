@@ -61,3 +61,27 @@ describe("chạy tiếp: bước làm lại bỏ kết quả cũ của nó", () 
     expect([state.verdict?.label, state.findings.length, state.status]).toEqual(["Cần xem kỹ", 1, "running"]);
   });
 });
+
+describe("lượt bị ngắt", () => {
+  const closed = (seq: number, actor: string) => ({ ...ev(seq, "run.finished", cut), actor }) as SilverNeedleEvent;
+  const started = ev(1, "step.started", { step: "investigate" });
+
+  it("run.finished của system là bị ngắt, nhật ký giữ nguyên chữ", () => {
+    const state = apply([started, closed(2, "system")]);
+    expect(state.interrupted).toBe(true);
+    expect(state.steps.investigate).toBe("interrupted");
+    expect(state.log.at(-1)?.text).toBe("Thất bại");
+  });
+
+  it("run.finished của workflow là lỗi", () => {
+    const state = apply([started, closed(2, "workflow")]);
+    expect(state.interrupted).toBe(false);
+    expect(state.steps.investigate).toBe("failed");
+  });
+
+  it("chạy tiếp thì hết bị ngắt", () => {
+    const state = apply([started, closed(2, "system"), ev(3, "run.resumed", { from_step: "investigate", from_turn: null })]);
+    expect(state.interrupted).toBe(false);
+    expect(state.steps.investigate).toBeUndefined();
+  });
+});

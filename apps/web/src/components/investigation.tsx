@@ -168,7 +168,9 @@ function noSummary(state: RunState, link: Link): string | null {
   // Tóm tắt ghi trước bước kiểm tra nguồn, nên bước đó đã bắt đầu thì không còn gì để chờ.
   const passed = state.steps.trust !== undefined || state.steps.guide !== undefined;
   if (!passed && (state.status === "stopped" || state.status === "failed"))
-    return "Không có bản tóm tắt: lượt dừng hoặc lỗi trước khi viết xong.";
+    return state.interrupted
+      ? "Không có bản tóm tắt: lượt bị ngắt trước khi viết xong."
+      : "Không có bản tóm tắt: lượt dừng hoặc lỗi trước khi viết xong.";
   const verdictSeen = state.verdict !== null;
   const changesLabel = state.findings.some((f) => f.tier !== "note" && f.file !== null && f.line !== null);
   if (verdictSeen && !changesLabel)

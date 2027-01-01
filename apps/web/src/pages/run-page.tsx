@@ -21,6 +21,8 @@ const LINK_TEXT = {
   unreachable: "Không kết nối được tới API",
 } as const;
 
+const RESUME_REASON = "App bị tắt khi lượt đang chạy. Bấm Chạy tiếp để làm nốt phần còn lại.";
+
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 
 const STEP_TITLE: Record<string, string> = {
@@ -37,7 +39,7 @@ function runTitle(state: RunState, link: Connection): string {
   if (!state.sourceUrl && link === "connecting") return "Đang tải lượt kiểm tra";
   if (state.status === "done") return "Đã kiểm tra xong";
   if (state.status === "stopped") return "Đã dừng";
-  if (state.status === "failed") return "Lượt thất bại";
+  if (state.status === "failed") return state.interrupted ? "Lượt bị ngắt" : "Lượt thất bại";
   if (isQueued(state)) return "Đang chờ tới lượt";
   const current = STEP_ORDER.find((id) => state.steps[id] === "started");
   return current ? STEP_TITLE[current] : "Đang kiểm tra";
@@ -107,8 +109,8 @@ export function RunPage() {
         )}
       </div>
       {(state.status === "failed" || state.status === "stopped") && state.finishReason && (
-        <Alert tone="bad" role="status" className="mb-4">
-          Lý do: {state.finishReason}
+        <Alert tone={state.interrupted ? "warn" : "bad"} role="status" className="mb-4">
+          Lý do: {state.interrupted && offer?.kind === "resume" ? RESUME_REASON : state.finishReason}
         </Alert>
       )}
 

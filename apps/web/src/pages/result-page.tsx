@@ -51,6 +51,7 @@ export function ResultPage() {
         label={label}
         loading={loading}
         failure={state.status === "failed" ? state.finishReason : null}
+        interrupted={state.interrupted}
         sourceUrl={state.sourceUrl}
         commit={state.commit}
         facts={{

@@ -97,8 +97,10 @@ export interface RunState {
   scanStartedAt: number | null;
   status: RunStatus;
   finishReason: string | null;
+  // Lượt bị ngắt vì app tắt: không phải lỗi, giao diện không hiện như lỗi.
+  interrupted: boolean;
   lastSeq: number;
-  steps: Record<string, "started" | "done" | "failed" | "skipped" | "stopped">;
+  steps: Record<string, "started" | "done" | "failed" | "skipped" | "stopped" | "interrupted">;
   log: LogLine[];
   scanners: ScannerInfo[];
   findings: FindingInfo[];
@@ -172,6 +174,7 @@ export const initialRunState: RunState = {
   scanStartedAt: null,
   status: "running",
   finishReason: null,
+  interrupted: false,
   lastSeq: 0,
   steps: {},
   log: [],
@@ -280,6 +283,7 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
         ...line(`Chạy tiếp từ bước ${STEP_TEXT[e.data.from_step] ?? e.data.from_step}${at}`, "warn"),
         status: "running",
         finishReason: null,
+        interrupted: false,
         steps,
         ...(redo("scan") ? { scanners: [], findings: [] } : {}),
         ...(redo("investigate")
@@ -304,12 +308,14 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
           : status === "stopped"
             ? "Đã dừng theo yêu cầu"
             : "Thất bại";
-      // A step still marked as started when the run ends did not finish: it is stopped or failed now.
-      const ended = status === "stopped" ? "stopped" : status === "failed" ? "failed" : null;
+      // Only the API closes a run as "system", when it finds it still running at startup.
+      const interrupted = status === "failed" && e.actor === "system";
+      // A step still marked as started when the run ends did not finish: it is stopped, cut off or failed now.
+      const ended = status === "stopped" ? "stopped" : interrupted ? "interrupted" : status === "failed" ? "failed" : null;
       const steps = ended
         ? Object.fromEntries(Object.entries(base.steps).map(([k, v]) => [k, v === "started" ? ended : v]))
         : base.steps;
-      return { ...line(text, status === "done" ? "ok" : "warn"), status, finishReason: e.data.reason, steps };
+      return { ...line(text, status === "done" ? "ok" : "warn"), status, finishReason: e.data.reason, interrupted, steps };
     }
     case "step.started":
       return {
