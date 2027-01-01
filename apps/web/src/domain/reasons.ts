@@ -73,11 +73,20 @@ function sentenceFor(message: string): string {
   return message;
 }
 
+// Dòng "nhắc tới ... nhưng file không có trong skill": tài liệu trỏ tới file không đi kèm, không làm đổi nhãn.
+// Dòng quá dài bị core cắt bằng "…" nên mất đoạn cuối; trong install_check chỉ loại dòng này mở đầu bằng "nhắc tới".
+export function isMention(line: string): boolean {
+  const message = messageOf(line);
+  if (!message.startsWith("nhắc tới ")) return false;
+  return message.includes("file không có trong skill") || (line.startsWith("install_check: ") && message.endsWith("…"));
+}
+
 // Câu tiếng Việt của một dòng. Dòng lỗi cũ "skillspector: program not found: skillspector" có hai dấu hai chấm
 // nên messageOf sẽ cắt mất chữ; với dòng này đọc cả dòng.
 function textOf(line: string): string {
   if (/program not found/i.test(line)) return NOT_FOUND_TEXT;
-  return sentenceFor(messageOf(line));
+  // Dòng nhắc tới chứa tên file bất kỳ (in-depth.md...), không đem so với các mẫu câu.
+  return isMention(line) ? messageOf(line) : sentenceFor(messageOf(line));
 }
 
 // Gom các dòng giống nhau thành một dòng kèm số lần, tối đa MAX_REASON_LINES dòng.

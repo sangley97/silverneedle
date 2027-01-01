@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { FindingInfo, ScannerInfo } from "@/state/run-reducer";
 import { Places } from "@/components/places";
 import { groupFindings, type FindingGroup } from "@/domain/group-findings";
-import { describeGaps, insufficientReasons, summarizeReasons } from "@/domain/reasons";
+import { describeGaps, insufficientReasons, isMention, summarizeReasons, type GapText } from "@/domain/reasons";
 import type { LabelKey } from "@/domain/labels";
 
 // Một câu phát hiện hoặc lưu ý, kèm số lần khi nhiều phát hiện cùng câu, và các vị trí file:dòng.
@@ -38,6 +38,34 @@ function Box({ children }: { children: ReactNode }) {
 }
 
 const TITLE = "mb-2 text-[17px] font-bold";
+
+// Nhiều hơn số này thì các dòng "nhắc tới file không có trong skill" gộp vào một dòng bấm để mở.
+const MENTIONS_SHOWN = 3;
+
+const total = (gaps: GapText[]) => gaps.reduce((sum, g) => sum + g.count, 0);
+
+function GapList({ gaps }: { gaps: GapText[] }) {
+  return (
+    <ul className="mt-1 list-disc pl-5">
+      {gaps.map((g) => (
+        <li key={g.text} className="[overflow-wrap:anywhere]">
+          {g.text}
+          {g.count > 1 && <span className="ml-1 text-[var(--soft)]">× {g.count}</span>}
+          {g.originals.some((o) => o !== g.text) && (
+            <details className="mt-0.5 text-xs text-[var(--soft)]">
+              <summary className="cursor-pointer">Câu gốc của máy quét</summary>
+              <ul className="mono mt-1 list-disc pl-4">
+                {g.originals.map((o) => (
+                  <li key={o}>{o}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 // Khung trái: vì sao ra nhãn (block, review), lỗi khi quét, rồi lưu ý (note).
 export function ReasonsBox({
@@ -86,12 +114,16 @@ export function ReasonsBox({
   );
 }
 
-// Khung phải: đã quét, rồi chưa quét. Luôn mở, không giấu sau tab hay nút bấm.
+// Khung phải: đã quét, rồi chưa quét. Mục "Chưa quét" luôn mở và ghi tổng số; chỉ khi có nhiều dòng
+// "nhắc tới file không có trong skill" thì riêng các dòng đó gộp lại, đứng sau các dòng còn lại.
 export function ScopeBox({ scanners, notScanned }: { scanners: ScannerInfo[]; notScanned: string[] }) {
   // The verdict's list already holds every scanner gap (prefixed with the scanner name). Use it alone
   // when it exists; the per-scanner gaps are only a fallback for a run that stopped before its verdict.
   // Each line is shown in Vietnamese; the scanner's own words stay in an expandable part under it.
   const gaps = describeGaps(notScanned.length > 0 ? notScanned : scanners.flatMap((s) => s.gaps));
+  const mentions = gaps.filter((g) => g.originals.every(isMention));
+  const gathered = mentions.length > MENTIONS_SHOWN ? mentions : [];
+  const shown = gaps.filter((g) => !gathered.includes(g));
   return (
     <Box>
       <section aria-labelledby="cov-scanned">
@@ -110,28 +142,21 @@ export function ScopeBox({ scanners, notScanned }: { scanners: ScannerInfo[]; no
       </section>
 
       <section aria-labelledby="cov-not">
-        <h2 id="cov-not" className={TITLE}>Chưa quét</h2>
+        <h2 id="cov-not" className={TITLE}>{gaps.length === 0 ? "Chưa quét" : `Chưa quét (${total(gaps)} mục)`}</h2>
         {gaps.length === 0 ? (
           <p className="text-[var(--soft)]">Không có mục nào được ghi là chưa quét.</p>
         ) : (
-          <ul className="mt-1 list-disc pl-5">
-            {gaps.map((g) => (
-              <li key={g.text} className="[overflow-wrap:anywhere]">
-                {g.text}
-                {g.count > 1 && <span className="ml-1 text-[var(--soft)]">× {g.count}</span>}
-                {g.originals.some((o) => o !== g.text) && (
-                  <details className="mt-0.5 text-xs text-[var(--soft)]">
-                    <summary className="cursor-pointer">Câu gốc của máy quét</summary>
-                    <ul className="mono mt-1 list-disc pl-4">
-                      {g.originals.map((o) => (
-                        <li key={o}>{o}</li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </li>
-            ))}
-          </ul>
+          <>
+            <GapList gaps={shown} />
+            {gathered.length > 0 && (
+              <details className="mt-2">
+                <summary className="cursor-pointer font-semibold">
+                  {`${total(gathered)} mục nhắc tới file không có trong skill, không quét`}
+                </summary>
+                <GapList gaps={gathered} />
+              </details>
+            )}
+          </>
         )}
       </section>
     </Box>
