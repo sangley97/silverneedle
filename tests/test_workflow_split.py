@@ -254,7 +254,12 @@ def test_model_off_hands_off_every_worker(store, tmp_path, monkeypatch):
 
 def test_the_shared_budget_stops_the_workers_and_the_label_is_incomplete(store, tmp_path, monkeypatch):
     monkeypatch.setattr(check_mod, "BUDGET_MAX_TOKENS", 100)
-    events = run(store, tmp_path, Scanner(3, severity="LOW"), real_loop(Model("not json", tokens=200)))
+    # No reply comes back, so nothing is charged, until all three workers are in their first call. Without this
+    # a fast first worker could spend the budget before the third one was sent, and that one would be skipped.
+    all_in_flight = threading.Barrier(3, timeout=10)
+    model = Model("not json", tokens=200, on_call=all_in_flight.wait)
+    events = run(store, tmp_path, Scanner(3, severity="LOW"), real_loop(model))
+    assert model.gauge.calls == 3
     assert {d["stop_reason"] for d in _data(events, "worker.finished")} == {"budget_exhausted"}
     assert _data(events, "verdict.decided")[0]["label"] == "Chưa đủ thông tin"
     assert all("hết ngân sách" in d["reason"] for d in _data(events, "handoff.requested"))
