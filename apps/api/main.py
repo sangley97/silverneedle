@@ -37,6 +37,8 @@ from starlette.concurrency import run_in_threadpool
 from core.events import Event, EventError, EventStore
 from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli
 from core.harness.runstore import write_json_atomic
+from core.harness.loop import PermissionDenied
+from core.memory import proposal as proposals
 from core.memory.chat import memory_for_answer, remember_request
 from core.memory.store import MemoryRefused, MemoryStore, StoreBusy, StoreCorrupt, check_key
 from core.events.store import MAX_SEQ, ConflictError, NotFoundError
@@ -148,17 +150,28 @@ def _memory_user(request: Request, response: Response) -> str:
     return user_id
 
 
+def _cookie_user(request: Request) -> str | None:
+    """The memory owner named by the cookie, or None. Never issues a new id."""
+    current = request.cookies.get(MEMORY_COOKIE)
+    return current if current is not None and _MEMORY_USER_RE.fullmatch(current) else None
+
+
 def _memory_for_question(job: QaJob, qa_dir: Path, memory_root: Path, user_id: str) -> str:
-    """Save what the question asks to keep, then read the memory for the answer. Runs on the question's thread."""
+    """Propose what the question asks to keep, then read the memory for the answer. Runs on the question's thread.
+
+    Nothing is written to the memory here: a proposal waits for the person's approval."""
     store = MemoryStore(memory_root, user_id)
     model = ClaudeCli(model=DEFAULT_MODEL) if shutil.which("claude") is not None else None
+    proposal = None
     try:
-        saved = remember_request(store, job.question, job.qid, model)
+        saved, proposal = remember_request(store, job.question, job.qid, model)
         context = memory_for_answer(store)
     except (MemoryRefused, StoreBusy, StoreCorrupt, OSError) as exc:
         saved, context = f"refused: {type(exc).__name__}", ""
     # A separate file: result.json belongs to the question's own result. Holds no memory text.
     write_json_atomic(qa_dir / "memory.json", {"memory_saved": saved, "memory_lines_read": len(context.splitlines())})
+    if proposal is not None:
+        proposals.save(qa_dir, user_id, proposal)
     return context
 
 
@@ -247,6 +260,8 @@ def _mark_orphans(store: EventStore, runs_dir: Path) -> None:
     for run_id in store.fail_orphaned_runs(ORPHAN_REASON):
         remove_tree(runs_dir / run_id / "source")
     mark_orphan_questions(runs_dir, ORPHAN_QUESTION_REASON)
+    # A proposal outlives a restart; only those older than a day are dropped.
+    proposals.expire_all(runs_dir, _memory_root())
 
 
 def _label_facts(events: list[Event]) -> tuple[str, str, tuple[str, ...]]:
@@ -307,20 +322,36 @@ def _memory_note(qa_dir: Path) -> dict[str, Any] | None:
     return {"saved": saved, "lines_read": lines}
 
 
-def _question_row(qa_dir: Path) -> dict[str, Any]:
+def _proposal_note(qa_dir: Path, note: dict[str, Any], user_id: str | None) -> None:
+    """Add where the proposal stands. Its key and text go only to the browser that asked, while it is pending."""
+    state, proposal = proposals.view(qa_dir, _memory_root(), user_id)
+    if not state:
+        return
+    note["saved"] = "proposed" if state == proposals.PENDING else state
+    if proposal is None:
+        return
+    try:
+        replaces = bool(MemoryStore(_memory_root(), user_id).read(proposal.key))
+    except (MemoryRefused, StoreBusy, StoreCorrupt, OSError):
+        replaces = False
+    note["proposal"] = {"key": proposal.key, "text": proposal.text, "replaces": replaces}
+
+
+def _question_row(qa_dir: Path, user_id: str | None = None) -> dict[str, Any]:
     """The result of one question, with its memory note when it has one. The result file itself is not changed."""
     row = read_result(qa_dir / "result.json")
     note = _memory_note(qa_dir)
     if note is not None:
+        _proposal_note(qa_dir, note, user_id)
         row["memory"] = note
     return row
 
 
-def _question_rows(runs_dir: Path, run_id: str) -> list[dict[str, Any]]:
+def _question_rows(runs_dir: Path, run_id: str, user_id: str | None = None) -> list[dict[str, Any]]:
     rows = []
     for path in (runs_dir / run_id / "qa").glob("*/result.json"):
         try:
-            rows.append(_question_row(path.parent))
+            rows.append(_question_row(path.parent, user_id))
         except (OSError, ValueError):
             continue
     return sorted(rows, key=lambda r: (r.get("created_at", ""), r.get("qid", "")))
@@ -499,20 +530,46 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
         return Response(status_code=204)
 
     @app.get("/api/runs/{run_id}/questions")
-    async def list_questions(run_id: str) -> list[dict[str, Any]]:
+    async def list_questions(run_id: str, request: Request) -> list[dict[str, Any]]:
         if not _RUN_ID_RE.fullmatch(run_id):
             raise HTTPException(status_code=404, detail="run not found")
-        return await run_in_threadpool(_question_rows, _runs_dir(), run_id)
+        return await run_in_threadpool(_question_rows, _runs_dir(), run_id, _cookie_user(request))
 
     @app.get("/api/runs/{run_id}/questions/{qid}")
-    async def get_question(run_id: str, qid: str) -> dict[str, Any]:
+    async def get_question(run_id: str, qid: str, request: Request) -> dict[str, Any]:
         if not (_RUN_ID_RE.fullmatch(run_id) and _QID_RE.fullmatch(qid)):
             raise HTTPException(status_code=404, detail="question not found")
         qa_dir = _runs_dir() / run_id / "qa" / qid
         try:
-            return _question_row(qa_dir)
+            return _question_row(qa_dir, _cookie_user(request))
         except (OSError, ValueError) as exc:
             raise HTTPException(status_code=404, detail="question not found") from exc
+
+    @app.post("/api/runs/{run_id}/questions/{qid}/memory", dependencies=[Depends(check_origin)])
+    async def decide_memory(run_id: str, qid: str, body: ApprovalDecision, request: Request) -> dict[str, Any]:
+        """Approve or reject what a question asked to remember. Only the decision is read from the request:
+        what is written is the proposal saved on this machine."""
+        if not (_RUN_ID_RE.fullmatch(run_id) and _QID_RE.fullmatch(qid)):
+            raise HTTPException(status_code=404, detail="question not found")
+        user_id = _cookie_user(request)
+        if user_id is None:
+            raise HTTPException(status_code=403, detail="chỉ người đã hỏi mới duyệt được")
+        qa_dir = _runs_dir() / run_id / "qa" / qid
+        try:
+            outcome = await run_in_threadpool(proposals.decide, qa_dir, _memory_root(), user_id, body.decision)
+        except proposals.NoProposal as exc:
+            raise HTTPException(status_code=404, detail="câu hỏi này không có đề xuất ghi nhớ") from exc
+        except proposals.NotOwner as exc:
+            raise HTTPException(status_code=403, detail="chỉ người đã hỏi mới duyệt được") from exc
+        except proposals.AlreadyDecided as exc:
+            raise HTTPException(status_code=409, detail="đề xuất này đã được quyết") from exc
+        except proposals.ProposalExpired as exc:
+            raise HTTPException(status_code=410, detail="đề xuất đã quá 24 giờ nên đã bỏ") from exc
+        except (MemoryRefused, PermissionDenied) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except (StoreBusy, StoreCorrupt) as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return {"qid": qid, "decision": body.decision, "outcome": outcome}
 
     @app.post("/api/runs/{run_id}/questions/{qid}/stop", dependencies=[Depends(check_origin)])
     async def stop_question(run_id: str, qid: str) -> dict[str, Any]:

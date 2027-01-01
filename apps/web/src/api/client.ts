@@ -173,6 +173,23 @@ export async function stopQuestion(runId: string, qid: string): Promise<"ok" | "
   }
 }
 
+export async function decideMemory(
+  runId: string,
+  qid: string,
+  decision: "approve" | "deny",
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const res = await fetch(`/api/runs/${encodeURIComponent(runId)}/questions/${encodeURIComponent(qid)}/memory`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision }),
+    });
+    return res.ok ? { ok: true } : { ok: false, message: await readError(res) };
+  } catch {
+    return { ok: false, message: NOT_CONNECTED };
+  }
+}
+
 // Thư viện: các lượt đã có kết luận, chỉ đọc (GET /api/runs).
 export async function listLibrary(): Promise<{ ok: true; rows: LibraryRow[] } | { ok: false; message: string }> {
   let res: Response;

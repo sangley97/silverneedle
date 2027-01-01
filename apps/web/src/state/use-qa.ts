@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { askQuestion, listQuestions, stopQuestion } from "@/api/client";
+import { askQuestion, decideMemory, listQuestions, stopQuestion } from "@/api/client";
 import { isActive, QA_POLL_MS, type QaRow } from "@/domain/qa";
 
 // Danh sách câu hỏi của lượt. Đang có câu chưa xong thì hỏi lại sau QA_POLL_MS, đến khi tất cả đã xong.
@@ -56,5 +56,16 @@ export function useQa(runId: string | undefined, enabled: boolean) {
     [runId],
   );
 
-  return { rows, error, busy, ask, stop };
+  // Trả về null khi quyết được, hoặc lý do. Tải lại dù thành hay bại, để thẻ đúng với máy chủ.
+  const decide = useCallback(
+    async (qid: string, decision: "approve" | "deny"): Promise<string | null> => {
+      if (!runId) return "Lượt này không có mã.";
+      const result = await decideMemory(runId, qid, decision);
+      setKick((k) => k + 1);
+      return result.ok ? null : result.message;
+    },
+    [runId],
+  );
+
+  return { rows, error, busy, ask, stop, decide };
 }

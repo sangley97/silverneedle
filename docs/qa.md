@@ -34,3 +34,17 @@ Khi API khởi động lại, câu còn đang chờ hoặc đang chạy được
 
 - `tests/test_qa.py`, `tests/test_qa_api.py`: quy tắc, trích dẫn, dừng, xoá nguồn, commit cũ, API.
 - `evals/qa/run.py` và `evals/qa/questions.json`: bộ câu hỏi mẫu chạy thật với claude CLI. Đáp án và tiêu chí đặt trước khi chạy. Kết quả chỉ do lệnh ghi ra `evals/results/qa-live.json`.
+
+## Hỏi duyệt trước khi ghi nhớ
+
+Ghi vào ghi nhớ (`memory_write`) là hành động ghi duy nhất của app, và chỉ chạy sau khi người hỏi bấm Duyệt.
+
+- Câu hỏi có lời nhờ ghi nhớ: mô hình đề xuất khoá và nội dung. Code chỉ nhận khi nội dung chép nguyên văn từ câu hỏi, và kiểm tra khoá, độ dài, dấu hiệu mật khẩu như khi ghi thật. Chữ trong repo bị quét không nằm trong câu hỏi, nên không tạo được đề xuất.
+- Đề xuất nằm ở `runs/<id>/qa/<qid>/proposal.json`, không nằm trong nhật ký sự kiện (lượt đã kết thúc không nhận thêm sự kiện).
+- Câu trả lời không chờ duyệt. Câu trả lời đó chỉ dùng ghi nhớ đã có từ trước, không dùng nội dung đang chờ duyệt.
+- Ô hỏi đáp hiện thẻ "Ghi nhớ nội dung này?" với đúng nội dung sẽ ghi. Máy chủ chỉ gửi khoá và nội dung cho trình duyệt đã hỏi (cookie).
+- `POST /api/runs/{id}/questions/{qid}/memory` với `{"decision": "approve"}` hoặc `{"decision": "deny"}`. Có kiểm tra Origin. Máy chủ chỉ đọc quyết định; nội dung khác trong yêu cầu bị bỏ qua. 403 khi không phải người hỏi, 404 khi không có đề xuất, 409 khi đã quyết, 410 khi quá hạn, 422 hoặc 503 khi không ghi được (đề xuất vẫn chờ).
+- Quyết một lần. Quyết xong thì khoá và nội dung bị xoá khỏi file đề xuất; cả hai quyết định đều vào file audit (`memory_approval`).
+- Tắt app không mất đề xuất. Đề xuất treo quá 24 giờ bị bỏ, khi có người đọc câu hỏi hoặc khi API khởi động.
+
+Kiểm tra: `tests/test_memory_approval.py`.

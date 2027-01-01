@@ -2,8 +2,9 @@
 
 Saving. Code looks for a remember phrase in the person's own question. Only then does the model
 propose a key and a text. Code accepts the proposal only when the text is a verbatim part of that
-question, and then writes it with origin "user" and source "chat:<qid>". The proposal prompt holds
-the question and nothing else, so text from a checked skill or repo cannot reach the write.
+question. Nothing is written here: the proposal waits for the person's approval (core/memory/proposal.py),
+with source "chat:<qid>". The proposal prompt holds the question and nothing else, so text from a
+checked skill or repo cannot reach the write.
 
 Reading. The saved entries are given to the answerer as data, to choose how the answer is worded.
 They never change the label, a finding, a citation, or a rule. The reader's question is never
@@ -18,8 +19,9 @@ import re
 from core.guide.run import _escape, plain_text
 from core.harness.claude_cli import ModelError
 from core.harness.loop import Mode, ModelCaller, PermissionDenied
-from core.memory.store import MemoryRefused, MemoryStore, StoreBusy, StoreCorrupt
-from core.memory.tools import ORIGIN_AGENT, ORIGIN_USER, call_memory_tool
+from core.memory.proposal import Proposal
+from core.memory.store import MemoryRefused, MemoryStore, StoreBusy, StoreCorrupt, check_entry
+from core.memory.tools import ORIGIN_AGENT, call_memory_tool
 
 CHAT_GRANTED = frozenset({"memory_read", "memory_write"})
 PROPOSE_TIMEOUT = 60.0
@@ -66,27 +68,31 @@ def parse_proposal(question: str, raw: str) -> tuple[str, str] | None:
     return key, text
 
 
-def remember_request(store: MemoryStore, question: str, qid: str, model: ModelCaller | None) -> str:
-    """Save what the question asks to keep. Returns the outcome text, or "" when nothing was asked."""
+def remember_request(
+    store: MemoryStore, question: str, qid: str, model: ModelCaller | None
+) -> tuple[str, Proposal | None]:
+    """What the question asks to keep, as a proposal to show the person. Nothing is saved.
+
+    Returns ("proposed", proposal), or (refusal text, None), or ("", None) when nothing was asked.
+    """
     if model is None or not asks_to_remember(question):
-        return ""
+        return "", None
     try:
         existing = [e.key for e in store.read()]
         raw = model.ask(propose_prompt(question, existing), PROPOSE_SYSTEM, PROPOSE_TIMEOUT).text
     except ModelError:
-        return "refused: model call failed"
+        return "refused: model call failed", None
     proposal = parse_proposal(question, raw)
     if proposal is None:
         store.audit("memory_write", None, "refused: proposal is not a verbatim part of the question")
-        return "refused: proposal is not a verbatim part of the question"
-    key, text = proposal
+        return "refused: proposal is not a verbatim part of the question", None
     try:
-        return call_memory_tool(
-            store, "memory_write", {"key": key, "text": text, "source": f"chat:{qid}"},
-            mode=Mode.EXECUTE, granted=CHAT_GRANTED, origin=ORIGIN_USER,
-        )
-    except (MemoryRefused, PermissionDenied) as exc:
-        return f"refused: {exc}"
+        # The same checks a write makes, so a credential is refused before it is stored or shown.
+        key, text, source = check_entry(proposal[0], proposal[1], f"chat:{qid}")
+    except MemoryRefused as exc:
+        store.audit("memory_write", proposal[0], f"refused: {exc}")
+        return f"refused: {exc}", None
+    return "proposed", Proposal(key, text, source)
 
 
 def memory_for_answer(store: MemoryStore) -> str:

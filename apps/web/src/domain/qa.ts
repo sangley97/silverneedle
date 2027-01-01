@@ -26,6 +26,14 @@ export interface QaPoint {
 export interface QaMemory {
   saved: string;
   linesRead: number;
+  // Đề xuất đang chờ duyệt; máy chủ chỉ gửi cho đúng trình duyệt đã hỏi.
+  proposal: QaProposal | null;
+}
+
+export interface QaProposal {
+  key: string;
+  text: string;
+  replaces: boolean;
 }
 
 export interface QaRow {
@@ -53,6 +61,9 @@ const REFUSED_TEXT: [string, string][] = [
 // Một dòng cho người đọc về ghi nhớ của câu hỏi, hoặc null khi không có gì để nói.
 export function memoryNote(memory: QaMemory | null): string | null {
   if (!memory) return null;
+  if (memory.saved === "proposed") return memory.proposal ? null : "Đề xuất ghi nhớ đang chờ người hỏi duyệt.";
+  if (memory.saved === "rejected") return "Đã từ chối, không ghi nhớ nội dung này.";
+  if (memory.saved === "expired") return "Đề xuất ghi nhớ đã quá 24 giờ nên đã bỏ.";
   if (memory.saved.startsWith("saved ")) {
     const key = memory.saved.slice("saved ".length).split(":")[0].trim();
     return `Đã lưu vào ghi nhớ: «${key}».`;
@@ -92,9 +103,14 @@ function parsePoint(v: unknown): QaPoint | null {
   return valid.length === 0 ? null : { text: v.text, citations: valid };
 }
 
+function parseProposal(v: unknown): QaProposal | null {
+  if (!isObject(v) || typeof v.key !== "string" || typeof v.text !== "string") return null;
+  return { key: v.key, text: v.text, replaces: v.replaces === true };
+}
+
 function parseMemory(v: unknown): QaMemory | null {
   if (!isObject(v) || typeof v.saved !== "string" || typeof v.lines_read !== "number") return null;
-  return { saved: v.saved, linesRead: v.lines_read };
+  return { saved: v.saved, linesRead: v.lines_read, proposal: parseProposal(v.proposal) };
 }
 
 export function parseQaRow(value: unknown): QaRow | null {

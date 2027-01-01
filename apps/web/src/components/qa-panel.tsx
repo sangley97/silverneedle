@@ -1,7 +1,8 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Citations } from "@/components/citations";
+import { MemoryCard } from "@/components/memory-card";
 import { useQa } from "@/state/use-qa";
 import { isActive, memoryNote, QA_MAX_CHARS, QA_STATUS_TEXT, questionLength, questionProblem, type QaRow } from "@/domain/qa";
 
@@ -80,14 +81,38 @@ export function QaPanel({ runId, enabled }: { runId: string; enabled: boolean })
       {qa.error && <Alert tone="bad">Không tải được câu hỏi: {qa.error}</Alert>}
       <ol className="space-y-4">
         {[...qa.rows].reverse().map((row) => (
-          <QaItem key={row.qid} row={row} onStop={() => qa.stop(row.qid)} />
+          <QaItem
+            key={row.qid}
+            row={row}
+            onStop={() => qa.stop(row.qid)}
+            onDecide={(decision) => qa.decide(row.qid, decision)}
+          />
         ))}
       </ol>
     </section>
   );
 }
 
-function QaItem({ row, onStop }: { row: QaRow; onStop: () => void }) {
+function QaItem({
+  row,
+  onStop,
+  onDecide,
+}: {
+  row: QaRow;
+  onStop: () => void;
+  onDecide: (decision: "approve" | "deny") => Promise<string | null>;
+}) {
+  // Quyết xong thì thẻ biến mất, nên đưa con trỏ tới dòng kết quả để người dùng bàn phím không bị lạc chỗ.
+  const note = useRef<HTMLParagraphElement>(null);
+  const [decided, setDecided] = useState(false);
+  const noteText = memoryNote(row.memory);
+  useEffect(() => {
+    if (decided && noteText) {
+      note.current?.focus();
+      setDecided(false);
+    }
+  }, [decided, noteText]);
+
   return (
     <li className="space-y-2 border-t border-[var(--line)] pt-3 text-sm [overflow-wrap:anywhere]">
       <div className="flex items-start justify-between gap-3">
@@ -102,7 +127,22 @@ function QaItem({ row, onStop }: { row: QaRow; onStop: () => void }) {
         {QA_STATUS_TEXT[row.status]}
         {row.status !== "done" && row.reason ? `: ${row.reason}` : ""}
       </p>
-      {memoryNote(row.memory) && <p className="text-xs text-[var(--muted)]">{memoryNote(row.memory)}</p>}
+      {row.memory?.proposal && (
+        <MemoryCard
+          id={row.qid}
+          proposal={row.memory.proposal}
+          onDecide={async (decision) => {
+            const failure = await onDecide(decision);
+            if (!failure) setDecided(true);
+            return failure;
+          }}
+        />
+      )}
+      {noteText && (
+        <p ref={note} tabIndex={-1} role="status" className="text-xs text-[var(--muted)]">
+          {noteText}
+        </p>
+      )}
       {row.answer && <p className="whitespace-pre-line">{row.answer}</p>}
       {row.points.length > 0 && (
         <ul className="space-y-2">

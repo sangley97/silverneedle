@@ -106,6 +106,15 @@ def check_key(key: object) -> str:
     return key
 
 
+def check_entry(key: object, text: object, source: object) -> tuple[str, str, str]:
+    """The checks a write makes on its input, without writing. Returns the cleaned values."""
+    key = check_key(key)
+    text = _check_line(text, "text", MAX_TEXT_CHARS)
+    source = _check_line(source, "source", MAX_SOURCE_CHARS)
+    check_secret(text, source)
+    return key, text, source
+
+
 def _loggable_key(key: object) -> str | None:
     """The key as it may appear in the audit file, or None when it is not a valid key or looks like a credential."""
     if not isinstance(key, str) or not _KEY.fullmatch(key) or looks_secret(key):
@@ -117,6 +126,12 @@ def _lock_for(path: Path) -> threading.RLock:
     name = str(path.resolve())
     with _LOCKS_GUARD:
         return _LOCKS.setdefault(name, threading.RLock())
+
+
+def _append_audit(path: Path, user: str, action: str, key: object, outcome: str, when: str) -> None:
+    line = {"date": when, "user": user, "action": action, "key": _loggable_key(key), "outcome": outcome}
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(line, ensure_ascii=False) + "\n")
 
 
 class MemoryStore:
@@ -145,10 +160,7 @@ class MemoryStore:
 
     def write(self, key: object, text: object, source: object) -> str:
         """Save one entry, or update it when the key exists. Returns "new" or "updated"."""
-        key = check_key(key)
-        text = _check_line(text, "text", MAX_TEXT_CHARS)
-        source = _check_line(source, "source", MAX_SOURCE_CHARS)
-        check_secret(text, source)
+        key, text, source = check_entry(key, text, source)
         with self._lock:
             today = self._today().isoformat()
             entries = self._load()
@@ -180,15 +192,19 @@ class MemoryStore:
 
     def audit(self, action: str, key: object, outcome: str, when: str | None = None) -> None:
         """Append one line: the user's hash, the action, the key (only when valid) and the outcome. Never the text."""
-        line = {
-            "date": when or self._today().isoformat(),
-            "user": user_hash(self.user_id),
-            "action": action,
-            "key": _loggable_key(key),
-            "outcome": outcome,
-        }
-        with self._lock, self.audit_path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(line, ensure_ascii=False) + "\n")
+        with self._lock:
+            _append_audit(self.audit_path, user_hash(self.user_id), action, key, outcome,
+                          when or self._today().isoformat())
+
+    @staticmethod
+    def audit_by_stem(root: Path, stem: str, action: str, key: object, outcome: str) -> None:
+        """The same line for a caller that holds only the hash of the user id (user_stem)."""
+        if not re.fullmatch(r"[0-9a-f]{64}", stem):
+            return
+        root = Path(root)
+        root.mkdir(parents=True, exist_ok=True)
+        with _lock_for(root / f"{stem}.json"):
+            _append_audit(root / f"{stem}.audit.jsonl", stem[:12], action, key, outcome, date.today().isoformat())
 
     def _entry(self, key: str, raw: dict[str, str]) -> Entry:
         return Entry(key, raw["text"], raw["source"], raw["created"], raw["updated"])
