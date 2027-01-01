@@ -1,6 +1,6 @@
 import type { SilverNeedleEvent, StopReason } from "@/domain/types";
 import type { SourceTrust } from "@/domain/trust";
-import { labelKeyFromText, STEP_TEXT, STOP_REASON_TEXT, type LabelKey } from "@/domain/labels";
+import { labelKeyFromText, STEP_ORDER, STEP_TEXT, STOP_REASON_TEXT, type LabelKey } from "@/domain/labels";
 import { formatLocation, formatOptional } from "@/lib/location";
 
 export type Tone = "normal" | "ok" | "warn" | "bad";
@@ -267,20 +267,35 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
       };
     case "source.trust":
       return { ...base, trust: e.data };
-    case "run.resumed":
-      // Chạy tiếp mở lại lượt đã thất bại hoặc đã dừng: trạng thái quay về đang chạy.
+    case "run.resumed": {
+      // Chạy tiếp mở lại lượt đã thất bại hoặc đã dừng: trạng thái quay về đang chạy. Bước được làm lại sẽ ghi
+      // lại sự kiện của nó, nên bỏ kết quả cũ của các bước đó để không hiện hai lần.
+      const from = STEP_ORDER.indexOf(e.data.from_step as (typeof STEP_ORDER)[number]);
+      const redo = (step: (typeof STEP_ORDER)[number]) => from >= 0 && from <= STEP_ORDER.indexOf(step);
+      const at = e.data.from_turn === null ? "" : `, lượt ${e.data.from_turn}`;
+      const steps = Object.fromEntries(
+        Object.entries(base.steps).filter(([step]) => !redo(step as (typeof STEP_ORDER)[number])),
+      );
       return {
-        ...line(`Chạy tiếp từ bước ${e.data.from_step}, lượt ${formatOptional(e.data.from_turn)}`, "warn"),
+        ...line(`Chạy tiếp từ bước ${STEP_TEXT[e.data.from_step] ?? e.data.from_step}${at}`, "warn"),
         status: "running",
         finishReason: null,
-        agentStop: null,
-        agentTurns: 0,
-        route: null,
-        workers: [],
-        raised: 0,
-        replans: [],
-        summary: null,
+        steps,
+        ...(redo("scan") ? { scanners: [], findings: [] } : {}),
+        ...(redo("investigate")
+          ? {
+              findings: redo("scan") ? [] : base.findings.filter((f) => f.scanner !== "agent"),
+              agentStop: null,
+              agentTurns: 0,
+              route: null,
+              workers: [],
+              raised: 0,
+            }
+          : {}),
+        ...(redo("verdict") ? { verdict: null, summary: null } : {}),
+        ...(redo("trust") ? { trust: null } : {}),
       };
+    }
     case "run.finished": {
       const status: RunStatus = e.data.status;
       const text =
@@ -336,7 +351,10 @@ function applyEvent(state: RunState, e: SilverNeedleEvent): RunState {
       const where = formatLocation(d.file, d.line);
       return {
         ...line(`Agent ${d.worker} bắt đầu${where ? ` ở ${where}` : ""}`),
-        workers: [...base.workers, newWorker(d.worker, d.file, d.line)].sort((a, b) => a.worker - b.worker),
+        workers: [
+          ...base.workers,
+          { ...newWorker(d.worker, d.file, d.line), retried: base.replans.some((r) => r.worker === d.worker) },
+        ].sort((a, b) => a.worker - b.worker),
       };
     }
     case "worker.finished": {

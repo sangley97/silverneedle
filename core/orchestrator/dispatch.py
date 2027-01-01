@@ -71,15 +71,20 @@ class Outcome:
 
 
 def dispatch(route_: Route, run_worker: WorkerRunner, *, log: LogSink | None = None,
-             budget: Budget | None = None, passthrough: tuple[type[Exception], ...] = ()) -> Dispatch:
+             budget: Budget | None = None, passthrough: tuple[type[Exception], ...] = (),
+             known: dict[int, WorkerRun] | None = None) -> Dispatch:
     """Run the workers of a route. An exception of a worker becomes that worker's error, except the
-    types in passthrough, which end the whole dispatch (the caller's "this run was stopped")."""
+    types in passthrough, which end the whole dispatch (the caller's "this run was stopped").
+
+    known holds workers that already ended before this dispatch (a run that is continued). They are reported
+    as they ended: no model call, and the budget does not skip them."""
     cap = FALLBACK_WORKERS if route_.kind == ROUTE_FALLBACK else MAX_WORKERS
     planned = route_.warnings[:cap]
     result = Dispatch(route=route_, not_investigated=list(route_.warnings[cap:]), cap=cap)
     if route_.kind == ROUTE_NONE:
         return result
-    runs = [WorkerRun(index=i, warning=w) for i, w in enumerate(planned, start=1)]
+    known = known or {}
+    runs = [known.get(i) or WorkerRun(index=i, warning=w) for i, w in enumerate(planned, start=1)]
     _emit(log, {
         "event": "route.decided",
         "route": route_.kind,
@@ -92,6 +97,13 @@ def dispatch(route_: Route, run_worker: WorkerRunner, *, log: LogSink | None = N
     futures = {}
     with ThreadPoolExecutor(max_workers=len(runs)) as pool:
         for run in runs:
+            if run.index in known:
+                if run.skipped is not None:
+                    _emit(log, {"event": "worker.skipped", "worker": run.index, "reason": run.skipped})
+                else:
+                    _emit(log, {"event": "worker.started", "worker": run.index, "warning": run.warning.describe()})
+                    _emit(log, _finished_event(run))
+                continue
             spent = budget.exhausted() if budget is not None else None
             if spent:
                 run.skipped = spent

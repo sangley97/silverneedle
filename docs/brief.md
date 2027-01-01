@@ -43,6 +43,8 @@ Nguyên tắc:
 - 3 người mới đọc trang và tự nói lại được dự án làm gì, có nên cài không.
 
 ## Giới hạn cần nói rõ
+- Agent điều tra dừng vì trả lời sai định dạng (`format_failed`) hoặc công cụ lỗi quá nhiều lần (`tool_errors`) không được chạy lại. Đo ngày 02/01/2027: dừng sớm 5 trên 165 agent (gồm cả `no_progress`); chạy lại thử bên lề, cùng giới hạn, thì `format_failed` xong 2/2, `tool_errors` xong 1/2. Cả bốn ca đều từ một repo, nên chưa đủ để nói tỷ lệ.
+- Lượt bị ngắt do tắt app chỉ chạy tiếp được khi file agent điều tra và model chưa đổi. Lần gọi model đang dở lúc tắt thì gọi lại.
 - Quét có thể bỏ sót. "Chưa thấy vấn đề" không có nghĩa là an toàn.
 - Repo thường chưa được quét: hành vi khi chạy thật, code của thư viện phụ thuộc, file nhị phân, lịch sử commit.
 - Ba máy quét chưa được thử trên máy Windows dùng để làm project. Phải thử trong ngày đầu.

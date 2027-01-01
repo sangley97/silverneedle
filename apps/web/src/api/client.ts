@@ -14,6 +14,10 @@ export interface Snapshot {
   kind: "skill" | "plugin" | "repo";
   commit: string | null;
   pending_approvals: { approval_id: string; action: string; reason: string }[];
+  // Lượt bị ngắt do tắt app; chỉ lấy được ở GET /api/runs/{id}.
+  interrupted?: boolean;
+  resumable?: boolean;
+  resume_blocked?: string | null;
 }
 
 export type SnapshotResult = { kind: "ok"; snapshot: Snapshot } | { kind: "missing" } | { kind: "error"; message: string };
@@ -60,6 +64,15 @@ export async function getSnapshot(runId: string): Promise<SnapshotResult> {
   if (res.status === 404) return { kind: "missing" };
   if (!res.ok) return { kind: "error", message: await readError(res) };
   return { kind: "ok", snapshot: (await res.json()) as Snapshot };
+}
+
+export async function resumeRun(runId: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const res = await fetch(`/api/runs/${encodeURIComponent(runId)}/resume`, { method: "POST" });
+    return res.ok ? { ok: true } : { ok: false, message: await readError(res) };
+  } catch {
+    return { ok: false, message: NOT_CONNECTED };
+  }
 }
 
 // Mở luồng SSE từ đầu (after=0). Trình duyệt tự nối lại và gửi Last-Event-ID khi rớt mạng.

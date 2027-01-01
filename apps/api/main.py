@@ -56,6 +56,7 @@ from core.qa.run import QUESTION_MAX_CHARS
 from core.verdict import Label
 from core.workflow.check import RunRef, run_check
 from core.workflow.fetch import parse_github_url, remove_tree
+from core.workflow.resume import History, SavedState, StateUnusable, current_events, interrupted
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("SILVERNEEDLE_PORT", "8765"))
@@ -230,6 +231,17 @@ def _snapshot(events: list[Event]) -> dict[str, Any] | None:
     }
 
 
+def _resume_facts(events: list[Event], run_dir: Path) -> dict[str, Any]:
+    """Whether the app cut this run off, and if so whether it can be continued."""
+    if not interrupted(events):
+        return {"interrupted": False, "resumable": False, "resume_blocked": None}
+    try:
+        SavedState.load(run_dir)
+    except StateUnusable as exc:
+        return {"interrupted": True, "resumable": False, "resume_blocked": str(exc)}
+    return {"interrupted": True, "resumable": True, "resume_blocked": None}
+
+
 class PortBusy(RuntimeError):
     """The port is held by another program, or by another copy of the API."""
 
@@ -274,7 +286,8 @@ def _label_facts(events: list[Event]) -> tuple[str, str, tuple[str, ...]]:
     elif key == "NO_ISSUES_SEEN":
         raw = []
     else:
-        raw = [e.data["note"] for e in events if e.type == "finding.added" and e.data["tier"] in ("block", "review")]
+        raw = [e.data["note"] for e in current_events(events)
+               if e.type == "finding.added" and e.data["tier"] in ("block", "review")]
     reasons = [r[:QA_REASON_CHARS] for r in raw if r][:QA_REASON_LINES]
     return label_text, key, tuple(reasons)
 
@@ -437,7 +450,32 @@ def create_app(store: EventStore | None = None, start: StartWorkflow | None = _s
         snap = _snapshot(events)
         if snap is None:
             raise HTTPException(status_code=404, detail="run not found")
+        if _RUN_ID_RE.fullmatch(run_id):
+            snap.update(await run_in_threadpool(_resume_facts, events, _runs_dir() / run_id))
         return snap
+
+    @app.post("/api/runs/{run_id}/resume", status_code=202, dependencies=[Depends(check_origin)])
+    async def resume_run(run_id: str, store: EventStore = Depends(get_store)) -> dict[str, Any]:
+        """Continue a run that was cut off when the app closed, on the same commit."""
+        if not _RUN_ID_RE.fullmatch(run_id):
+            raise HTTPException(status_code=404, detail="run not found")
+        events = await run_in_threadpool(store.run_events, run_id)
+        snap = _snapshot(events)
+        if snap is None:
+            raise HTTPException(status_code=404, detail="run not found")
+        facts = await run_in_threadpool(_resume_facts, events, _runs_dir() / run_id)
+        if not facts["resumable"]:
+            raise HTTPException(status_code=409, detail=facts["resume_blocked"] or "lượt này không phải lượt bị ngắt")
+        trace_id = events[0].trace_id
+        # The store takes one run.resumed per ended run, so a second press gets 409 (ConflictError).
+        seq = await run_in_threadpool(
+            store.append, run_id=run_id, type="run.resumed", actor="user",
+            data={"from_step": History.from_events(events).from_step, "from_turn": None},
+            trace_id=trace_id, span_id=_new_span_id(),
+        )
+        if start is not None:
+            start(store, RunRef(run_id=run_id, trace_id=trace_id, source_url=snap["source_url"], kind=snap["kind"]))
+        return {"run_id": run_id, "last_seq": seq}
 
     @app.get("/api/runs/{run_id}/guide")
     async def get_guide(run_id: str, store: EventStore = Depends(get_store)) -> dict[str, Any]:

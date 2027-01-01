@@ -18,6 +18,7 @@ Kết quả đúng: `{"app":"silverneedle","version":"0.1.0"}`. Nếu nhận `{"
 
 ### Log
 
+- Lượt bị ngắt do tắt app: mở lại lượt, bấm "Chạy tiếp". App tải lại đúng commit đã quét, che khoá lại, đọc lại bước đã xong và làm phần còn lại. Lần chạy lại đã dùng và ngân sách đã tiêu vẫn tính. Trạng thái nằm ở `runs/<id>/state.json` (không chứa giá trị khoá), xoá khi lượt kết thúc.
 - Log chạy: cửa sổ `start-windows.cmd` (đầu ra của API). Khi API khởi động lại, các lượt đang chạy bị đánh dấu `failed` với lý do "API khởi động lại khi lượt đang chạy".
 - Log sự kiện: bảng `events` trong file SQLite. Mặc định là `runs/events.sqlite3`, tính từ thư mục làm việc khi API khởi động (thư mục gốc repo khi chạy bằng `start-windows.cmd`). Đổi bằng `SILVERNEEDLE_DB`.
 - Trace của agent: `runs/<run_id>/agent/worker-<số>-trace.jsonl`, mỗi agent điều tra một file. Mỗi dòng là một lượt gọi model hoặc tool, có `trace_id` của lượt.

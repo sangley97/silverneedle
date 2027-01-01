@@ -8,6 +8,10 @@ A scanner that timed out, and a worker that ran out of turns or time, is run aga
 doubled (the rule is core.harness.runstore.replan_change). plan.replanned is written before the rerun, and
 only the last run counts. Nothing else is replanned, and nothing is replanned after the user stopped.
 
+A run that the app cut off when it closed can be continued (core/workflow/resume.py): run_check sees the
+run.resumed event, downloads the same commit again, reads back what is finished without writing it again, and
+does the rest.
+
 Steps: fetch -> scan -> gate -> investigate (only when there is a warning) -> verdict -> summary -> trust -> guide.
 The investigation is routed by code (core/orchestrator): one worker per warning location, at most MAX_WORKERS,
 all sharing one Budget. Only completed workers are merged, and they can only raise a warning. The summary of a
@@ -30,7 +34,8 @@ import shutil
 import threading
 import time
 from typing import Any
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
@@ -64,6 +69,14 @@ from core.verdict import decide
 from core.trust import check_trust
 from core.verdict.verdict import explain_note, explain_reason, tier_of
 from core.workflow.fetch import FetchError, SourceInfo, fetch_source, remove_tree
+from core.workflow.resume import (
+    History,
+    SavedState,
+    StateUnusable,
+    investigation_outcome,
+    known_run,
+    pinned_url,
+)
 
 SUMMARY_MAX = 200
 LIST_MAX = 200
@@ -143,6 +156,8 @@ def run_investigation(warning: Warning, source: Path, trace_path: Path, observer
         provenance={**model.provenance(), "trace_id": observer.trace_id},
         agent=agent,
         budget=observer.budget,
+        resume=observer.resume,
+        checkpoint=observer.checkpoint,
     )
 
 
@@ -181,14 +196,20 @@ def run_check(
     run_dir = runs_dir / ref.run_id
     gate = slots or _SLOTS
     acquired = False
+    state: SavedState | None = None
     try:
+        history = History.from_events(store.run_events(ref.run_id))
+        # Saved before the wait for a slot, so a run cut off while it waits can still be continued.
+        state = SavedState.load(run_dir) if history.resumed else SavedState.new(run_dir)
         acquired = _acquire_slot(gate, emitter)
         if not acquired:
             return  # stopped while queued; run.finished(stopped) is already the outcome
         _check(emitter, ref, run_dir, fetch, scanners or default_scanners(), investigator, guide, trust, scan_timeout,
-               summarizer or real_summarizer)
+               summarizer or real_summarizer, history, state)
     except (_Stopped, ConflictError):
         return  # the run was stopped or finished elsewhere; that write is the outcome
+    except StateUnusable as exc:
+        emitter.finish("failed", str(exc))
     except Exception as exc:  # internal error: record the type only, no traceback or paths
         try:
             emitter.finish("failed", f"lỗi nội bộ: {type(exc).__name__}")
@@ -198,6 +219,14 @@ def run_check(
         if acquired:
             gate.release()
         remove_tree(run_dir / "source")
+        # A run that reached an end cannot be continued, so its state goes. When the app closes, nothing
+        # here ends the run and the state stays.
+        if state is not None:
+            try:
+                if store.run_status(ref.run_id) != "running":
+                    state.delete()
+            except Exception:  # a leftover file is harmless; the run's outcome is already written
+                pass
 
 
 def _acquire_slot(gate: threading.BoundedSemaphore, em: "_Emitter") -> bool:
@@ -237,6 +266,8 @@ def _check(
     trust: TrustRunner,
     scan_timeout: float,
     summarizer: Summarizer,
+    history: History,
+    state: SavedState,
 ) -> None:
     source = run_dir / "source"
     notes: list[str] = []  # shown next to the label under "chưa quét"
@@ -245,63 +276,59 @@ def _check(
     # 1. fetch
     em.check_stop()
     started = time.monotonic()
-    em.step_started("fetch")
+    fetched_before = "fetch" in history.done
+    with em.muted(fetched_before):
+        em.step_started("fetch")
+    # A continued run downloads the commit that was scanned, never a newer one.
+    url = ref.source_url if history.commit is None else pinned_url(ref.source_url, history.commit)
     try:
-        info = fetch(ref.source_url, source)
+        info = fetch(url, source)
+        if history.commit is not None and info.commit != history.commit:
+            raise FetchError("GitHub trả về commit khác")
     except FetchError as exc:
-        em.step_finished("fetch", "failed", started)
-        em.finish("failed", str(exc))
+        with em.muted(fetched_before):
+            em.step_finished("fetch", "failed", started)
+        again = "" if history.commit is None else "không tải lại được đúng commit đã quét, hãy quét lại: "
+        em.finish("failed", again + str(exc))
         return
     # A link to a folder (/tree/<ref>/<dir>) scans only that folder. A repo link always scans the whole
     # repo, even when it holds several skills; the result page lists the skills for separate checks.
     scan_root = source / info.subdir if info.subdir else source
     all_skills = [] if info.subdir else list_skills(source)
-    em.event("source.fetched", {"commit": info.commit, "files": info.files, "total_bytes": info.total_bytes,
-                                "skills": all_skills[:SKILLS_LISTED_MAX], "skills_total": len(all_skills)})
-    em.step_finished("fetch", "done", started)
+    with em.muted(fetched_before):
+        em.event("source.fetched", {"commit": info.commit, "files": info.files, "total_bytes": info.total_bytes,
+                                    "skills": all_skills[:SKILLS_LISTED_MAX], "skills_total": len(all_skills)})
+        state.save_commit(info.commit)
+        em.step_finished("fetch", "done", started)
     notes.extend(_lfs_notes(info.lfs_pointers))
     if info.subdir:
         notes.append(f"chỉ quét thư mục {info.subdir}; phần còn lại của repo chưa xem")
 
     # 2. scan
-    started = time.monotonic()
-    em.step_started("scan")
-    results: list[ScanResult] = []
-    for scanner in scanners:
-        em.check_stop()
-        result = scanner.run(scan_root, timeout=scan_timeout, cancelled=em.is_stopped)
-        em.check_stop()
-        results.append(result)
-    # Reruns come after every scanner has run once, so the latest plan.replanned is the rerun in progress.
-    _rerun_timed_out(em, scanners, results, scan_root, scan_timeout)
-    # Gate: a scan output that is malformed stops the run here, before anything is logged from it.
-    # Nothing after this point reads it.
-    problems = scan_problems(results)
-    if problems:
-        em.step_finished("scan", "failed", started)
-        em.finish("failed", "bước scan trả kết quả sai: " + "; ".join(problems))
-        return
-    for result in results:
-        em.scanner_finished(result)
+    saved = state.scan() if "scan" in history.done else None
+    if saved is None:
+        results = _scan(em, scanners, scan_root, scan_timeout, history, state)
+        if results is None:
+            return
+    else:
+        results = saved
+        # The download is new, so the lines with keys are hidden again before any agent reads it.
+        mask_secrets(scan_root, [f for r in results for f in r.findings if f.kind == KIND_EXPOSED_SECRET])
     all_findings = [f for r in results for f in r.findings]
-    # Before any agent reads the checkout: hide the lines with keys, and any scanner text that may quote one.
-    exposed = [f for f in all_findings if f.kind == KIND_EXPOSED_SECRET]
-    if exposed:
-        mask_secrets(scan_root, exposed)
-        all_findings = _without_quotes(all_findings, exposed)
-        results = _with_findings(results, all_findings)
-    for finding in all_findings[:FINDINGS_LOGGED_MAX]:
-        em.finding_added(finding, all_findings)
     if len(all_findings) > FINDINGS_LOGGED_MAX:
         notes.append(f"chỉ ghi {FINDINGS_LOGGED_MAX} trên {len(all_findings)} phát hiện vào nhật ký")
-    em.step_finished("scan", "done", started)
 
     # 3. investigate, only when a scanner raised a warning
     started = time.monotonic()
+    investigated_before = "investigate" in history.done
+    em.mute = investigated_before  # a finished step is rebuilt from the saved results, and not written again
     em.step_started("investigate")
     chosen = route(all_findings, scan_complete=all(r.status == STATUS_OK for r in results))
     budget = Budget(max_turns=BUDGET_MAX_TURNS, max_tokens=BUDGET_MAX_TOKENS)
-    dispatched, not_run = _investigate(em, investigator, chosen, scan_root, run_dir / "agent", budget)
+    if history.turns:  # what was spent before the app closed stays spent
+        budget.charge(history.turns, history.tokens, history.usd)
+    dispatched, not_run = _investigate(em, investigator, chosen, scan_root, run_dir / "agent", budget,
+                                       history, state)
     em.check_stop()
     for reason in dict.fromkeys(not_run.values()):  # a missing CLI or agent file is one problem, not one per worker
         _hand_off(em, incomplete, f"agent điều tra: {reason}")
@@ -326,9 +353,11 @@ def _check(
         notes.append(f"{count} chỗ cảnh báo chưa được agent điều tra: {why}")
     investigated = any(run.investigation is not None for run in dispatched.sent)
     em.step_finished("investigate", "done" if investigated else "skipped", started)
+    em.mute = False
 
     # 4. decide and record
     started = time.monotonic()
+    em.mute = "verdict" in history.done
     em.step_started("verdict")
     verdict = decide(results, incomplete=incomplete)
     verdict.not_scanned.extend(NOT_SCANNED_ALWAYS)
@@ -343,26 +372,68 @@ def _check(
         },
     )
     em.step_finished("verdict", "done", started)
+    em.mute = False
 
     # A split check gets a summary of what the workers found. It is written after the label and never feeds it.
-    if chosen.kind == ROUTE_SPLIT and investigated:
+    summary_passed = history.summary_published or history.trust_started
+    if chosen.kind == ROUTE_SPLIT and investigated and not summary_passed:
         _run_summary(em, summarizer, Outcome(chosen, dispatched, merged, results), budget)
 
     # 5. trust, after the label is decided: facts about the source, for the reader only.
-    _run_trust(em, trust, ref.source_url, source, run_dir.parent / TRUST_CACHE_DIR)
+    if "trust" not in history.done:
+        _run_trust(em, trust, ref.source_url, source, run_dir.parent / TRUST_CACHE_DIR)
 
     # 6. guide, after the label is decided. Its result is shown next to the label and never feeds it.
-    _run_guide(em, guide, GuideInput(source=scan_root, kind=ref.kind, commit=info.commit,
-                                     scope=info.subdir or ".", trace_id=ref.trace_id), run_dir / "guide")
+    if "guide" not in history.done:
+        _run_guide(em, guide, GuideInput(source=scan_root, kind=ref.kind, commit=info.commit,
+                                         scope=info.subdir or ".", trace_id=ref.trace_id), run_dir / "guide")
     em.finish("done", "hoàn tất")
 
 
+def _scan(em: "_Emitter", scanners: list, scan_root: Path, scan_timeout: float, history: History,
+          state: SavedState) -> list[ScanResult] | None:
+    """The scan step. Returns None when the gate stopped the run. A scanner whose rerun was already used
+    before the app closed runs once, with the doubled time."""
+    started = time.monotonic()
+    em.step_started("scan")
+    results: list[ScanResult] = []
+    for scanner in scanners:
+        em.check_stop()
+        used = getattr(scanner, "name", None) in history.scan_replans
+        result = scanner.run(scan_root, timeout=scan_timeout * (2 if used else 1), cancelled=em.is_stopped)
+        em.check_stop()
+        results.append(result)
+    # Reruns come after every scanner has run once, so the latest plan.replanned is the rerun in progress.
+    _rerun_timed_out(em, scanners, results, scan_root, scan_timeout, history.scan_replans)
+    # Gate: a scan output that is malformed stops the run here, before anything is logged from it.
+    # Nothing after this point reads it.
+    problems = scan_problems(results)
+    if problems:
+        em.step_finished("scan", "failed", started)
+        em.finish("failed", "bước scan trả kết quả sai: " + "; ".join(problems))
+        return None
+    for result in results:
+        em.scanner_finished(result)
+    all_findings = [f for r in results for f in r.findings]
+    # Before any agent reads the checkout: hide the lines with keys, and any scanner text that may quote one.
+    exposed = [f for f in all_findings if f.kind == KIND_EXPOSED_SECRET]
+    if exposed:
+        mask_secrets(scan_root, exposed)
+        all_findings = _without_quotes(all_findings, exposed)
+        results = _with_findings(results, all_findings)
+    state.save_scan(results)
+    for finding in all_findings[:FINDINGS_LOGGED_MAX]:
+        em.finding_added(finding, all_findings)
+    em.step_finished("scan", "done", started)
+    return results
+
+
 def _rerun_timed_out(em: "_Emitter", scanners: list, results: list[ScanResult], scan_root: Path,
-                     timeout: float) -> None:
+                     timeout: float, used: frozenset[str]) -> None:
     """Run each scanner that timed out once more, with twice the time. Its new result replaces the old one."""
     for index, scanner in enumerate(scanners):
         change = replan_change("scan", {"status": results[index].status}, fresh_plan_fields())
-        if change is None:
+        if change is None or results[index].scanner in used:
             continue
         em.check_stop()
         em.replanned("scan", change, timeout, timeout * 2, scanner=results[index].scanner)
@@ -402,6 +473,7 @@ def _hand_off(em: "_Emitter", incomplete: list[str], reason: str) -> None:
 
 def _investigate(
     em: "_Emitter", investigator: Investigator, chosen: Route, source: Path, agent_dir: Path, budget: Budget,
+    history: History, state: SavedState,
 ) -> tuple[Dispatch, dict[int, str]]:
     """Run the workers of the route in parallel and log each one. The second value holds, per worker that
     could not run at all (no claude CLI, no usable agent file), why."""
@@ -413,30 +485,46 @@ def _investigate(
     })
     not_run: dict[int, str] = {}
     durations: dict[int, int] = {}
+    saved = {i: o for i, o in state.outcomes().items() if 1 <= i <= len(planned)}
+    known = {i: known_run(i, planned[i - 1], outcome) for i, outcome in saved.items()}
+    not_run.update({i: o["not_run"] for i, o in saved.items() if "not_run" in o})
 
-    def attempt(warning: Warning, index: int, limits: Limits, trace: str) -> Investigation:
+    def attempt(warning: Warning, index: int, limits: Limits, rerun: bool) -> Investigation:
         observer = Observer(em, f"agent:investigator:{index}", gate=_CALL_SLOTS, budget=budget, limits=limits)
+        observer.resume = state.snapshot(index, rerun)
+        observer.checkpoint = lambda snapshot: state.save_snapshot(index, rerun, snapshot)
+        trace = f"worker-{index}-retry-trace.jsonl" if rerun else f"worker-{index}-trace.jsonl"
         inv = investigator(warning, source, agent_dir / trace, observer)
         if inv is None:
             not_run[index] = "không chạy, chưa cài claude CLI"
             raise RuntimeError("no claude CLI")
         return inv
 
+    def doubled(key: str) -> Limits:
+        return replace(INVESTIGATION_LIMITS, **{key: getattr(INVESTIGATION_LIMITS, key) * 2})
+
+    def investigate_one(warning: Warning, index: int) -> Investigation:
+        used = history.worker_replans.get(index)
+        if used is not None:  # the one rerun was started before the app closed: continue it, no other
+            return attempt(warning, index, doubled(used), True)
+        inv = attempt(warning, index, INVESTIGATION_LIMITS, False)
+        change = replan_change("investigate", {"status": inv.status, "stop_reason": inv.stop_reason.value},
+                               fresh_plan_fields())
+        if change is None or budget.exhausted():  # no room in the shared budget: nothing to rerun with
+            return inv
+        em.check_stop()
+        key = change["adjust"]
+        old = getattr(INVESTIGATION_LIMITS, key)
+        em.replanned("investigate", change, old, old * 2, worker=index)
+        # From the first turn, not from a snapshot: the snapshot already holds the spent counters.
+        return attempt(warning, index, doubled(key), True)
+
     def run_worker(warning: Warning, index: int) -> Investigation:
         started = time.monotonic()
         try:
-            inv = attempt(warning, index, INVESTIGATION_LIMITS, f"worker-{index}-trace.jsonl")
-            change = replan_change("investigate", {"status": inv.status, "stop_reason": inv.stop_reason.value},
-                                   fresh_plan_fields())
-            if change is None or budget.exhausted():  # no room in the shared budget: nothing to rerun with
-                return inv
-            em.check_stop()
-            key = change["adjust"]
-            old = getattr(INVESTIGATION_LIMITS, key)
-            em.replanned("investigate", change, old, old * 2, worker=index)
-            # From the first turn, not from a snapshot: the snapshot already holds the spent counters.
-            return attempt(warning, index, replace(INVESTIGATION_LIMITS, **{key: old * 2}),
-                           f"worker-{index}-retry-trace.jsonl")
+            inv = investigate_one(warning, index)
+            state.save_outcome(index, investigation_outcome(inv))
+            return inv
         except AgentPromptError as exc:
             not_run[index] = f"không chạy, {_short(str(exc))}"
             raise
@@ -457,6 +545,13 @@ def _investigate(
             status = "skipped" if kind == "worker.skipped" else "not_run" if index in not_run else event["status"]
             stop_reason = event.get("stop_reason")
             turns = event.get("turns", 0)
+            if index not in known:  # saved before it is logged; a finished investigation is saved by its worker
+                if index in not_run:
+                    state.save_outcome(index, {"not_run": not_run[index]})
+                elif status == "skipped":
+                    state.save_outcome(index, {"skipped": event["reason"]})
+                elif status == "error":
+                    state.save_outcome(index, {"error": event["error"]})
             em.event("worker.finished", {"worker": index, "status": status, "stop_reason": stop_reason,
                                          "turns": turns, "duration_ms": durations.get(index, 0)})
             if stop_reason:
@@ -464,7 +559,7 @@ def _investigate(
                          actor=f"agent:investigator:{index}")
 
     # ConflictError means the run was stopped or finished while a worker was writing: it is not a worker error.
-    dispatched = dispatch(chosen, run_worker, log=log, budget=budget, passthrough=(ConflictError,))
+    dispatched = dispatch(chosen, run_worker, log=log, budget=budget, passthrough=(ConflictError,), known=known)
     return dispatched, not_run
 
 
@@ -616,6 +711,8 @@ class Observer:
                  limits: Limits = INVESTIGATION_LIMITS) -> None:
         self.em = em
         self.limits = limits  # the limits of this investigation; doubled for a rerun
+        self.resume: dict[str, Any] | None = None  # a snapshot to continue from
+        self.checkpoint: Callable[[dict[str, Any]], None] | None = None  # saves a snapshot after each turn
         self.actor = actor
         self.gate = gate  # limits model calls in flight; None for the guide
         self.budget = budget  # the check's shared budget; the investigation charges it
@@ -753,6 +850,15 @@ class _Emitter:
     def __init__(self, store: EventStore, ref: RunRef) -> None:
         self.store = store
         self.ref = ref
+        self.mute = False  # True while a step that is already in the log is rebuilt
+
+    @contextmanager
+    def muted(self, mute: bool) -> Iterator[None]:
+        before, self.mute = self.mute, mute
+        try:
+            yield
+        finally:
+            self.mute = before
 
     def is_stopped(self) -> bool:
         """True once the run has a run.finished, i.e. the user stopped it (or it was finished elsewhere)."""
@@ -763,6 +869,8 @@ class _Emitter:
             raise _Stopped()
 
     def event(self, type: str, data: dict, actor: str = "workflow") -> None:
+        if self.mute:
+            return
         self.store.append(
             run_id=self.ref.run_id,
             type=type,
@@ -839,4 +947,5 @@ class _Emitter:
         )
 
     def finish(self, status: str, reason: str) -> None:
+        self.mute = False  # the end of a run is always written, also when a rebuilt step failed
         self.event("run.finished", {"status": status, "reason": _short(reason)})

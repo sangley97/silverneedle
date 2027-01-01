@@ -45,7 +45,7 @@ function runTitle(state: RunState, link: Connection): string {
 
 export function RunPage() {
   const { runId } = useParams();
-  const { state, link, actionError, stop, answer } = useRun(runId);
+  const { state, link, actionError, stop, answer, offer, resume } = useRun(runId);
 
   if (link === "missing" || link === "unreachable") {
     return (
@@ -81,6 +81,11 @@ export function RunPage() {
               Dừng
             </Button>
           )}
+          {offer?.kind === "resume" && state.status === "failed" && (
+            <Button onClick={resume} className="flex-1">
+              Chạy tiếp
+            </Button>
+          )}
           {state.verdict && (
             <Link to={`/runs/${runId}/result`} className={cn(buttonVariants(), "flex-1")}>
               Xem kết quả
@@ -104,6 +109,12 @@ export function RunPage() {
       {(state.status === "failed" || state.status === "stopped") && state.finishReason && (
         <Alert tone="bad" role="status" className="mb-4">
           Lý do: {state.finishReason}
+        </Alert>
+      )}
+
+      {offer?.kind === "rescan" && state.status === "failed" && (
+        <Alert tone="warn" role="status" className="mb-4">
+          Không chạy tiếp được: {offer.reason}. <Link to="/" className="underline">Kiểm tra lại từ đầu</Link>
         </Alert>
       )}
 
