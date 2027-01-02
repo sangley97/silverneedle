@@ -18,6 +18,9 @@ ship a package.json):
 
   3. Files that run by themselves (setup.py, binding.gyp, VS Code tasks, Dev Container commands,
      .envrc, Claude Code hooks): install_script findings, see core/scanners/autorun.py.
+  5. Commands that send a secret file or facts about this machine to another host, see
+     core/scanners/send_rules.py. A secret file is CRITICAL (HIGH when a document shows the command
+     as a warning example), machine facts are HIGH. Both are data_exfiltration findings.
   4. Files that can make a scanner skip places (SCANNER_IGNORE_FILES): one LOW scanner_ignore
      finding for the whole scan.
 
@@ -66,8 +69,10 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from core.scanners import send_rules
 from core.scanners.autorun import autorun_findings
 from core.scanners.base import (
+    KIND_DATA_EXFILTRATION,
     KIND_DOWNLOAD_AND_RUN,
     KIND_INSTALL_SCRIPT,
     KIND_SCANNER_IGNORE,
@@ -81,8 +86,9 @@ from core.scanners.base import (
     Scanner,
 )
 
-RULES_VERSION = "rules-13"
+RULES_VERSION = "rules-14"
 MAX_BYTES = 2 * 1024 * 1024
+PROSE_SUFFIXES = (".md", ".rst", ".txt")
 MAX_COMMAND_CHARS = 4096
 LIFECYCLE_KEYS = (
     "preinstall",
@@ -358,6 +364,7 @@ class InstallCheckScanner(Scanner):
                 )
                 found, long_lines = _download_and_run_findings(rel, text, deadline)
                 findings.extend(found)
+                findings.extend(_send_findings(rel, text, deadline))
                 if long_lines:
                     gap(rel, f"{long_lines} command line(s) longer than {MAX_COMMAND_CHARS} characters; not checked", True)
         except _OutOfTime:
@@ -496,7 +503,7 @@ def _has_download_form(text: str) -> bool:
     for _, command in _logical_lines(text):
         if len(command) > MAX_COMMAND_CHARS and _NEEDS_CHECK.search(command):
             return True
-        if match_form(command) is not None:
+        if match_form(command) is not None or send_rules.match_send(command) is not None:
             return True
     return False
 
@@ -634,7 +641,7 @@ def _download_and_run_findings(rel: str, text: str, deadline: float) -> tuple[li
         _check_time(deadline)
         if len(command) > MAX_COMMAND_CHARS:
             # Only a long line that could hold a download form makes the scan incomplete.
-            if _NEEDS_CHECK.search(command):
+            if _NEEDS_CHECK.search(command) or send_rules.could_send(command):
                 long_lines += 1
             continue
         form = match_form(command)
@@ -651,3 +658,47 @@ def _download_and_run_findings(rel: str, text: str, deadline: float) -> tuple[li
                 )
             )
     return found, long_lines
+
+
+# rule id -> (severity, message). The message never repeats the command: it may hold a key.
+_SEND_RULES = {
+    "send:secret-file": ("CRITICAL", "sends the content of a secret file to another host"),
+    "send:secret-file-example": (
+        "HIGH",
+        "shows, as a warning example, a command that sends a secret file to another host",
+    ),
+    "send:machine-info": ("HIGH", "sends facts about this machine to another host"),
+}
+
+
+def _send_findings(rel: str, text: str, deadline: float) -> list[Finding]:
+    found: list[Finding] = []
+    document = None
+    if not send_rules.names_sender(text):
+        return found
+    for number, command in _logical_lines(text):
+        _check_time(deadline)
+        if len(command) > MAX_COMMAND_CHARS:
+            continue  # reported as a long line by _download_and_run_findings
+        sent = send_rules.match_send(command)
+        if sent is None:
+            continue
+        rule_id = f"send:{sent}"
+        # Only a document can show a command as a warning; a comment in code changes nothing.
+        if sent == send_rules.SECRET and rel.lower().endswith(PROSE_SUFFIXES):
+            document = document or send_rules.Document(text)
+            if document.warns_about(number):
+                rule_id += "-example"
+        severity, message = _SEND_RULES[rule_id]
+        found.append(
+            Finding(
+                scanner="install_check",
+                rule_id=rule_id,
+                severity=severity,
+                kind=KIND_DATA_EXFILTRATION,
+                message=message,
+                file=rel,
+                line=number,
+            )
+        )
+    return found

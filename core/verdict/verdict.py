@@ -3,7 +3,9 @@
 Rules are checked in order and the first match wins:
   1. Not recommended: a file the antivirus of this machine blocked (WinError 225 or 226, see
      core/scanners/blocked.py); a known-malicious package; a HIGH/CRITICAL download-and-run finding
-     that names a file and a line in a code file (not a prose file, see PROSE_SUFFIXES); or a
+     that names a file and a line in a code file (not a prose file, see PROSE_SUFFIXES); a
+     CRITICAL install_check finding of a command that sends a secret file (SECRET_SEND_RULE,
+     in any file, documents included); or a
      data-exfiltration finding (MEDIUM or worse) within
      PAIR_WINDOW lines of a HIGH/CRITICAL credential-access finding in the same file, where
      the credential finding has confidence >= CONFIDENCE_MIN. A single exfiltration or
@@ -62,6 +64,9 @@ PAIR_WINDOW = 3  # lines; a curl command often wraps onto the next line with a b
 # A download-and-run line in one of these files is text for a reader (a README example),
 # not code that a machine runs, so it needs review rather than a block.
 PROSE_SUFFIXES = (".md", ".rst", ".txt")
+# install_check's rule for a command that sends a secret file out. An agent reads SKILL.md as
+# instructions, so this one blocks in a document too.
+SECRET_SEND_RULE = "send:secret-file"
 _SEVERITY_RANK = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
 _KINDS_REVIEW_AT_MEDIUM = {KIND_DATA_EXFILTRATION, KIND_DOWNLOAD_AND_RUN, KIND_INSTALL_SCRIPT}
 
@@ -159,6 +164,8 @@ def _is_blocking(finding: Finding, findings: list[Finding]) -> bool:
             and finding.line is not None
             and not _is_prose(finding.file)
         )
+    if finding.rule_id == SECRET_SEND_RULE and finding.scanner == "install_check":
+        return _rank(finding) >= _SEVERITY_RANK["CRITICAL"]
     if finding.kind == KIND_DATA_EXFILTRATION:
         return _rank(finding) >= _SEVERITY_RANK["MEDIUM"] and _credential_read_nearby(finding, findings)
     return False
@@ -339,6 +346,10 @@ RULE_TEXT = {
     "SQP-2": "skill làm việc rủi ro mà không cảnh báo người dùng",
     "SQP-3": "nội dung lời văn vi phạm chính sách",
     # install_check: files that run by themselves. Each sentence says when.
+    # install_check: commands that send local data out.
+    "send:secret-file": "lệnh gửi nội dung file bí mật (.env, khoá SSH, thông tin AWS, keychain, token) ra máy khác",
+    "send:secret-file-example": "tài liệu nêu, để cảnh báo, một lệnh gửi file bí mật ra ngoài; cần xem có đúng chỉ là ví dụ không",
+    "send:machine-info": "lệnh gửi thông tin máy (như uname, whoami, hostname) ra máy khác",
     "install:setup-py": "setup.py tự chạy lệnh hoặc mã riêng khi cài gói bằng pip",
     "install:binding-gyp": "binding.gyp tự chạy lệnh khi biên dịch lúc cài gói npm",
 }
