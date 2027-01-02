@@ -1,7 +1,8 @@
 """Turn scanner results into one label. Code decides the label; no language model is involved.
 
 Rules are checked in order and the first match wins:
-  1. Not recommended: a known-malicious package; a HIGH/CRITICAL download-and-run finding
+  1. Not recommended: a file the antivirus of this machine blocked (WinError 225 or 226, see
+     core/scanners/blocked.py); a known-malicious package; a HIGH/CRITICAL download-and-run finding
      that names a file and a line in a code file (not a prose file, see PROSE_SUFFIXES); or a
      data-exfiltration finding (MEDIUM or worse) within
      PAIR_WINDOW lines of a HIGH/CRITICAL credential-access finding in the same file, where
@@ -31,6 +32,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from core.scanners.base import (
+    KIND_BLOCKED_BY_ANTIVIRUS,
     KIND_CREDENTIAL_ACCESS,
     KIND_DATA_EXFILTRATION,
     KIND_DOWNLOAD_AND_RUN,
@@ -148,7 +150,7 @@ def _confident(finding: Finding) -> bool:
 
 
 def _is_blocking(finding: Finding, findings: list[Finding]) -> bool:
-    if finding.kind == KIND_MALICIOUS_PACKAGE:
+    if finding.kind in (KIND_MALICIOUS_PACKAGE, KIND_BLOCKED_BY_ANTIVIRUS):
         return True
     if finding.kind == KIND_DOWNLOAD_AND_RUN:
         return (
@@ -374,6 +376,8 @@ def _why_no_change(finding: Finding, severity: str) -> str:
 
 def explain_reason(finding: Finding) -> str:
     """One Vietnamese sentence for a finding that changed the label: what it is, and that it is one reason."""
+    if finding.kind == KIND_BLOCKED_BY_ANTIVIRUS:
+        return finding.message
     severity = finding.severity if finding.severity in _SEVERITY_RANK else "UNKNOWN"
     what = RULE_TEXT.get(finding.rule_id) or KIND_TEXT.get(finding.kind, KIND_TEXT[KIND_OTHER])
     return f"{finding.rule_id} ({severity}): {what}. Đây là một lý do ra nhãn này."

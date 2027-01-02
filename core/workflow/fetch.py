@@ -29,6 +29,8 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from core.scanners.blocked import BlockedFiles
+
 CLONE_TIMEOUT = 120.0
 MAX_FILES = 5000
 MAX_BYTES = 100 * 1024 * 1024
@@ -104,6 +106,7 @@ class SourceInfo:
     total_bytes: int
     lfs_pointers: tuple[str, ...] = field(default_factory=tuple)
     subdir: str | None = None  # the folder the link named, relative to the repository root
+    blocked: tuple[str, ...] = ()  # files the antivirus refused while measuring, relative to the repository root
 
 
 def git_env(config_home: Path, allow_protocols: str = "https") -> dict[str, str]:
@@ -172,9 +175,11 @@ def _clone_and_measure(url: str, link: RepoLink, dest: Path, timeout: float, env
         shutil.rmtree(git_dir, onerror=_make_writable)
     if link.subdir is not None:
         _check_subdir(dest, link.subdir)
-    files, total, pointers = _measure(dest)
+    blocked = BlockedFiles(dest)
+    files, total, pointers = _measure(dest, blocked)
     return SourceInfo(commit=commit, files=files, total_bytes=total,
-                      lfs_pointers=tuple(pointers), subdir=link.subdir)
+                      lfs_pointers=tuple(pointers), subdir=link.subdir,
+                      blocked=tuple(blocked.paths()))
 
 
 def _git(args: list[str], dest: Path, timeout: float, env: dict[str, str]) -> subprocess.CompletedProcess:
@@ -258,12 +263,14 @@ def _clone_error(stderr: str) -> str:
     return "git không tải được repo"
 
 
-def _measure(root: Path) -> tuple[int, int, list[str]]:
+def _measure(root: Path, blocked: BlockedFiles | None = None) -> tuple[int, int, list[str]]:
     """Count files and bytes without following symlinks; stop as soon as a limit is passed.
+    A file the antivirus refuses is recorded in blocked.
     Also list the small files that are still Git LFS pointers (their real content was not downloaded)."""
     files = 0
     total = 0
     pointers: list[str] = []
+    blocked = blocked if blocked is not None else BlockedFiles(root)
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         dirnames.sort()
         for name in filenames:
@@ -273,22 +280,26 @@ def _measure(root: Path) -> tuple[int, int, list[str]]:
                 raise FetchError(f"repo có hơn {MAX_FILES} file, vượt trần của bản này")
             try:
                 st = path.lstat()
-            except OSError:
+            except OSError as exc:
+                blocked.check(exc, path)
                 continue
             if stat.S_ISREG(st.st_mode):
                 total += st.st_size
                 if total > MAX_BYTES:
                     raise FetchError(f"repo lớn hơn {MAX_BYTES // (1024 * 1024)} MB, vượt trần của bản này")
-                if st.st_size <= LFS_POINTER_MAX_BYTES and _is_lfs_pointer(path):
+                if st.st_size <= LFS_POINTER_MAX_BYTES and _is_lfs_pointer(path, blocked):
                     pointers.append(path.relative_to(root).as_posix())
     return files, total, pointers
 
 
-def _is_lfs_pointer(path: Path) -> bool:
+def _is_lfs_pointer(path: Path, blocked: BlockedFiles) -> bool:
+    if blocked.probe(path):  # first read of the file: ask Windows, so the antivirus code is not lost
+        return False
     try:
         with path.open("rb") as fh:
             return fh.read(len(LFS_POINTER_PREFIX)) == LFS_POINTER_PREFIX
-    except OSError:
+    except OSError as exc:
+        blocked.check(exc, path)
         return False
 
 

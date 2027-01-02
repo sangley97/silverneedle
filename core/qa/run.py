@@ -46,6 +46,7 @@ from core.harness.agent import AGENT_DIR, load_agent_prompt
 from core.harness.claude_cli import DEFAULT_MODEL, ClaudeCli
 from core.harness.loop import Limits, ModelCaller
 from core.harness.tools import ReadOnlyTools
+from core.scanners.blocked import BlockedFiles, blocked_line, relative_to
 from core.qa.schema import ANSWER_EXAMPLE, Answer, AnswerPoint, parse_answer_lenient, parse_answer_reply
 from core.retrieval.index import Hit, retrieve
 from core.scanners.base import STATUS_OK
@@ -120,6 +121,7 @@ class QaInput:
     label_key: str
     reasons: tuple[str, ...]
     memory: str = ""  # what the person asked to keep, for wording only; never for the label, a point or a rule
+    blocked: BlockedFiles | None = None  # where a file the antivirus blocked is recorded
 
 
 def normalize_question(text: str) -> str:
@@ -215,11 +217,11 @@ def answer(
     answerer = load_agent_prompt(AGENT_DIR / ANSWER_FILE)
     reviewer = load_agent_prompt(AGENT_DIR / REVIEWER_FILE)
     provenance = {"model_requested": DEFAULT_MODEL, "rules_version": RULES_VERSION}
-    checked = ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS)
+    checked = ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS, blocked=inp.blocked)
     stoppable = _StoppableModel(model, cancelled)
 
     draft_run = run_agent(
-        "answerer", answerer, ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS), stoppable,
+        "answerer", answerer, ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS, blocked=inp.blocked), stoppable,
         answer_task(inp, question, passages), parse_answer_reply, _gate(checked), ANSWER_LIMITS,
         example=ANSWER_EXAMPLE, salvage=_salvage(checked), clock=clock, sleep=sleep, rng=rng,
         trace_path=run_dir / "trace.jsonl", provenance=provenance,
@@ -236,7 +238,7 @@ def answer(
         return _result(inp, "done", "không có ý nào đủ căn cứ", answer=NOT_FOUND, unknown=unknown)
 
     review_run = run_agent(
-        "reviewer", reviewer, ReadOnlyTools(inp.source), stoppable,
+        "reviewer", reviewer, ReadOnlyTools(inp.source, blocked=inp.blocked), stoppable,
         review_task(points, question), parse_review_reply, review_gate(len(points)), REVIEW_LIMITS,
         clock=clock, sleep=sleep, rng=rng, trace_path=run_dir / "trace.jsonl", provenance=provenance,
     )
@@ -264,6 +266,19 @@ class SecretScanFailed(Exception):
     """The downloaded source could not be checked for keys, so no agent reads it."""
 
 
+class _Blocked(Exception):
+    """A file of the checkout was blocked by the antivirus: no answer is built from the rest."""
+
+
+def _stop_if_blocked(blocked: BlockedFiles) -> None:
+    if blocked.paths():
+        raise _Blocked()
+
+
+def _blocked_row(job: QaJob, blocked: BlockedFiles) -> dict[str, Any]:
+    return _job_row(job, "failed", "; ".join(blocked_line(rel) for rel in blocked.paths()[:3]))
+
+
 def run_question(
     job: QaJob,
     qa_dir: Path,
@@ -278,6 +293,7 @@ def run_question(
     record(qa_dir, _job_row(job, "running", "đang trả lời"))
     source = qa_dir / "source"
     result: dict[str, Any]
+    blocked = BlockedFiles(source)
     try:
         if cancelled():
             result = _job_row(job, "stopped", "bạn đã dừng câu hỏi này")
@@ -287,19 +303,28 @@ def run_question(
                 result = _job_row(job, "stale", f"repo đã có commit mới; chỉ trả lời trên commit {job.commit} đã kiểm tra")
             else:
                 scope = source / info.subdir if info.subdir else source
+                blocked = BlockedFiles(scope)
+                for rel in info.blocked:
+                    blocked.add(relative_to(scope, source / rel))
+                blocked.sweep()
+                _stop_if_blocked(blocked)
                 # The download is new, so the keys in it are hidden again before an agent reads it.
                 secrets_scan = GitleaksScanner().run(scope, SECRET_SCAN_TIMEOUT, cancelled=cancelled)
                 if cancelled():
                     raise QaStopped()
+                blocked.sweep()  # the scanner may have been the first to read a file the antivirus refuses
+                _stop_if_blocked(blocked)
                 if secrets_scan.status != STATUS_OK and secrets_scan.error != NOT_FOUND_SENTENCE:
                     raise SecretScanFailed()
                 mask_secrets(scope, secrets_scan.findings)
                 if model is None and shutil.which("claude") is not None:
                     model = ClaudeCli(model=DEFAULT_MODEL)
                 body = answer(
-                    QaInput(scope, job.question, job.commit, job.label, job.label_key, job.reasons, memory),
+                    QaInput(scope, job.question, job.commit, job.label, job.label_key, job.reasons, memory,
+                            blocked),
                     qa_dir, model, cancelled=cancelled,
                 )
+                _stop_if_blocked(blocked)
                 result = {**_job_row(job, body["status"], body["reason"]), **{k: body[k] for k in ("answer", "points", "unknown")}}
     except QaStopped:
         result = _job_row(job, "stopped", "bạn đã dừng câu hỏi này")
@@ -307,8 +332,13 @@ def run_question(
         result = _job_row(job, "failed", f"không tải lại được repo: {exc}")
     except SecretScanFailed:
         result = _job_row(job, "failed", FAILED_SENTENCE)
+    except _Blocked:
+        result = _blocked_row(job, blocked)
     except Exception as exc:  # a failure is recorded for this question only; the label is not touched
-        result = _job_row(job, "failed", f"lỗi nội bộ: {type(exc).__name__}")
+        if (isinstance(exc, OSError) and blocked.check(exc)) or blocked.paths():
+            result = _blocked_row(job, blocked)
+        else:
+            result = _job_row(job, "failed", f"lỗi nội bộ: {type(exc).__name__}")
     finally:
         remove_tree(source)
     record(qa_dir, result)

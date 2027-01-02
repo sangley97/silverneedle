@@ -23,6 +23,10 @@ is malformed; no later step reads it. An investigation that does not finish writ
 for a person, and the label stays at least INSUFFICIENT.
 Scanners that cannot run are recorded as errors and the label falls back to INSUFFICIENT,
 never to a clean result.
+
+A file the antivirus of this machine blocked (core/scanners/blocked.py) is a finding of its own that gives
+the heaviest label. Every file is opened once after the download and again after the scanners; the agents'
+tools record a block they meet later. Once a block is known no guide is written.
 """
 
 from __future__ import annotations
@@ -53,14 +57,18 @@ from core.orchestrator.aggregate import Aggregate, Item, aggregate, items_from
 from core.orchestrator.dispatch import MAX_WORKERS, Dispatch, Outcome, WorkerRun, dispatch, merge
 from core.orchestrator.route import ROUTE_FALLBACK, ROUTE_SPLIT, Route, route
 from core.scanners.base import (
+    KIND_BLOCKED_BY_ANTIVIRUS,
     KIND_EXPOSED_SECRET,
     SEVERITIES,
     STATUS_ERROR,
     STATUS_OK,
     STATUS_TIMEOUT,
+    Coverage,
     Finding,
+    Gap,
     ScanResult,
 )
+from core.scanners.blocked import BlockedFiles, blocked_line, is_blocked, relative_to
 from core.scanners.gitleaks import GitleaksScanner, mask_secrets
 from core.scanners.install_check import InstallCheckScanner
 from core.scanners.osv import OsvScanner
@@ -84,6 +92,7 @@ GATE_PROBLEMS_MAX = 3
 KNOWN_SCAN_STATUSES = (STATUS_OK, STATUS_ERROR, STATUS_TIMEOUT)
 DRIVE_PREFIX = re.compile(r"^[A-Za-z]:")
 FINDINGS_LOGGED_MAX = 200
+BLOCKED_SCAN_ERROR = "dừng vì phần mềm diệt virus chặn một file"
 SCAN_TIMEOUT = 300.0
 INVESTIGATION_LIMITS = Limits(max_turns=20, max_seconds=600.0)  # per worker
 BUDGET_MAX_TURNS = 36  # model replies of all workers and the summary of one check
@@ -148,7 +157,7 @@ def run_investigation(warning: Warning, source: Path, trace_path: Path, observer
     trace_path.parent.mkdir(parents=True, exist_ok=True)
     return investigate(
         warning,
-        observer.wrap_tools(ReadOnlyTools(source)),
+        observer.wrap_tools(ReadOnlyTools(source, blocked=observer.blocked)),
         observer.wrap_model(model),
         observer.limits,
         mode=Mode.EXECUTE,
@@ -212,7 +221,7 @@ def run_check(
         emitter.finish("failed", str(exc))
     except Exception as exc:  # internal error: record the type only, no traceback or paths
         try:
-            emitter.finish("failed", f"lỗi nội bộ: {type(exc).__name__}")
+            emitter.finish("failed", _failure_reason(exc, run_dir / "source"))
         except ConflictError:
             return
     finally:
@@ -227,6 +236,13 @@ def run_check(
                     state.delete()
             except Exception:  # a leftover file is harmless; the run's outcome is already written
                 pass
+
+
+def _failure_reason(exc: Exception, source: Path) -> str:
+    """The reason of a run that ended on an error no step handled. Holds a path inside the checkout or none."""
+    if isinstance(exc, OSError) and is_blocked(exc):
+        return blocked_line(relative_to(source, exc.filename))
+    return f"lỗi nội bộ: {type(exc).__name__}"
 
 
 def _acquire_slot(gate: threading.BoundedSemaphore, em: "_Emitter") -> bool:
@@ -294,6 +310,14 @@ def _check(
     # A link to a folder (/tree/<ref>/<dir>) scans only that folder. A repo link always scans the whole
     # repo, even when it holds several skills; the result page lists the skills for separate checks.
     scan_root = source / info.subdir if info.subdir else source
+    blocked = BlockedFiles(scan_root)
+    for rel in info.blocked:
+        inside = relative_to(scan_root, source / rel)
+        if inside or not rel:
+            blocked.add(inside)
+        else:
+            notes.append(f"{blocked_line(rel)} (ngoài thư mục quét)")
+    blocked.sweep(em.check_stop)  # before any scanner: the first read is when the antivirus answers
     all_skills = [] if info.subdir else list_skills(source)
     with em.muted(fetched_before):
         em.event("source.fetched", {"commit": info.commit, "files": info.files, "total_bytes": info.total_bytes,
@@ -307,7 +331,7 @@ def _check(
     # 2. scan
     saved = state.scan() if "scan" in history.done else None
     if saved is None:
-        results = _scan(em, scanners, scan_root, scan_timeout, history, state)
+        results = _scan(em, scanners, scan_root, scan_timeout, history, state, blocked)
         if results is None:
             return
     else:
@@ -315,6 +339,9 @@ def _check(
         # The download is new, so the lines with keys are hidden again before any agent reads it.
         mask_secrets(scan_root, [f for r in results for f in r.findings if f.kind == KIND_EXPOSED_SECRET])
     all_findings = [f for r in results for f in r.findings]
+    for finding in all_findings:  # a continued run remembers a block even when the new download shows nothing
+        if finding.kind == KIND_BLOCKED_BY_ANTIVIRUS:
+            blocked.add(finding.file or "")
     if len(all_findings) > FINDINGS_LOGGED_MAX:
         notes.append(f"chỉ ghi {FINDINGS_LOGGED_MAX} trên {len(all_findings)} phát hiện vào nhật ký")
 
@@ -323,12 +350,14 @@ def _check(
     investigated_before = "investigate" in history.done
     em.mute = investigated_before  # a finished step is rebuilt from the saved results, and not written again
     em.step_started("investigate")
-    chosen = route(all_findings, scan_complete=all(r.status == STATUS_OK for r in results))
+    # No agent is sent to a blocked file: there is nothing it could read, and the label is decided already.
+    readable = [f for f in all_findings if f.kind != KIND_BLOCKED_BY_ANTIVIRUS]
+    chosen = route(readable, scan_complete=all(r.status == STATUS_OK for r in results))
     budget = Budget(max_turns=BUDGET_MAX_TURNS, max_tokens=BUDGET_MAX_TOKENS)
     if history.turns:  # what was spent before the app closed stays spent
         budget.charge(history.turns, history.tokens, history.usd)
     dispatched, not_run = _investigate(em, investigator, chosen, scan_root, run_dir / "agent", budget,
-                                       history, state)
+                                       history, state, blocked)
     em.check_stop()
     for reason in dict.fromkeys(not_run.values()):  # a missing CLI or agent file is one problem, not one per worker
         _hand_off(em, incomplete, f"agent điều tra: {reason}")
@@ -359,18 +388,8 @@ def _check(
     started = time.monotonic()
     em.mute = "verdict" in history.done
     em.step_started("verdict")
-    verdict = decide(results, incomplete=incomplete)
-    verdict.not_scanned.extend(NOT_SCANNED_ALWAYS)
-    verdict.not_scanned.extend(notes)
-    em.event(
-        "verdict.decided",
-        {
-            "label": verdict.label.value,
-            "scanned": _cap(verdict.scanned),
-            "not_scanned": _cap(verdict.not_scanned),
-            "errors": _cap(verdict.errors),
-        },
-    )
+    results, all_findings = _add_blocked(em, results, blocked)
+    _decide(em, results, incomplete, notes, blocked)
     em.step_finished("verdict", "done", started)
     em.mute = False
 
@@ -385,13 +404,58 @@ def _check(
 
     # 6. guide, after the label is decided. Its result is shown next to the label and never feeds it.
     if "guide" not in history.done:
+        decided = blocked.paths()
         _run_guide(em, guide, GuideInput(source=scan_root, kind=ref.kind, commit=info.commit,
-                                         scope=info.subdir or ".", trace_id=ref.trace_id), run_dir / "guide")
+                                         scope=info.subdir or ".", trace_id=ref.trace_id, blocked=blocked),
+                   run_dir / "guide")
+        if blocked.paths() != decided:  # met only while the guide was read: the label is decided again
+            results, all_findings = _add_blocked(em, results, blocked)
+            _decide(em, results, incomplete, notes, blocked)
     em.finish("done", "hoàn tất")
 
 
+def _add_blocked(em: "_Emitter", results: list[ScanResult],
+                 blocked: BlockedFiles) -> tuple[list[ScanResult], list[Finding]]:
+    """Add a finding, and log it, for every blocked file that has none yet."""
+    findings = [f for r in results for f in r.findings]
+    known = {f.file for f in findings if f.kind == KIND_BLOCKED_BY_ANTIVIRUS}
+    new = [f for f in blocked.findings() if f.file not in known]
+    findings += new
+    for finding in new:
+        em.finding_added(finding, findings)
+    return (_with_findings(results, findings) if new else results), findings
+
+
+def _decide(em: "_Emitter", results: list[ScanResult], incomplete: list[str], notes: list[str],
+            blocked: BlockedFiles) -> None:
+    verdict = decide(results, incomplete=incomplete)
+    # First, so that a long list of other gaps cannot push these lines past the cap.
+    not_scanned = [blocked_line(rel) for rel in blocked.paths()] + verdict.not_scanned
+    not_scanned += [*NOT_SCANNED_ALWAYS, *notes]
+    em.event(
+        "verdict.decided",
+        {
+            "label": verdict.label.value,
+            "scanned": _cap(verdict.scanned),
+            "not_scanned": _cap(not_scanned),
+            "errors": _cap(verdict.errors),
+        },
+    )
+
+
+def _run_scanner(scanner, scan_root: Path, timeout: float, em: "_Emitter", blocked: BlockedFiles) -> ScanResult:
+    """One scanner. A scanner that fails on a blocked file is recorded as failed; the check goes on."""
+    try:
+        return scanner.run(scan_root, timeout=timeout, cancelled=em.is_stopped)
+    except OSError as exc:
+        if not blocked.check(exc):
+            raise
+        return ScanResult(scanner=scanner.name, status=STATUS_ERROR, error=BLOCKED_SCAN_ERROR,
+                          coverage=Coverage(gaps=[Gap("scan", BLOCKED_SCAN_ERROR)]))
+
+
 def _scan(em: "_Emitter", scanners: list, scan_root: Path, scan_timeout: float, history: History,
-          state: SavedState) -> list[ScanResult] | None:
+          state: SavedState, blocked: BlockedFiles) -> list[ScanResult] | None:
     """The scan step. Returns None when the gate stopped the run. A scanner whose rerun was already used
     before the app closed runs once, with the doubled time."""
     started = time.monotonic()
@@ -400,11 +464,12 @@ def _scan(em: "_Emitter", scanners: list, scan_root: Path, scan_timeout: float, 
     for scanner in scanners:
         em.check_stop()
         used = getattr(scanner, "name", None) in history.scan_replans
-        result = scanner.run(scan_root, timeout=scan_timeout * (2 if used else 1), cancelled=em.is_stopped)
+        result = _run_scanner(scanner, scan_root, scan_timeout * (2 if used else 1), em, blocked)
         em.check_stop()
         results.append(result)
     # Reruns come after every scanner has run once, so the latest plan.replanned is the rerun in progress.
-    _rerun_timed_out(em, scanners, results, scan_root, scan_timeout, history.scan_replans)
+    _rerun_timed_out(em, scanners, results, scan_root, scan_timeout, history.scan_replans, blocked)
+    blocked.sweep(em.check_stop)  # an external scanner that could not read a file does not say why
     # Gate: a scan output that is malformed stops the run here, before anything is logged from it.
     # Nothing after this point reads it.
     problems = scan_problems(results)
@@ -421,6 +486,9 @@ def _scan(em: "_Emitter", scanners: list, scan_root: Path, scan_timeout: float, 
         mask_secrets(scan_root, exposed)
         all_findings = _without_quotes(all_findings, exposed)
         results = _with_findings(results, all_findings)
+    if blocked.paths():
+        all_findings = blocked.findings() + all_findings  # first: the log keeps only the first findings
+        results = _with_findings(results, all_findings)
     state.save_scan(results)
     for finding in all_findings[:FINDINGS_LOGGED_MAX]:
         em.finding_added(finding, all_findings)
@@ -429,7 +497,7 @@ def _scan(em: "_Emitter", scanners: list, scan_root: Path, scan_timeout: float, 
 
 
 def _rerun_timed_out(em: "_Emitter", scanners: list, results: list[ScanResult], scan_root: Path,
-                     timeout: float, used: frozenset[str]) -> None:
+                     timeout: float, used: frozenset[str], blocked: BlockedFiles) -> None:
     """Run each scanner that timed out once more, with twice the time. Its new result replaces the old one."""
     for index, scanner in enumerate(scanners):
         change = replan_change("scan", {"status": results[index].status}, fresh_plan_fields())
@@ -437,7 +505,7 @@ def _rerun_timed_out(em: "_Emitter", scanners: list, results: list[ScanResult], 
             continue
         em.check_stop()
         em.replanned("scan", change, timeout, timeout * 2, scanner=results[index].scanner)
-        results[index] = scanner.run(scan_root, timeout=timeout * 2, cancelled=em.is_stopped)
+        results[index] = _run_scanner(scanner, scan_root, timeout * 2, em, blocked)
         em.check_stop()
 
 
@@ -473,7 +541,7 @@ def _hand_off(em: "_Emitter", incomplete: list[str], reason: str) -> None:
 
 def _investigate(
     em: "_Emitter", investigator: Investigator, chosen: Route, source: Path, agent_dir: Path, budget: Budget,
-    history: History, state: SavedState,
+    history: History, state: SavedState, blocked: BlockedFiles,
 ) -> tuple[Dispatch, dict[int, str]]:
     """Run the workers of the route in parallel and log each one. The second value holds, per worker that
     could not run at all (no claude CLI, no usable agent file), why."""
@@ -491,6 +559,7 @@ def _investigate(
 
     def attempt(warning: Warning, index: int, limits: Limits, rerun: bool) -> Investigation:
         observer = Observer(em, f"agent:investigator:{index}", gate=_CALL_SLOTS, budget=budget, limits=limits)
+        observer.blocked = blocked
         observer.resume = state.snapshot(index, rerun)
         observer.checkpoint = lambda snapshot: state.save_snapshot(index, rerun, snapshot)
         trace = f"worker-{index}-retry-trace.jsonl" if rerun else f"worker-{index}-trace.jsonl"
@@ -634,14 +703,22 @@ def _run_guide(em: "_Emitter", guide: GuideRunner, inp: GuideInput, guide_dir: P
     started = time.monotonic()
     observer = Observer(em)
     em.step_started("guide")
-    try:
-        result = guide(inp, guide_dir, observer)
-    except ConflictError:
-        raise
-    except Exception as exc:  # a guide failure is recorded and does not touch the label
-        result = GuideResult(schema_version=1, rules_version=RULES_VERSION, status="failed",
-                             reason=f"lỗi nội bộ: {type(exc).__name__}",
-                             commit=inp.commit, kind=inp.kind, scope=inp.scope)
+    result: GuideResult | None = None
+    if not inp.blocked.paths():
+        try:
+            result = guide(inp, guide_dir, observer)
+        except ConflictError:
+            raise
+        except Exception as exc:  # a guide failure is recorded and does not touch the label
+            if not (isinstance(exc, OSError) and inp.blocked.check(exc)):
+                result = GuideResult(schema_version=1, rules_version=RULES_VERSION, status="failed",
+                                     reason=f"lỗi nội bộ: {type(exc).__name__}",
+                                     commit=inp.commit, kind=inp.kind, scope=inp.scope)
+    if inp.blocked.paths():  # known before the guide, or met while it read
+        result = GuideResult(schema_version=1, rules_version=RULES_VERSION, status="skipped",
+                             reason="; ".join(blocked_line(rel) for rel in inp.blocked.paths()[:3]),
+                             commit=inp.commit, kind=inp.kind, scope=inp.scope,
+                             agents=result.agents if result is not None else {})
     record_guide(guide_dir, result)
     for name, row in result.agents.items():
         em.event("agent.finished", {"agent": row["agent"], "stop_reason": row["stop_reason"], "turns": row["turns"]},
@@ -710,6 +787,7 @@ class Observer:
                  gate: threading.BoundedSemaphore | None = None, budget: Budget | None = None,
                  limits: Limits = INVESTIGATION_LIMITS) -> None:
         self.em = em
+        self.blocked: BlockedFiles | None = None  # the run's record of files the antivirus blocked
         self.limits = limits  # the limits of this investigation; doubled for a rerun
         self.resume: dict[str, Any] | None = None  # a snapshot to continue from
         self.checkpoint: Callable[[dict[str, Any]], None] | None = None  # saves a snapshot after each turn

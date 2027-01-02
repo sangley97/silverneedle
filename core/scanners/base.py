@@ -24,6 +24,7 @@ KIND_VULNERABLE_DEPENDENCY = "vulnerable_dependency"  # known vulnerability in a
 KIND_PROMPT_INJECTION = "prompt_injection"  # text that tries to override the agent's instructions
 KIND_SCANNER_IGNORE = "scanner_ignore"  # a file that can make a scanner skip places
 KIND_EXPOSED_SECRET = "exposed_secret"  # a key or token written in a file of the repository
+KIND_BLOCKED_BY_ANTIVIRUS = "blocked_by_antivirus"  # the antivirus of this machine refused the read
 KIND_OTHER = "other"
 
 SEVERITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL", "UNKNOWN")

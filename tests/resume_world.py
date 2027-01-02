@@ -34,9 +34,10 @@ FAKE_KEY = "sk-" + "Z9" * 16
 
 class World:
     def __init__(self, folder: Path, kill: str = "", *, locations: int = 3, secret: bool = False,
-                 slow_scanner: str = "", max_turns: int = 0) -> None:
+                 slow_scanner: str = "", max_turns: int = 0, blocked: bool = False) -> None:
         self.folder, self.kill, self.locations = Path(folder), kill, locations
         self.secret, self.slow_scanner, self.max_turns = secret, slow_scanner, max_turns
+        self.blocked = blocked  # the download reports one file the antivirus refused; the file is not there
         self.runs = self.folder / "runs"
         self.fetched_urls: list[str] = []
         self.scan_timeouts: list[float] = []
@@ -58,7 +59,7 @@ class World:
         if self.secret:
             (dest / "KEY.md").write_text(f"key = {FAKE_KEY}\n", encoding="utf-8")
         self.die("fetch")
-        return SourceInfo(commit=COMMIT, files=2, total_bytes=10)
+        return SourceInfo(commit=COMMIT, files=2, total_bytes=10, blocked=("gone.md",) if self.blocked else ())
 
     def scanners(self) -> list:
         world = self

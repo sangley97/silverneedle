@@ -251,7 +251,7 @@ def write_guide(
     writer = load_agent_prompt(AGENT_DIR / WRITER_FILE)
     reviewer = load_agent_prompt(AGENT_DIR / REVIEWER_FILE)
     run_dir.mkdir(parents=True, exist_ok=True)
-    checked = ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS)
+    checked = ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS, blocked=inp.blocked)
     # One trace_id per guide run: the run's own when the check workflow passed it, otherwise a new one.
     # Writer and reviewer rows share it.
     trace_id = inp.trace_id or secrets.token_hex(16)
@@ -264,7 +264,7 @@ def write_guide(
     )
     _write_brief(run_dir / "brief-writer.json", writer_brief)
     draft_run = run_agent(
-        "guide-writer", writer, hooks.wrap_tools(ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS), "agent:guide-writer"),
+        "guide-writer", writer, hooks.wrap_tools(ReadOnlyTools(inp.source, read_chars=GUIDE_READ_CHARS, blocked=inp.blocked), "agent:guide-writer"),
         hooks.wrap_model(model, "agent:guide-writer"), writer_brief.render(), parse_draft_reply,
         draft_gate(checked), writer_limits, example=DRAFT_EXAMPLE, salvage=draft_salvage(checked),
         clock=clock, sleep=sleep, rng=rng, trace_path=run_dir / "trace.jsonl", provenance=provenance,
@@ -295,7 +295,7 @@ def write_guide(
     )
     _write_brief(run_dir / "brief-reviewer.json", reviewer_brief)
     review_run = run_agent(
-        "reviewer", reviewer, hooks.wrap_tools(ReadOnlyTools(inp.source), "agent:reviewer"),
+        "reviewer", reviewer, hooks.wrap_tools(ReadOnlyTools(inp.source, blocked=inp.blocked), "agent:reviewer"),
         hooks.wrap_model(model, "agent:reviewer"), reviewer_task(reviewer_brief.render(), list(points)),
         parse_review_reply,
         review_gate(len(points)), reviewer_limits, example=REVIEW_EXAMPLE,

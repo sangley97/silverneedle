@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from core.scanners.blocked import BlockedFiles
+
 _TRACE_ID = re.compile(r"[0-9a-f]{32}")
 
 
@@ -28,6 +30,7 @@ class GuideInput:
     scope: str  # "." for the whole repository, otherwise a relative folder
     # The run's trace_id (32 lowercase hex), passed in by the check workflow. None: the guide makes its own.
     trace_id: str | None = None
+    blocked: BlockedFiles | None = None  # where a file the antivirus blocked is recorded for the run
 
     def __post_init__(self) -> None:
         if self.trace_id is not None and not _TRACE_ID.fullmatch(self.trace_id):

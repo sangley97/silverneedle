@@ -11,6 +11,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from core.scanners.blocked import BlockedFiles, is_blocked
+
 @dataclass(frozen=True)
 class ToolSpec:
     name: str
@@ -45,6 +47,7 @@ MAX_LIST_ENTRIES = 200
 MAX_GREP_HITS = 50
 MAX_GREP_FILES = 500
 MAX_SNIPPET_CHARS = 200
+BLOCKED_TOOL_MESSAGE = "the antivirus on this machine blocked this file; it was not read"
 _SKIP_DIRS = {".git", "node_modules", "__pycache__"}
 
 
@@ -63,6 +66,7 @@ def _is_link(path: Path) -> bool:
 class ReadOnlyTools:
     root: Path
     read_chars: int = DEFAULT_READ_CHARS  # size of one read_file chunk; the loop's observation limit must be larger
+    blocked: BlockedFiles | None = None  # where a file the antivirus blocked is recorded for the run
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "root", Path(self.root).resolve())
@@ -151,10 +155,15 @@ class ReadOnlyTools:
 
     def file_lines(self, real: Path) -> tuple[list[str], bool]:
         """Lines of a file inside root, read up to MAX_READ_BYTES. Shared by the read tool and the gate."""
-        if not real.is_file():
-            raise ToolError("not a file")
-        with real.open("rb") as fh:
-            data = fh.read(MAX_READ_BYTES + 1)
+        try:
+            if not real.is_file():
+                raise ToolError("not a file")
+            with real.open("rb") as fh:
+                data = fh.read(MAX_READ_BYTES + 1)
+        except OSError as exc:
+            if self._blocked(exc, real):
+                raise ToolError(BLOCKED_TOOL_MESSAGE) from exc
+            raise
         if b"\x00" in data[:8000]:
             raise ToolError("binary file; not read")
         truncated = len(data) > MAX_READ_BYTES
@@ -173,7 +182,8 @@ class ReadOnlyTools:
             try:
                 with file_path.open("rb") as fh:
                     raw = fh.read(MAX_GREP_FILE_BYTES)
-            except OSError:
+            except OSError as exc:
+                self._blocked(exc, file_path)
                 continue
             if b"\x00" in raw[:8000]:
                 continue
@@ -184,6 +194,9 @@ class ReadOnlyTools:
                     if len(hits) >= MAX_GREP_HITS:
                         return "\n".join(hits) + f"\n[stopped at {MAX_GREP_HITS} hits]"
         return "\n".join(hits) if hits else "[no matches]"
+
+    def _blocked(self, exc: OSError, path: Path) -> bool:
+        return self.blocked.check(exc, path) if self.blocked is not None else is_blocked(exc, path)
 
     def _files_under(self, top: Path) -> list[Path]:
         found: list[Path] = []
