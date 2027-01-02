@@ -268,7 +268,7 @@ def _qa(tmp_path, scanner_run, monkeypatch):
 
     def fetch(url, dest):
         _write(dest, "README.md", f"Set the token.\ntoken = {fake_key()}\n")
-        return type("Info", (), {"commit": "a" * 40, "subdir": None})()
+        return type("Info", (), {"commit": "a" * 40, "subdir": None, "blocked": ()})()
 
     def answer(inp, qa_dir, model, cancelled):
         seen.append((inp.source / "README.md").read_text(encoding="utf-8"))
